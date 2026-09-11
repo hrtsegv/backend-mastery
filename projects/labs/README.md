@@ -6,6 +6,10 @@ that demonstrates a claim from a chapter. They are measurements, not
 benchmarks: single runs with fixed iteration counts, meant to be read, run,
 modified, and re-run.
 
+Your numbers will differ from the ones printed in the chapters. That is the point.
+
+## Module 01 (any OS)
+
 ```bash
 go run ./01-foundations/ladder      # the latency ladder on your hardware
 go run ./01-foundations/queuesim    # queueing delay vs. utilization
@@ -14,4 +18,41 @@ go test ./01-foundations/labcheck -run '^$' -bench . -benchmem -count 6
 go run -race ./01-foundations/racy  # needs a C toolchain; on Windows, run it in WSL2
 ```
 
-Your numbers will differ from the ones printed in the chapters. That is the point.
+## Module 02 (Linux only)
+
+The `02-operating-systems` programs carry a `//go:build linux` constraint and
+read `/proc`, `/sys/fs/cgroup`, and Linux-only syscalls. Run them in WSL2 or in
+the lab container, which also has `strace`, `ss`, `vmstat`, `iostat`,
+`pidstat`, `lsof`, and `taskset`:
+
+```bash
+docker build -t bem-lab linux                                  # once, from projects/labs
+
+# From the repository root. The volumes keep Go's build and module caches
+# between runs; --tmpfs gives the write-path experiment a memory filesystem.
+docker run --rm -it --tmpfs /scratch \
+  -v "$PWD/projects:/work" -v bem-gocache:/tmp/go-build -v bem-gomod:/go/pkg/mod \
+  -w /work/labs bem-lab bash
+```
+
+Inside the container (each chapter names the flags it needs, for example
+`--cpus=2`, `--memory=256m --memory-swap=256m`, `--pids-limit=64`,
+`--sysctl net.core.somaxconn=8`, `--init`):
+
+```bash
+go run ./02-operating-systems/threads        # blocking syscalls pin OS threads
+go run ./02-operating-systems/ctxswitch      # goroutine switch vs. thread switch
+go run ./02-operating-systems/vmem           # reserve vs. touch vs. release
+go run ./02-operating-systems/heapvsrss      # GOGC / GOMEMLIMIT vs. what the kernel sees
+go run ./02-operating-systems/fds            # descriptor table, dup, EMFILE
+go run ./02-operating-systems/fdleak         # a body leak exhausting descriptors
+go run ./02-operating-systems/c10k -n 5000   # netpoller vs. thread-per-connection
+strace -c -f -o /tmp/st.txt ./httpsrv -n 1000  # after: go build -o httpsrv ./02-operating-systems/httpsrv
+go run ./02-operating-systems/coldwarm       # page cache: cold vs. warm, mincore
+go run ./02-operating-systems/writepath      # write vs. fdatasync vs. fsync vs. O_DIRECT vs. O_SYNC
+go run ./02-operating-systems/atomicrename   # overwrite-in-place vs. rename
+```
+
+On Windows, mount the repository from the Windows side (`9p`) only for
+building; do file-I/O experiments in `/tmp` (overlay) or `/scratch` (tmpfs)
+inside the container, never on the mount — its semantics are not Linux's.
