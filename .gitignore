@@ -1,0 +1,34 @@
+# --- Documentation site (Docusaurus) ---
+node_modules/
+.docusaurus/
+build/
+.cache-loader/
+*.tsbuildinfo
+
+# --- Personal / uncommitted learning notes ---
+# notes/ holds private scratch work: checkpoint attempts before reading the
+# solution, journal entries, half-finished thoughts. Only its README is tracked.
+notes/*
+!notes/README.md
+
+# --- Go projects ---
+projects/**/bin/
+projects/**/dist/
+*.test
+*.prof
+*.pprof
+*.out
+coverage.html
+__debug_bin*
+
+# --- Local environment ---
+.env
+.env.*
+!.env.example
+
+# --- Editors / OS ---
+.idea/
+.vscode/
+*.swp
+.DS_Store
+Thumbs.db
