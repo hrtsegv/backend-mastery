@@ -1,0 +1,11 @@
+# Normalize line endings: store and check out as LF everywhere so files
+# behave identically on Windows, Git Bash, and WSL2.
+* text=auto eol=lf
+
+# Binary assets
+*.png binary
+*.jpg binary
+*.gif binary
+*.ico binary
+*.woff binary
+*.woff2 binary
