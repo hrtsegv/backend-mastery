@@ -45,8 +45,8 @@ Concept lists are the *key* concepts per module, not exhaustive ones; they are e
 
 ### Stage 1
 
-**01 Engineering Foundations** — ⬜
-⬜ question framework · ⬜ latency numbers · ⬜ estimation with error bars · ⬜ Little's Law · ⬜ utilization vs. latency · ⬜ percentiles and tail latency · ⬜ failure-first reasoning · ⬜ trade-off analysis / ADR-lite · ⬜ cargo-cult taxonomy · ⬜ reading large codebases · ⬜ experiment hygiene · ⬜ lab setup
+**01 Engineering Foundations** — ⬜ *(written; see the [module page](../01-engineering-foundations/index.md))*
+⬜ the ten questions · ⬜ claim tags · ⬜ the latency ladder (measured) · ⬜ latency vs. bandwidth, TLB effects · ⬜ estimation method and constants · ⬜ peak factors, error propagation, dominant assumption · ⬜ Little's Law · ⬜ utilization and the 1/(1−ρ) curve · ⬜ variance and multi-server effects · ⬜ open vs. closed systems · ⬜ saturation and metastability (intro) · ⬜ percentiles and why the mean lies · ⬜ fan-out amplification (1−0.99ᴺ) · ⬜ why percentiles cannot be averaged · ⬜ sources of tail latency · ⬜ the timeout ambiguity · ⬜ idempotency before locks · ⬜ leases and fencing tokens (intro) · ⬜ the failure table · ⬜ constraints → options → costs → decision · ⬜ decision records and revisit triggers · ⬜ cargo-cult taxonomy · ⬜ the code-reading method · ⬜ `sync.Once` and `singleflight` internals · ⬜ experiment hygiene and `benchstat` · ⬜ lab setup
 
 **02 Operating Systems** — ⬜
 ⬜ processes vs. threads, context switches · ⬜ CFS/EEVDF scheduling · ⬜ virtual memory, page faults, RSS vs. VSZ · ⬜ OOM killer and memory limits · ⬜ file descriptors and limits · ⬜ syscalls and their cost · ⬜ sockets from the kernel side · ⬜ `epoll` level vs. edge, `io_uring` · ⬜ page cache, `fsync`, `O_DIRECT`, `mmap` · ⬜ filesystems and atomic rename · ⬜ signals and PID 1 · ⬜ namespaces, cgroups, CPU throttling · ⬜ `/proc`, `strace`, `perf`, `bpftrace`

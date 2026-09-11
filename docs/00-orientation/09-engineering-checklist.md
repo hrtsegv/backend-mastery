@@ -9,7 +9,7 @@ Questions a strong backend engineer asks *automatically* — of a design, of a P
 
 This list grows. Each module adds the questions it teaches you to ask (marked with the module number). Add your own; the ones you add after being burned are the most valuable.
 
-**Last updated:** 2026-09-11 (seed version).
+**Last updated:** 2026-09-12 (Module 01 questions added).
 
 ## Load and capacity
 
@@ -19,6 +19,8 @@ This list grows. Each module adds the questions it teaches you to ask (marked wi
 - What saturates first: CPU, memory, disk I/O, network, connections, a lock, a single partition, a downstream dependency? *(10)*
 - What is the utilization target, and what happens to latency above it? *(01, 10)*
 - Is there a queue anywhere? Is it bounded? What happens when it fills? *(05, 10)*
+- How many requests are in flight right now (rate × latency), and what does each one hold while it waits? *(01)*
+- If the slowest dependency gets 10× slower at the same request rate, what resource runs out first? *(01)*
 
 ## Latency
 
@@ -27,12 +29,16 @@ This list grows. Each module adds the questions it teaches you to ask (marked wi
 - How many services does a request fan out to, and what does that do to the tail? *(16)*
 - What is the slowest dependency, and is it on the critical path? *(16)*
 - Where is time actually spent? Has anyone measured, or is this a guess? *(16)*
+- Is this latency figure a mean, a percentile, or an average of percentiles — and from which population? *(01, 15)*
+- What per-backend percentile does the end-to-end target require, given the fan-out? *(01, 16)*
 
 ## Failure
 
 - What happens when each dependency is unavailable? Slow? Returning errors? Returning garbage? *(01, 11, 17)*
 - What is the timeout on every outbound call, and what happens when it fires? *(03, 06, 17)*
 - Is this operation idempotent? What happens if the request is retried — by the client, by a proxy, by a queue? *(11, 14)*
+- After a timeout, is the next step safe whether the operation happened, did not happen, or is still happening? *(01, 11)*
+- For each side-effecting step: what if it fails before, fails after with the reply lost, is slow, is retried, or the process dies right there? *(01)*
 - What is the retry policy, and what does it do to the downstream system during an outage? *(06, 17)*
 - What is the failure domain? What else fails when this fails? *(17)*
 - What is the blast radius of a bad deploy of this component? *(21)*
@@ -92,6 +98,9 @@ This list grows. Each module adds the questions it teaches you to ask (marked wi
 - Why does this component exist? What problem does it solve? What does it assume? *(01)*
 - What would we do if this technology did not exist? *(01)*
 - What would a skeptical staff engineer ask first? *(23)*
+- Which single assumption dominates this estimate, and has anyone measured it? *(01)*
+- Is this practice an abstraction, an implementation detail, a convention, a historical artifact, a trade-off, a workaround, or a production pattern — and does its reason apply here? *(01, 23)*
+- What constraint would flip this decision, and is it written down as a revisit trigger? *(01)*
 - What did we decide *not* to do, and did we write it down? *(23)*
 
 ---

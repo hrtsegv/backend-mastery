@@ -60,7 +60,7 @@ By the end you should be able to:
 - Write a one-page trade-off analysis (constraints → options → costs → decision).
 - Set up and use the lab environment: run a benchmark, capture a profile, capture packets.
 
-Projects: none (lab setup). Checkpoint: estimation + queueing reasoning + a first "what would you investigate" scenario.
+Projects: none; five runnable experiments in `projects/labs/01-foundations` (latency ladder, queue simulator, tail-latency generator, benchmark walkthrough, race demo). Checkpoint: six parts — estimation with a twist, an overloaded service, averaged percentiles, a failure-safe upload flow, a caching decision record, and investigation order.
 
 ### 02 · Operating Systems for Backend Engineers — *M*
 
