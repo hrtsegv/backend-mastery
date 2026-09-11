@@ -141,7 +141,7 @@ Run after a module is drafted; record findings in the session log.
 
 ## Git
 
-- Do not commit or push unless the user asks. When asked, commit as the user with the repository's configured identity and **no AI co-author trailers** (the user's global instructions forbid `Co-Authored-By: Claude`).
+- **Commit as you go, atomically.** The user has asked that every logical unit of work be committed when it is done (an experiment, a chapter, a landing-page update, a tracker update) — not one large commit at the end, and not left uncommitted. Use `type(scope): summary` messages like the existing history. Commit as the user with the repository's configured identity and **no AI co-author trailers** (the user's global instructions forbid `Co-Authored-By: Claude`). Never push unless asked.
 - Never commit `notes/` content, `node_modules/`, `build/`, `.docusaurus/`, profiles, or binaries.
 
 ## Do not
