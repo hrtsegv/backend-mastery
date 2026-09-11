@@ -22,7 +22,9 @@ func main() {
 	fmt.Printf("GOMAXPROCS=%d  cpu.max=%s\n", runtime.GOMAXPROCS(0), strings.TrimSpace(read("/sys/fs/cgroup/cpu.max")))
 	before := cpuStat()
 
-	for range runtime.GOMAXPROCS(0) { // one spinner per P: the CPU is always wanted
+	spinners := max(runtime.GOMAXPROCS(0)-1, 1) // leave one P free for the heartbeat
+	fmt.Printf("%d CPU-bound goroutines + 1 heartbeat goroutine\n", spinners)
+	for range spinners {
 		go func() {
 			x := 0
 			for {
@@ -44,8 +46,8 @@ func main() {
 	after := cpuStat()
 	fmt.Printf("heartbeat gaps over 5 s: p50 %v   p99 %v   max %v\n",
 		gaps[len(gaps)/2].Round(100*time.Microsecond), gaps[len(gaps)*99/100].Round(100*time.Microsecond), gaps[len(gaps)-1].Round(100*time.Microsecond))
-	fmt.Printf("cpu.stat delta: nr_periods=%d nr_throttled=%d throttled_usec=%d\n",
-		after["nr_periods"]-before["nr_periods"], after["nr_throttled"]-before["nr_throttled"], after["throttled_usec"]-before["throttled_usec"])
+	fmt.Printf("cpu.stat delta: usage_usec=%d nr_periods=%d nr_throttled=%d throttled_usec=%d\n",
+		after["usage_usec"]-before["usage_usec"], after["nr_periods"]-before["nr_periods"], after["nr_throttled"]-before["nr_throttled"], after["throttled_usec"]-before["throttled_usec"])
 }
 
 func cpuStat() map[string]int64 {

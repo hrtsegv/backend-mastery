@@ -14,6 +14,7 @@ import (
 	"io"
 	"os"
 	"time"
+	"unsafe"
 
 	"golang.org/x/sys/unix"
 )
@@ -59,8 +60,9 @@ func resident(f *os.File, size int64) string {
 	}
 	defer unix.Munmap(m)
 	vec := make([]byte, (size+4095)/4096)
-	if err := unix.Mincore(m, vec); err != nil {
-		return "mincore failed: " + err.Error()
+	// x/sys/unix has no Linux wrapper for mincore(2); call it directly.
+	if _, _, errno := unix.Syscall(unix.SYS_MINCORE, uintptr(unsafe.Pointer(&m[0])), uintptr(len(m)), uintptr(unsafe.Pointer(&vec[0]))); errno != 0 {
+		return "mincore failed: " + errno.Error()
 	}
 	in := 0
 	for _, v := range vec {
