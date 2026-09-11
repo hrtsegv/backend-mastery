@@ -1,0 +1,56 @@
+/**
+ * Global styles. Keep this small: the content is the product.
+ */
+
+:root {
+  --ifm-color-primary: #1f5f8b;
+  --ifm-color-primary-dark: #1c557d;
+  --ifm-color-primary-darker: #1a5176;
+  --ifm-color-primary-darkest: #164261;
+  --ifm-color-primary-light: #226999;
+  --ifm-color-primary-lighter: #246da0;
+  --ifm-color-primary-lightest: #2a7cb5;
+  --ifm-code-font-size: 92%;
+  --ifm-font-family-monospace: "JetBrains Mono", "Cascadia Code", "Fira Code", Consolas, monospace;
+  --docusaurus-highlighted-code-line-bg: rgba(0, 0, 0, 0.08);
+}
+
+[data-theme="dark"] {
+  --ifm-color-primary: #6fb1e0;
+  --ifm-color-primary-dark: #55a3d9;
+  --ifm-color-primary-darker: #479cd6;
+  --ifm-color-primary-darkest: #2b83bd;
+  --ifm-color-primary-light: #89bfe7;
+  --ifm-color-primary-lighter: #97c6ea;
+  --ifm-color-primary-lightest: #bfdcf2;
+  --docusaurus-highlighted-code-line-bg: rgba(255, 255, 255, 0.1);
+}
+
+.markdown {
+  --ifm-h2-font-size: 1.6rem;
+  --ifm-h3-font-size: 1.25rem;
+}
+
+/* Module status badge used in module index pages:
+   <span class="status status--planned">planned</span> */
+.status {
+  display: inline-block;
+  padding: 0.1rem 0.5rem;
+  border-radius: 0.4rem;
+  font-size: 0.8rem;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.03em;
+}
+.status--planned  { background: var(--ifm-color-emphasis-200); color: var(--ifm-color-emphasis-800); }
+.status--drafting { background: #fff3cd; color: #7a5a00; }
+.status--draft    { background: #d9ecff; color: #0b4a7a; }
+.status--reviewed { background: #d4edda; color: #155724; }
+.status--stable   { background: #c3e6cb; color: #0b3d16; }
+
+/* Comparison matrices are wide. Let tables scroll instead of the page. */
+.markdown table {
+  display: block;
+  overflow-x: auto;
+  max-width: 100%;
+}
