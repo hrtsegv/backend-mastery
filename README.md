@@ -1,0 +1,43 @@
+# Backend Engineering Mastery
+
+An advanced, incrementally built backend and systems engineering curriculum for an experienced Go engineer. Organized around engineering problems and mental models — internals, trade-offs, failure modes, scale, performance, operability — not around tools.
+
+The curriculum is a Docusaurus site in `docs/` plus a set of Go projects in `projects/`.
+
+- **Start here:** `docs/00-orientation/index.md`
+- **Roadmap:** `docs/00-orientation/01-roadmap.md`
+- **Projects:** `docs/00-orientation/03-projects.md`
+- **Capstone:** `docs/00-orientation/05-capstone.md`
+- **Authoring status:** `authoring/STATUS.md`
+- **Instructions for AI sessions:** `CLAUDE.md`
+
+## Running the site
+
+Requires Node ≥ 20 (Docusaurus 3.10). With nvm-windows: `nvm use 24.19.0`.
+
+```bash
+npm install
+```
+
+```bash
+npm start
+```
+
+Production build (also validates every cross-reference):
+
+```bash
+npm run build
+```
+
+## Layout
+
+```
+docs/          curriculum content (00-orientation, 01–23 modules)
+authoring/     status tracker, style guide, page templates
+projects/      Go code for the projects (one module each)
+notes/         private notes (git-ignored)
+```
+
+## Status
+
+Iteration 0: architecture, roadmap, and skeleton complete; no chapters written yet. See `authoring/STATUS.md`.
