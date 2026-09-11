@@ -7,7 +7,8 @@ Go implementations for the curriculum's projects. The curriculum text lives in `
 ```
 projects/
   README.md              this file
-  go.work                Go workspace (created with the first project)
+  go.work                Go workspace listing every module below
+  labs/                  runnable experiments referenced from chapters, one dir per module (module backend-mastery/labs)
   <name>/                one directory per project, one Go module each
     go.mod               module backend-mastery/<name>
     DESIGN.md            short design note (data structures, concurrency model, failure model)
@@ -21,6 +22,7 @@ Project names are short and descriptive, not numbered: `tcpserver`, `httpserver`
 
 ## Conventions
 
+- **Experiments vs. projects.** Chapter experiments (a measurement, a simulation, a demo) live in `labs/<NN-module>/<name>/` inside the single `labs` module; they are small `main` packages or benchmark files and are not held to the project bar. Projects get their own module.
 - **One module per project**, so dependencies stay isolated and a broken project never breaks another. Cross-project reuse (for example `raft` importing `minikv` and `wal`) goes through the workspace, not through published modules. Module paths use the `backend-mastery/` prefix; they are not meant to be fetched.
 - **Go version:** the version in `go.work` (currently the toolchain installed on the learner's machine, Go 1.26). Projects may use newer language features as they become available; note the minimum version in the project's `go.mod`.
 - **Standard library first.** Third-party dependencies need a reason stated in `DESIGN.md`. Expected exceptions: `golang.org/x/sync`, `golang.org/x/sys`, OpenTelemetry, `pgx`, `testcontainers-go`, a property-testing library, `porcupine`.
@@ -32,15 +34,15 @@ Project names are short and descriptive, not numbered: `tcpserver`, `httpserver`
 
 ## Running
 
-From `projects/`:
+From `projects/` (the workspace root is not itself a module, so name the modules):
 
 ```bash
 go work sync
-go build ./...
-go test -race ./...
+go build ./labs/... ./wal/...        # etc.
+go test -race ./labs/... ./wal/...
 ```
 
-Individual projects can be built and tested from their own directory as ordinary modules.
+Individual modules can be built and tested from their own directory with a bare `./...`.
 
 ## Environment
 

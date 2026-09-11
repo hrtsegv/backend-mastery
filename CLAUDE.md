@@ -53,7 +53,10 @@ authoring/                         author-facing files (not rendered)
   STATUS.md                        module status tracker + "next up" + session log
   STYLE_GUIDE.md                   binding writing rules
   templates/                       module-index.md, chapter.md, project.md, checkpoint.md
-projects/                          Go code for projects (one Go module each; go.work when the first exists)
+projects/                          Go code (see projects/README.md)
+  go.work                          workspace listing every module below
+  labs/                            chapter experiments, one dir per module (labs/01-foundations/ladder, ...)
+  <name>/                          one Go module per project
   README.md                        code conventions
 notes/                             learner's private notes; git-ignored except README.md
 docusaurus.config.ts, sidebars.ts, package.json, tsconfig.json, src/css/custom.css, static/
@@ -131,7 +134,9 @@ Run after a module is drafted; record findings in the session log.
   - Type-check config: `npm run typecheck`
   - `.claude/launch.json` defines `docs-serve` (serves `build/`) and `docs-dev` (dev server) for the in-app browser preview; both invoke the Node 24 binary directly so they work regardless of the default `node` on PATH.
   - `@mermaid-js/layout-elk` is installed only because `@docusaurus/theme-mermaid` 3.10 fails to bundle without it; it is not used by any diagram.
-- Go: 1.26 (`go version`). Projects: `cd projects && go test -race ./...`.
+- Go: 1.26 (`go version`). Projects and labs, from `projects/`: `go vet ./labs/... ./<name>/...` and `go test ./labs/... ./<name>/...` (the workspace root is not a module, so a bare `./...` there matches nothing). `-race` needs a C toolchain; this Windows machine has none, so race runs happen in WSL2.
+- Chapter experiments go in `projects/labs/<NN-module>/<name>/` as `main` packages (or `_test.go` benchmarks). Run them and paste real output into the chapter, naming the machine. Never paste numbers that were not measured.
+- Environment caveats found on 2026-09-12: no Ubuntu WSL2 distro installed (only `docker-desktop`), so Linux-only experiments are documented for the learner to run; Docker Desktop must be started before database experiments.
 - Linux-only experiments: WSL2.
 
 ## Git
