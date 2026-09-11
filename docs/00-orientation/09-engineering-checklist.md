@@ -1,0 +1,99 @@
+---
+title: Engineering Checklist
+description: The questions to ask automatically when designing, reviewing, or operating a backend system. Grows with the curriculum.
+---
+
+# Engineering Checklist
+
+Questions a strong backend engineer asks *automatically* — of a design, of a PR, of a running system. The goal is not to answer every question every time; it is to notice, reflexively, which ones the current design has not answered.
+
+This list grows. Each module adds the questions it teaches you to ask (marked with the module number). Add your own; the ones you add after being burned are the most valuable.
+
+**Last updated:** 2026-09-11 (seed version).
+
+## Load and capacity
+
+- What is the expected load — requests/s, events/s, bytes/s — now, at 10×, at 100×? *(01, 10)*
+- What is the peak-to-average ratio, and is the system sized for the peak? *(10)*
+- What is the working set, and does it fit in memory? Where? *(09)*
+- What saturates first: CPU, memory, disk I/O, network, connections, a lock, a single partition, a downstream dependency? *(10)*
+- What is the utilization target, and what happens to latency above it? *(01, 10)*
+- Is there a queue anywhere? Is it bounded? What happens when it fills? *(05, 10)*
+
+## Latency
+
+- What is the latency requirement — p50, p99, p99.9 — and who decided? *(01, 16)*
+- How many sequential network round trips are on the critical path? *(03)*
+- How many services does a request fan out to, and what does that do to the tail? *(16)*
+- What is the slowest dependency, and is it on the critical path? *(16)*
+- Where is time actually spent? Has anyone measured, or is this a guess? *(16)*
+
+## Failure
+
+- What happens when each dependency is unavailable? Slow? Returning errors? Returning garbage? *(01, 11, 17)*
+- What is the timeout on every outbound call, and what happens when it fires? *(03, 06, 17)*
+- Is this operation idempotent? What happens if the request is retried — by the client, by a proxy, by a queue? *(11, 14)*
+- What is the retry policy, and what does it do to the downstream system during an outage? *(06, 17)*
+- What is the failure domain? What else fails when this fails? *(17)*
+- What is the blast radius of a bad deploy of this component? *(21)*
+- Can the system recover on its own after a transient outage, or does it need a human? *(10, 17)*
+- What is the behavior when the disk is full? When the clock jumps? When DNS fails? *(02, 11)*
+
+## State and consistency
+
+- Where is state stored? Who owns it? Who else reads or writes it? *(08, 12)*
+- What consistency does the reader actually need — and what does the storage actually provide? *(08, 12)*
+- Is there a dual write? What happens if the second write fails? *(14)*
+- What happens on concurrent writes to the same key? *(08, 12)*
+- What is the source of truth, and what is derived? Can the derived data be rebuilt? *(14)*
+- What is durable at the moment the client receives a success response? *(07, 12)*
+- What ordering is required, and what ordering is guaranteed? *(11, 14)*
+
+## Concurrency
+
+- Who starts this goroutine, who stops it, and who waits for it? *(05)*
+- What bounds the number of concurrent operations? *(05)*
+- What is shared, and what protects it? *(04, 05)*
+- What happens on cancellation halfway through? *(05)*
+- What is the shutdown order, and how long can it take? *(05, 21)*
+
+## Deployment and change
+
+- What happens during a deploy — to in-flight requests, connections, queues, leases? *(21)*
+- Is the change backward compatible with the previous version running at the same time? *(21)*
+- Can it be rolled back? Including the data? *(21)*
+- Is the schema change lock-safe on the largest table? *(08, 21)*
+- Is the change behind a flag, and is the flag's failure mode safe? *(21)*
+
+## Observability
+
+- How do we know this is working? Which metric, which alert? *(15)*
+- Can a single request be followed across every service it touches? *(15)*
+- What does the dashboard show during the failure modes listed above? *(15, 17)*
+- What is the cardinality of the labels we just added? *(15)*
+- Is there a runbook for the top three alerts? *(17, 21)*
+
+## Security
+
+- Who is the caller, how do we know, and what are they allowed to do? *(19)*
+- What untrusted input reaches this code, and what does it flow into? *(19)*
+- Can this be replayed? Can it be used to reach something internal (SSRF)? *(19)*
+- Where are the secrets, who can read them, and how are they rotated? *(19)*
+
+## Cost and simplicity
+
+- What does this cost per month at current scale and at 10×? *(21)*
+- What is the simplest design that meets the actual requirements? *(23)*
+- What are we adding that we could remove? What are we building that we could buy or not need? *(23)*
+- Who operates this, and what does it cost them at 3 a.m.? *(17, 21)*
+
+## Judgment
+
+- Why does this component exist? What problem does it solve? What does it assume? *(01)*
+- What would we do if this technology did not exist? *(01)*
+- What would a skeptical staff engineer ask first? *(23)*
+- What did we decide *not* to do, and did we write it down? *(23)*
+
+---
+
+*Sections that will be added as modules are written:* storage-engine questions (07), messaging-specific questions (14), testing questions (18), system-design pre-flight (20).

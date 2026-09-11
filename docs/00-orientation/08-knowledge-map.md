@@ -1,0 +1,197 @@
+---
+title: Knowledge Map
+description: A living record of what has been learned, what is in progress, what depends on what, which projects are done, which skills are demonstrated, and where the weak spots are.
+---
+
+# Knowledge Map
+
+This document evolves with the curriculum. It is updated at the end of every module, every project, and every checkpoint. It is the learner's side of the [Roadmap](./01-roadmap.md): the roadmap says what is taught; this says what has been *learned*.
+
+**Last updated:** 2026-09-11 (initial state — nothing started yet).
+
+## Legend
+
+| Mark | Meaning |
+|---|---|
+| ⚪ | **Baseline** — assumed known from professional experience; established quickly, not taught from scratch |
+| ⬜ | **Not started** |
+| 🟡 | **In progress** — module being studied or project being built |
+| 🟢 | **Learned** — module checkpoint attempted and reviewed; can explain and apply |
+| 🔴 | **Weak** — a checkpoint, project, or predict-first exercise exposed a gap; needs revisiting |
+| ⭐ | **Demonstrated** — used in a project or assessment with evidence in the repository |
+
+## Milestones
+
+| Milestone | Status | Evidence |
+|---|---|---|
+| M0 Foundation established | 🟢 | Repository, site, `CLAUDE.md`, roadmap (this iteration) |
+| M1 Trace a request through kernel and network | ⬜ | |
+| M2 Predict the Go runtime; correct concurrent code | ⬜ | |
+| M3 Durability and query execution understood | ⬜ | |
+| M4 Replicated, consensus-backed service built | ⬜ | |
+| M5 See, diagnose, harden, verify | ⬜ | |
+| M6 Design and operate at scale | ⬜ | |
+| M7 Graduation | ⬜ | |
+
+## Assumed baseline
+
+From professional experience (several years of production Go), these are treated as known and are *not* taught from scratch. Each is revisited at depth where it matters; if a predict-first exercise shows the baseline is shakier than assumed, it moves to 🔴 here.
+
+⚪ HTTP, REST, JSON · ⚪ SQL and relational modeling basics · ⚪ CRUD service structure · ⚪ authn/authz basics · ⚪ microservices in practice · ⚪ Docker · ⚪ basic Kubernetes · ⚪ gRPC usage · ⚪ message queues in practice · ⚪ caching in practice (Redis) · ⚪ NoSQL usage · ⚪ goroutines/channels basics · ⚪ TCP/IP basics · ⚪ Linux basics · ⚪ Git · ⚪ CI/CD basics · ⚪ writing and debugging production Go services · ⚪ API design in practice · ⚪ code review practice
+
+## Modules and concepts
+
+Concept lists are the *key* concepts per module, not exhaustive ones; they are expanded when the module is written.
+
+### Stage 1
+
+**01 Engineering Foundations** — ⬜
+⬜ question framework · ⬜ latency numbers · ⬜ estimation with error bars · ⬜ Little's Law · ⬜ utilization vs. latency · ⬜ percentiles and tail latency · ⬜ failure-first reasoning · ⬜ trade-off analysis / ADR-lite · ⬜ cargo-cult taxonomy · ⬜ reading large codebases · ⬜ experiment hygiene · ⬜ lab setup
+
+**02 Operating Systems** — ⬜
+⬜ processes vs. threads, context switches · ⬜ CFS/EEVDF scheduling · ⬜ virtual memory, page faults, RSS vs. VSZ · ⬜ OOM killer and memory limits · ⬜ file descriptors and limits · ⬜ syscalls and their cost · ⬜ sockets from the kernel side · ⬜ `epoll` level vs. edge, `io_uring` · ⬜ page cache, `fsync`, `O_DIRECT`, `mmap` · ⬜ filesystems and atomic rename · ⬜ signals and PID 1 · ⬜ namespaces, cgroups, CPU throttling · ⬜ `/proc`, `strace`, `perf`, `bpftrace`
+
+**03 Networking** — ⬜
+⬜ full request path trace · ⬜ IP, MTU, NAT · ⬜ TCP state machine, TIME_WAIT, RST vs. FIN · ⬜ flow vs. congestion control, BDP, HOL · ⬜ retransmission and loss · ⬜ UDP and QUIC motivation · ⬜ DNS resolution and failure modes · ⬜ TLS 1.3 handshake, resumption, mTLS · ⬜ HTTP/1.1 framing and keep-alive · ⬜ `net/http` Transport/Server internals and timeouts · ⬜ HTTP/2 multiplexing, HPACK, flow control · ⬜ HTTP/3 · ⬜ connection pools and churn · ⬜ L4/L7 load balancers and proxies · ⬜ service discovery · ⬜ diagnosing with `ss`, `tcpdump`
+
+### Stage 2
+
+**04 Go Runtime** — ⬜
+⬜ compiler pipeline, inlining · ⬜ memory layout, padding, false sharing · ⬜ slices, strings, maps (Swiss tables), interfaces internals · ⬜ escape analysis · ⬜ stack growth · ⬜ GC: tri-color, write barriers, pacer, `GOGC`, `GOMEMLIMIT` · ⬜ scheduler: GMP, work stealing, preemption, syscalls, netpoller · ⬜ channel internals · ⬜ `sync` internals (Mutex modes, RWMutex, Pool) · ⬜ atomics and the Go memory model · ⬜ generics implementation · ⬜ `context` internals · ⬜ benchmarks, `pprof`, `runtime/trace`, race detector
+
+**05 Go Concurrency** — ⬜
+⬜ goroutine ownership and lifecycle · ⬜ cancellation and deadlines · ⬜ goroutine leak taxonomy · ⬜ bounded concurrency · ⬜ pipelines, fan-out/fan-in · ⬜ backpressure · ⬜ mutex vs. channel vs. atomic · ⬜ contention, striping · ⬜ deadlock, livelock, starvation · ⬜ races in practice · ⬜ timers and clock injection · ⬜ graceful shutdown ordering · ⬜ structured concurrency · ⬜ testing concurrent code, `synctest`
+
+**06 Go Production Engineering** — ⬜
+⬜ package design and dependency direction · ⬜ API design (interfaces, options, zero values) · ⬜ error design and boundaries · ⬜ configuration and secrets · ⬜ `net/http` service patterns · ⬜ gRPC internals and practice · ⬜ serialization costs · ⬜ `database/sql` pool internals · ⬜ retries, backoff, jitter, budgets, circuit breakers, hedging · ⬜ observability baseline · ⬜ testing without mock frameworks · ⬜ fuzzing · ⬜ modules, `go.sum`, `govulncheck` · ⬜ builds and images
+
+### Stage 3
+
+**07 Storage Engines** — ⬜
+⬜ disk/SSD/NVMe physics · ⬜ sequential vs. random I/O · ⬜ `fsync` and durability truth · ⬜ append-only logs and WAL · ⬜ group commit · ⬜ hash indexes · ⬜ B-trees and B+ trees · ⬜ LSM-trees, SSTables, compaction · ⬜ Bloom filters · ⬜ read/write/space amplification · ⬜ checksums, torn writes, crash consistency · ⬜ latches vs. locks · ⬜ encoding and compression
+
+**08 Databases** — ⬜
+⬜ query pipeline · ⬜ heap pages, tuples, TOAST · ⬜ index types and index-only scans · ⬜ planner, statistics, join algorithms, `EXPLAIN` · ⬜ MVCC visibility, bloat, vacuum, wraparound · ⬜ isolation levels and anomalies, SSI · ⬜ locks, deadlocks, `SKIP LOCKED` · ⬜ WAL, checkpoints, recovery · ⬜ replication, lag, failover · ⬜ connection pooling economics · ⬜ relational modeling for access patterns · ⬜ partitioning and sharding · ⬜ operational realities · ⬜ NoSQL data models and modeling · ⬜ SQL vs. NoSQL decision
+
+**09 Caching** — ⬜
+⬜ locality and working sets · ⬜ hit-ratio economics · ⬜ placement tiers · ⬜ cache-aside / read-through / write-through / write-back · ⬜ invalidation and the write/set race · ⬜ eviction: LRU, LFU, ARC, W-TinyLFU · ⬜ stampedes and single-flight · ⬜ hot keys · ⬜ negative caching, warming · ⬜ load-bearing caches · ⬜ Redis and Memcached internals · ⬜ when not to cache
+
+**10 Scalability & Load** — ⬜
+⬜ queueing theory, the knee · ⬜ capacity planning · ⬜ USE, Amdahl, USL · ⬜ horizontal vs. vertical · ⬜ partitioning and shard keys · ⬜ consistent and rendezvous hashing · ⬜ load balancing algorithms · ⬜ backpressure and flow control · ⬜ rate limiting and admission control · ⬜ load shedding · ⬜ metastable failures and retry storms
+
+### Stage 4
+
+**11 Distributed Foundations** — ⬜
+⬜ partial failure and the fallacies · ⬜ failure models · ⬜ timeouts as failure detectors, FLP intuition · ⬜ physical clocks, drift, monotonic time · ⬜ Lamport clocks, vector clocks, HLC · ⬜ causality · ⬜ delivery semantics, exactly-once myth · ⬜ idempotency and dedup windows · ⬜ retries as a protocol · ⬜ heartbeats, phi-accrual, SWIM · ⬜ partitions and split brain · ⬜ CAP and PACELC, precisely · ⬜ end-to-end argument
+
+**12 Replication & Consistency** — ⬜
+⬜ replication topologies · ⬜ sync/async/semi-sync · ⬜ lag anomalies and session guarantees · ⬜ consistency-model taxonomy · ⬜ linearizability and history checking · ⬜ serializability vs. linearizability vs. strict serializability · ⬜ quorums, sloppy quorums, hinted handoff, read repair · ⬜ conflict resolution, LWW, CRDTs · ⬜ leases and fencing · ⬜ geo-replication · ⬜ strong vs. eventual decision
+
+**13 Consensus & Coordination** — ⬜
+⬜ consensus problem, safety vs. liveness · ⬜ Paxos conceptually · ⬜ Raft: election, replication, commit, safety · ⬜ persistence rules · ⬜ snapshots and compaction · ⬜ membership changes · ⬜ ReadIndex and lease reads · ⬜ pre-vote, client sessions · ⬜ coordination services in production, multi-Raft · ⬜ 2PC, Percolator, Spanner, Calvin · ⬜ sagas · ⬜ distributed locks, fencing, Redlock critique · ⬜ single-writer patterns · ⬜ exactly-once effects
+
+**14 Messaging** — ⬜
+⬜ sync vs. async decision · ⬜ queues vs. streams vs. pub/sub · ⬜ partitions, offsets, segments, retention, compaction · ⬜ ISR replication and acks · ⬜ idempotent producers, transactions · ⬜ consumer groups and rebalancing · ⬜ end-to-end delivery guarantees · ⬜ retries, DLQ, poison messages · ⬜ backpressure in messaging · ⬜ dual writes, outbox, CDC · ⬜ event sourcing, CQRS · ⬜ event schema evolution · ⬜ stream processing: state, windows, watermarks, checkpoints
+
+### Stage 5
+
+**15 Observability** — ⬜
+⬜ observability as a discipline · ⬜ structured logging, sampling, correlation · ⬜ metrics types, cardinality, histograms · ⬜ RED, USE, golden signals · ⬜ Prometheus model and PromQL · ⬜ tracing and context propagation · ⬜ sampling strategies · ⬜ OpenTelemetry in Go · ⬜ SLO-based alerting, burn rates · ⬜ debugging distributed systems · ⬜ continuous profiling · ⬜ cost at scale
+
+**16 Performance Engineering** — ⬜
+⬜ methodology · ⬜ latency distributions, coordinated omission · ⬜ tail at scale, hedging · ⬜ CPU profiling · ⬜ memory/allocation profiling, GC pressure · ⬜ contention and scheduler latency · ⬜ cache locality and layout · ⬜ syscalls, zero-copy, serialization · ⬜ network and database bottlenecks · ⬜ load testing, open vs. closed · ⬜ regression testing · ⬜ Go optimization catalog
+
+**17 Reliability Engineering** — ⬜
+⬜ SLI/SLO/SLA, error budgets · ⬜ availability math · ⬜ failure domains · ⬜ timeouts, retries, deadline propagation · ⬜ circuit breakers, bulkheads, shedding, degradation · ⬜ health checks · ⬜ cascading failure, metastability · ⬜ backups, restore testing, DR · ⬜ chaos engineering · ⬜ incident response, postmortems · ⬜ operability review
+
+**18 Testing & Verification** — ⬜
+⬜ test strategy and cost · ⬜ design for testability · ⬜ integration tests · ⬜ contract tests · ⬜ property-based and model-based testing · ⬜ fuzzing · ⬜ concurrency testing · ⬜ deterministic simulation · ⬜ fault injection · ⬜ linearizability checking · ⬜ load and soak tests · ⬜ flakiness
+
+### Stage 6
+
+**19 Security** — ⬜
+⬜ threat modeling · ⬜ sessions, JWT, OAuth2, OIDC, PKCE · ⬜ service identity, mTLS, SPIFFE · ⬜ authorization models, policy engines · ⬜ TLS operations · ⬜ secrets and envelope encryption · ⬜ crypto for engineers · ⬜ injection, SSRF, deserialization, smuggling · ⬜ replay, abuse, DoS · ⬜ supply chain · ⬜ security operations
+
+**20 System Design** — ⬜
+⬜ the design method · ⬜ building blocks with numbers · ⬜ case studies (19 planned) · ⬜ decision catalog · ⬜ what-breaks-this analysis · ⬜ evolving across scales · ⬜ interview perspective
+
+**21 Production Engineering** — ⬜
+⬜ production readiness review · ⬜ rolling, blue/green, canary · ⬜ Kubernetes mechanics · ⬜ backward compatibility, versioning · ⬜ online migrations, expand/contract · ⬜ feature flags, dynamic config · ⬜ graceful shutdown end to end · ⬜ rollback and forward-fix · ⬜ secrets and identity in deployment · ⬜ autoscaling and cost · ⬜ multi-region, DR drills · ⬜ on-call, runbooks, toil
+
+### Stage 7
+
+**22 Advanced Projects & Capstone** — ⬜
+⬜ P4.1 metrics system · ⬜ P4.2 API gateway · ⬜ capstone phases 0–10
+
+**23 Expert Practice** — ⬜
+⬜ evaluating code and designs · ⬜ code review skill · ⬜ ADRs and design review · ⬜ source expeditions index · ⬜ grand checkpoints · ⬜ interview synthesis · ⬜ graduation assessments
+
+## Concept threads
+
+Position on each cross-cutting thread from the [Dependency Graph](./02-dependency-graph.md).
+
+| Thread | Furthest point reached |
+|---|---|
+| The write path | ⬜ not started |
+| Retries and idempotency | ⬜ not started |
+| Time | ⬜ not started |
+| Queueing | ⬜ not started |
+| Consistency | ⬜ not started |
+| Concurrency | ⬜ not started |
+| Observability | ⬜ not started |
+| Failure | ⬜ not started |
+| Estimation | ⬜ not started |
+| Reading source | ⬜ not started |
+
+## Projects
+
+| ID | Project | Status | Evidence |
+|---|---|---|---|
+| P1.1 | TCP server | ⬜ | |
+| P1.2 | HTTP/1.1 server | ⬜ | |
+| P1.3 | Connection pool | ⬜ | |
+| P1.4 | Worker pool & pipeline | ⬜ | |
+| P1.5 | Rate limiter | ⬜ | |
+| P1.6 | In-memory cache | ⬜ | |
+| Lab | Go Runtime Lab | ⬜ | |
+| P2.1 | Config & feature-flag service | ⬜ | |
+| P2.2 | Write-ahead log | ⬜ | |
+| P2.3 | LSM-tree KV store (`minikv`) | ⬜ | |
+| P2.4 | On-disk B-tree index | ⬜ | |
+| P2.5 | Distributed cache | ⬜ | |
+| P2.6 | Service discovery & failure detection | ⬜ | |
+| P2.7 | Durable job queue | ⬜ | |
+| P3.1 | Replicated KV store | ⬜ | |
+| P3.2 | Raft | ⬜ | |
+| P3.3 | Distributed lock & lease service | ⬜ | |
+| P3.4 | Distributed scheduler | ⬜ | |
+| P3.5 | Event processing system | ⬜ | |
+| P3.6 | Deterministic simulation harness | ⬜ | |
+| P4.1 | Metrics ingestion & query system | ⬜ | |
+| P4.2 | API gateway | ⬜ | |
+| P4.3 | Capstone | ⬜ | |
+
+## Skills demonstrated
+
+Skills are recorded here only with evidence (a project, report, or assessment in the repository).
+
+*None yet.*
+
+## Weak areas discovered
+
+Filled in when a predict-first exercise, checkpoint, or project exposes a gap. Each entry names the concept, where it was exposed, and what was done about it. Entries are removed only when re-tested.
+
+*None yet.*
+
+## Advanced topics remaining
+
+Topics the curriculum mentions but does not cover in depth, for after graduation. Grows as modules are written.
+
+- Erasure coding and object-storage durability math
+- Byzantine fault tolerance
+- CRDTs beyond the introduction
+- Query optimization internals beyond the planner overview
+- Deterministic databases (Calvin) in depth
+- `io_uring` in depth
+- eBPF-based observability in depth
+- Formal specification (TLA+) of the capstone's protocols
