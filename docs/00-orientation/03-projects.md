@@ -1,0 +1,111 @@
+---
+title: Projects
+description: The catalogue of implementation projects, from deep fundamentals to the capstone, with what each one teaches and what it builds on.
+---
+
+# Projects
+
+This curriculum is practical. Reading about a WAL teaches you what a WAL is; building one and crashing it teaches you what durability means. Every project below exists because it teaches something that cannot be learned as well by reading.
+
+Projects are introduced *inside* the module whose theory makes them meaningful, not in a separate "projects" section. This page is the catalogue.
+
+## Ground rules
+
+Every project page in the curriculum answers six questions before any code:
+
+1. **Why are we building this?**
+2. **What concepts does it teach?**
+3. **What are we deliberately NOT implementing?**
+4. **What assumptions are we making?**
+5. **What would break at larger scale?**
+6. **How could we evolve it?**
+
+Every project also has a **definition of done**, which always includes: tests (including at least one test that injects a failure), a benchmark or measurement that supports a stated claim, instrumentation once module 15 has been reached, and a short write-up in the style of a design note. "It runs" is not done.
+
+Projects are not built to be big. They are built to be *correct at the boundaries* — shutdown, cancellation, crash, partition, overload — because that is where the learning is.
+
+## Code layout
+
+Project code lives in `projects/` in the repository, separated from the curriculum text in `docs/`:
+
+```
+projects/
+  README.md          conventions (module layout, testing, benchmarking, Go version)
+  go.work            Go workspace tying the project modules together (created with the first project)
+  tcpserver/         P1.1
+  httpserver/        P1.2
+  connpool/          P1.3
+  ...
+```
+
+Each project is its own Go module so that dependencies stay isolated; the workspace makes cross-project reuse (`minikv` inside Raft) work without publishing anything. See `projects/README.md`.
+
+## Catalogue
+
+### Level 1 — Deep fundamentals
+
+Small programs that force you to confront what the standard library normally hides.
+
+| ID | Project | Module | Teaches | Builds on |
+|---|---|---|---|---|
+| P1.1 | **TCP server** from `net.Conn` | 03 | Connection lifecycle, framing, read/write deadlines, half-close, RST vs. FIN, backlog, connection limits, observing with `ss`/`tcpdump` | — |
+| P1.2 | **HTTP/1.1 server** on top of P1.1 | 03 | Request framing, keep-alive, chunked encoding, pipelining hazards, header limits, why `net/http` makes the choices it makes | P1.1 |
+| P1.3 | **Connection pool** | 03 | Bounded resources, wait queues and fairness, idle reaping, health checking, leak detection, pool sizing from Little's Law | P1.1 |
+| P1.4 | **Worker pool & pipeline** | 05 | Bounded concurrency, cancellation, error propagation, backpressure, ordered vs. unordered results, graceful shutdown | — |
+| P1.5 | **Rate limiter** | 05 | Token bucket, sliding window, leaky bucket; atomics vs. mutex under contention; burst semantics; clock injection for tests | — |
+| P1.6 | **In-memory cache** | 09 | Sharded maps, TTL, LRU/LFU/W-TinyLFU eviction, single-flight, memory bounding, GC pressure of caches | — |
+| Lab | **Go Runtime Lab** (experiments, not a project) | 04 | Escape analysis, GC pacing, scheduler traces, contention profiles — each experiment is a claim plus a measurement | — |
+
+### Level 2 — Backend infrastructure
+
+Components that real infrastructure is made of. From here on, projects persist state and get reused.
+
+| ID | Project | Module | Teaches | Builds on |
+|---|---|---|---|---|
+| P2.1 | **Config & feature-flag service** | 06 | A complete production-grade Go service: API and package design, versioned config, watch/long-poll vs. streaming, client SDK with local caching and fallback, staged rollout semantics, instrumentation baseline | P1.4 |
+| P2.2 | **Write-ahead log** | 07 | Segments, framing, checksums, `fsync` policies and group commit, torn-write recovery, truncation, benchmarking durability costs | — |
+| P2.3 | **LSM-tree KV store** (`minikv`) | 07 | Memtable, SSTables, Bloom filters, leveled compaction, range scans, read/write/space amplification measured, crash recovery via P2.2 | P2.2 |
+| P2.4 | **On-disk B-tree index** (recommended, optional) | 07 | Page-based storage, splits and merges, copy-on-write vs. in-place, comparing B-tree and LSM amplification on the same workload | — |
+| P2.5 | **Distributed cache** | 09 + 10 | Consistent hashing with virtual nodes, client-side sharding, replication factor, hot-key mitigation, node join/leave and rebalancing | P1.6, P1.3 |
+| P2.6 | **Service discovery & failure detection** | 11 | Registry, heartbeats, phi-accrual failure detection, watch API, client-side load balancing, the false-positive cost | — |
+| P2.7 | **Durable job queue** | 14 | At-least-once delivery, visibility timeouts, retries with backoff, dead-letter queues, per-key ordering, consumer groups; one implementation on P2.2, one on PostgreSQL `SKIP LOCKED` | P2.2 |
+
+### Level 3 — Distributed systems
+
+The core mechanisms of distributed systems, built and broken.
+
+| ID | Project | Module | Teaches | Builds on |
+|---|---|---|---|---|
+| P3.1 | **Replicated KV store** | 12 | Leader/follower log shipping; async → sync → quorum; replication lag; failover and lost writes; a linearizability checker that proves what each mode does and does not guarantee | P2.3, P2.6 |
+| P3.2 | **Raft** | 13 | Leader election, log replication, commit index, persistence rules, snapshots, linearizable reads (ReadIndex), pre-vote; passes a deterministic simulation suite | P3.1, P2.2 |
+| P3.3 | **Distributed lock & lease service** | 13 | Leases, sessions, fencing tokens; a demonstration of the data loss that occurs without fencing | P3.2 |
+| P3.4 | **Distributed scheduler** | 13 | Leader-elected single writer, lease-bounded execution, at-least-once with idempotent jobs, partitioned assignment, cron semantics under failure | P3.2 |
+| P3.5 | **Event processing system** | 14 | Partitioned consumers, checkpointing, idempotent sinks, windowed aggregation, rebalancing, reprocessing | P2.7 |
+| P3.6 | **Deterministic simulation harness** | 18 | Simulated network, disk, and clock; seed-reproducible failure injection; running P3.2 and P2.3 under it | P3.2, P2.3 |
+
+### Level 4 — Production-grade systems
+
+Multi-component systems built to be operated, not just to run.
+
+| ID | Project | Module | Teaches | Builds on |
+|---|---|---|---|---|
+| P4.1 | **Metrics ingestion & query system** | 22 | High-write-rate ingestion, batching, time-series compression, retention, query engine basics, cardinality handling; built as multiple services with its own observability | P2.2, P2.3 |
+| P4.2 | **API gateway** | 22 (with 19) | Routing, authn/authz, distributed rate limiting, circuit breaking, retry budgets, connection management at scale, observability, hardening | P1.2, P1.5 |
+| P4.3 | **Capstone — distributed event streaming platform** | 22 | Everything. See [Capstone](./05-capstone.md). | P2.2, P2.5, P3.2, P3.5, P4.1, P4.2 |
+
+### Cross-cutting passes
+
+Some modules do not introduce a new project; they revisit existing ones with a new lens. These passes are as important as the projects themselves — they are how a component becomes production-grade.
+
+| Pass | Module | Applied to |
+|---|---|---|
+| **Instrumentation pass** — logs, metrics, traces via OpenTelemetry | 15 | Every project from P2.1 onward |
+| **Performance pass** — profile, hypothesize, fix, measure; written report | 16 | P1.3, P1.6, P2.3, P2.7, P3.1 |
+| **Reliability pass** — timeouts, budgets, chaos tests, runbooks | 17 | P2.7, P3.1, P3.2 |
+| **Deployment pass** — containers, rolling upgrade, zero-downtime migration | 21 | P2.1, P3.1, capstone components |
+
+## How projects are sized
+
+A Level 1 project is a few hundred lines and a few evenings. A Level 2 project is one to two thousand lines and a few weeks of evenings. Level 3 projects are larger and their difficulty is in correctness, not volume: Raft is not long, but making it pass a simulation suite is. The capstone is a multi-month effort by design.
+
+Do not gold-plate. The extensions section of each project page lists what to do if you want to go further; the definition of done is the goal.
