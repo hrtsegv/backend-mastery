@@ -54,6 +54,7 @@ All Linux-only, under `projects/labs/02-operating-systems/`, run in WSL2 or the 
 | `vmem` | 2 | 1 GiB reserved costs 2 MiB of RSS; touching costs 262k faults and 0.9 s; release returns it |
 | `heapvsrss` | 2 | 100 MiB live → 210 MB RSS (`GOGC=100`), 530 MB (`GOGC=400`), 135 MB and 2.5× the GCs (`GOMEMLIMIT=150MiB`) |
 | `oom` | 2, 10 | page cache charged but reclaimed; the kill at the anon limit; Docker's default swap doubling the limit |
+| `memlimit` | 2 | Go 1.26 does not derive `GOMEMLIMIT` from `memory.max` (reports `MaxInt64`) |
 | `fds` | 3 | the descriptor table at startup, `dup` sharing an offset, `EMFILE` at a lowered limit |
 | `fdleak` | 3 | one leaked body per request; `net/http` backing off on `accept`; clients hanging; the GC closing leaks |
 | `vdso` | 4 | `time.Now()` 49 ns vs. `getpid` 138 ns |

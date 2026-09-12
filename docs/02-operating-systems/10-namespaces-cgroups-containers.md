@@ -137,7 +137,7 @@ memory.swap.max = 0             (with --memory-swap=256m)
 
 ## Pids: the limit the Go runtime cannot survive
 
-**`pids.max`** bounds the number of tasks — threads included — in a cgroup. Kubernetes sets one per pod on recent versions; Docker's `--pids-limit` sets it directly. Chapter 1 established that goroutines in blocking syscalls each need a thread. With `--pids-limit=64` and goroutines parking in `nanosleep`:
+**`pids.max`** bounds the number of tasks — threads included — in a cgroup. Docker's `--pids-limit` sets it directly; Kubernetes sets one per pod when the kubelet is configured with `podPidsLimit` (**[Implementation detail]** — not on by default, and many managed clusters do set it). Chapter 1 established that goroutines in blocking syscalls each need a thread. With `--pids-limit=64` and goroutines parking in `nanosleep`:
 
 ```
 runtime: failed to create new OS thread (have 65 already; errno=11)

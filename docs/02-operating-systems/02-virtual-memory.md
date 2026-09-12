@@ -90,7 +90,7 @@ That is the opening story: a 400 MB live heap with `GOGC=100` is an 800 MB heap 
 
 `GOMEMLIMIT` changes the contract: it is a **soft limit on the runtime's total memory** (heap, stacks, metadata — everything the runtime manages, but not cgo), and as memory approaches it the collector runs more often to stay under. With `GOMEMLIMIT=150MiB`, **RSS stays near 135–140 MB** — but look at the last column: **1,308 collections in five seconds** against 511 at the default. The limit was met by spending CPU on garbage collection. Set too close to the live heap, the collector would run continuously; the runtime protects against a complete death spiral by capping GC's share of CPU (around 50%, **[Implementation detail]**), which means the program keeps running but at half speed, which is a different kind of outage. Module 04 covers the pacer; the operational rule follows now:
 
-> In a container, set `GOMEMLIMIT` to roughly 80–90% of the memory limit (leaving room for cgo, stacks the runtime does not count against it, and the kernel's own accounting), keep `GOGC` at its default so the collector is not fighting the limit under normal load, and alert on GC CPU share. Go does not set `GOMEMLIMIT` from the cgroup limit by itself (**[Implementation detail]**, true through Go 1.26; it does set `GOMAXPROCS` from the CPU quota since 1.25 — Chapter 10).
+> In a container, set `GOMEMLIMIT` to roughly 80–90% of the memory limit (leaving room for cgo, stacks the runtime does not count against it, and the kernel's own accounting), keep `GOGC` at its default so the collector is not fighting the limit under normal load, and alert on GC CPU share. Go does not set `GOMEMLIMIT` from the cgroup limit by itself (**[Implementation detail]**, verified on Go 1.26 with the `memlimit` experiment: inside a 256 MiB container the runtime reports a limit of `MaxInt64`; it does set `GOMAXPROCS` from the CPU quota since 1.25 — Chapter 10).
 
 ## Overcommit and the OOM killer
 
@@ -112,6 +112,7 @@ The claim under test: *address space is free until touched; RSS is roughly twice
 go run ./02-operating-systems/vmem
 go build -o /tmp/hr ./02-operating-systems/heapvsrss
 /tmp/hr; GOGC=400 /tmp/hr; GOMEMLIMIT=150MiB /tmp/hr; GOGC=off GOMEMLIMIT=150MiB /tmp/hr
+docker run --rm --memory=256m ... go run ./02-operating-systems/memlimit   # does the runtime know the cgroup limit?
 ```
 
 Predict, then change:
