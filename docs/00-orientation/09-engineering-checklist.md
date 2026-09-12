@@ -9,7 +9,7 @@ Questions a strong backend engineer asks *automatically* — of a design, of a P
 
 This list grows. Each module adds the questions it teaches you to ask (marked with the module number). Add your own; the ones you add after being burned are the most valuable.
 
-**Last updated:** 2026-09-12 (Module 01 questions added).
+**Last updated:** 2026-09-12 (Module 01 and 02 questions added).
 
 ## Load and capacity
 
@@ -21,6 +21,9 @@ This list grows. Each module adds the questions it teaches you to ask (marked wi
 - Is there a queue anywhere? Is it bounded? What happens when it fills? *(05, 10)*
 - How many requests are in flight right now (rate × latency), and what does each one hold while it waits? *(01)*
 - If the slowest dependency gets 10× slower at the same request rate, what resource runs out first? *(01)*
+- What are this process's cgroup limits — `cpu.max`, `memory.max`, `pids.max` — and does the runtime know about them (`GOMAXPROCS`, `GOMEMLIMIT`)? *(02)*
+- Which code paths make blocking system calls (files, cgo, DNS), and what bounds the threads they hold? *(02)*
+- How many system calls does one request make, and is any of them per-byte, per-line, or per-item? *(02)*
 
 ## Latency
 
@@ -44,6 +47,9 @@ This list grows. Each module adds the questions it teaches you to ask (marked wi
 - What is the blast radius of a bad deploy of this component? *(21)*
 - Can the system recover on its own after a transient outage, or does it need a human? *(10, 17)*
 - What is the behavior when the disk is full? When the clock jumps? When DNS fails? *(02, 11)*
+- Does `SIGTERM` actually reach the process (exec form, no shell wrapper), and does the drain fit inside the grace period? *(02, 21)*
+- What does the health check measure — the kernel's ability to accept, or the application's ability to serve? *(02, 17)*
+- If the accept queue fills, what do clients see, and would we know (`ss -tln`, listen overflows)? *(02, 03)*
 
 ## State and consistency
 
@@ -53,6 +59,9 @@ This list grows. Each module adds the questions it teaches you to ask (marked wi
 - What happens on concurrent writes to the same key? *(08, 12)*
 - What is the source of truth, and what is derived? Can the derived data be rebuilt? *(14)*
 - What is durable at the moment the client receives a success response? *(07, 12)*
+- Which of the four buffers has the data after this write returns — process, page cache, drive cache, medium — and what call empties the next one? *(02, 07)*
+- What filesystem is under this path (overlay, tmpfs, volume, network mount), and does `fsync` mean anything there? *(02, 08)*
+- Is this file replaced by rename, or overwritten in place while someone reads it? *(02, 08)*
 - What ordering is required, and what ordering is guaranteed? *(11, 14)*
 
 ## Concurrency
@@ -77,6 +86,7 @@ This list grows. Each module adds the questions it teaches you to ask (marked wi
 - Can a single request be followed across every service it touches? *(15)*
 - What does the dashboard show during the failure modes listed above? *(15, 17)*
 - What is the cardinality of the labels we just added? *(15)*
+- Are we watching saturation (run queue, PSI, throttled periods, queue depth, `CLOSE_WAIT`, open descriptors) or only utilization? *(02, 11, 15)*
 - Is there a runbook for the top three alerts? *(17, 21)*
 
 ## Security

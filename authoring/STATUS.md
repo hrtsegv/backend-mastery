@@ -2,7 +2,7 @@
 
 The authoring-side tracker: which modules exist, in what state, and what comes next. Update at the end of every session. The learner-side tracker is `docs/00-orientation/08-knowledge-map.md`.
 
-**Last updated:** 2026-09-12 · **Iteration:** 1 (Module 01)
+**Last updated:** 2026-09-12 · **Iteration:** 2 (Module 02)
 
 ## Status values
 
@@ -20,8 +20,8 @@ The authoring-side tracker: which modules exist, in what state, and what comes n
 |---|---|---|---|---|---|---|
 | 00 | Orientation | reviewed | 10/10 | — | — | Roadmap, dependency graph, projects, milestones, capstone, graduation, challenges, knowledge map, checklist |
 | 01 | Engineering Foundations | draft | 10/10 | 5 experiments in `projects/labs/01-foundations` | yes | Self-review checklist run 2026-09-12; promote to *reviewed* once the learner has worked through it |
-| 02 | Operating Systems | planned | 0/12 | experiments | no | **Next up** |
-| 03 | Networking | planned | 0/15 | P1.1 P1.2 P1.3 | no | |
+| 02 | Operating Systems | draft | 12/12 | 25 Linux experiments in `projects/labs/02-operating-systems` + lab image `projects/labs/linux` | yes | Self-review run 2026-09-12; every number measured in the lab container; promote to *reviewed* once the learner has worked through it |
+| 03 | Networking | planned | 0/15 | P1.1 P1.2 P1.3 | no | **Next up** |
 | 04 | Go Runtime | planned | 0/12 | lab | no | |
 | 05 | Go Concurrency | planned | 0/13 | P1.4 P1.5 | no | |
 | 06 | Go Production Engineering | planned | 0/15 | P2.1 | no | |
@@ -59,13 +59,15 @@ Chapter counts are the tentative counts from each module's landing page; they ch
 
 ## Next up
 
-1. **Module 02 · Operating Systems for Backend Engineers** — write all 12 chapters and the checkpoint. Experiments need Linux: the learner must install an Ubuntu WSL2 distro first (only `docker-desktop` existed on 2026-09-12); the chapters should be written to run from the Linux clone of the repo, with `projects/labs/02-operating-systems/` for the experiment programs.
-2. Learner review of Module 01 (work through it; record weak areas in the knowledge map); promote its status to *reviewed*.
+1. **Module 03 · Networking** — write all 15 chapters and the checkpoint, and the first three projects (P1.1 TCP server, P1.2 HTTP/1.1 server, P1.3 connection pool) as project pages plus `projects/tcpserver`, `projects/httpserver`, `projects/connpool` modules in the workspace. Packet captures and `ss` output should come from the lab container (`tcpdump` is installed in the image); cross-region RTTs cannot be measured locally and must be sourced.
+2. Learner review of Modules 01 and 02 (work through them; record weak areas in the knowledge map); promote their status to *reviewed*.
 3. Add a local search plugin to the site once there is enough content to search.
 
 ## Session log
 
 Short entries; git history has the details.
+
+- **2026-09-12 · Iteration 2.** Module 02 written in full: 11 chapters + checkpoint (6 incidents with solutions and rubric). Built a Linux lab image (`projects/labs/linux/Dockerfile`: Go 1.26 + strace/procps/iproute2/sysstat) and 25 Linux-only experiments under `projects/labs/02-operating-systems`; ran every one in the container (Docker Desktop WSL2 VM, kernel 6.18, 16 vCPUs) and pasted the real output. Notable measured findings folded into the chapters: Go 1.26 keeps `/sys/fs/cgroup/cpu.max` open and sets `GOMAXPROCS` from the quota (ceil, min 2); thread switch 2 µs pinned vs. 32 µs unpinned in the VM; `O_DIRECT` 216 µs vs. fsync 1.5 ms; overwrite-in-place gives 98.7% partial reads; PID 1 changes Go's SIGTERM exit code to 2; Docker's default swap doubles `--memory`; a pids limit aborts the runtime. Self-review fixes: pids abort message quoted verbatim; Kubernetes pids-limit wording softened. Ubuntu WSL distro still not installed; Docker Desktop had to be started for this iteration.
 
 - **2026-09-12 · Iteration 1.** Module 01 written in full: 9 chapters + checkpoint (6 parts with solutions and rubric); 5 runnable experiments added under `projects/labs/01-foundations` with `projects/go.work` created; all experiment output in the chapters was measured on the authoring machine (i7-11850H, Windows 11, Go 1.26). Self-review fixes: TIME_WAIT/MSL wording (ch 7), `vegeta` install path (ch 9), error-propagation arithmetic (ch 3). Lab findings recorded in ch 9: no C toolchain on Windows so `-race` needs WSL2; Ubuntu WSL distro not yet installed; Docker daemon was not running (DB and Linux-tool steps documented, not executed).
 

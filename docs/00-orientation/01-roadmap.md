@@ -74,7 +74,7 @@ By the end you should be able to:
 - Explain what `fsync` does and does not guarantee, and the path from `write()` to durable bytes.
 - Diagnose fd exhaustion, `TIME_WAIT` accumulation, and throttling from `/proc` and standard tools.
 
-Projects: experiments only (strace a server; cgroup throttling; page-cache effects; fd exhaustion). Checkpoint: "the container is being OOM-killed / throttled" scenario.
+Projects: none; twenty-five Linux experiments in `projects/labs/02-operating-systems` (run in WSL2 or the lab container `projects/labs/linux`), every result measured and pasted into the chapters. Checkpoint: six incidents — a container killed with a small heap, a 90 ms latency floor from CPU throttling, descriptor exhaustion behind a passing health check, a full accept queue after deploy, "we call fsync" on an ephemeral volume, and reading a syscall profile.
 
 ### 03 · Networking — *L*
 
