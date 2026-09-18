@@ -69,16 +69,31 @@ An interface method call is an indirect call through the itab (Chapter 2), which
 
 Measured, from `projects/labs/04-go-runtime/dispatch`:
 
+The compiler tells you directly. Building the lab's benchmarks with `-m`:
+
 ```
-Concrete-16                 1.149n ± 10%      // direct call on a concrete type
-InterfaceMonomorphic-16     1.250n ± 29%      // interface, one implementation — devirtualized
-InterfacePolymorphic-16     3.511n ± 11%      // interface, dynamic type varies — real indirect call
-ReflectCall-16              388.8n ± 19%      // reflect.Value.Call, 40 B and 3 allocs per call
+dispatch_test.go:35:15: devirtualizing a.Add to *Counter
+dispatch_test.go:35:15: inlining call to (*Counter).Add
 ```
 
-The monomorphic interface call is **as fast as the concrete call** — the difference is inside the noise, and `-m` says why explicitly (`devirtualizing s.Area to Point`): the compiler proved the dynamic type, replaced the indirect call with a direct one, and inlined it. Only when the dynamic type genuinely varies does the call become a real indirect one, and then it costs **3×** the concrete call. Reflection costs **340×**, and unlike the others it allocates.
+Line 35 is an *interface* call. The compiler proved the dynamic type, rewrote the indirect call as a direct one, and then inlined it — two optimizations, the second only possible because of the first.
 
-(Two caveats these numbers demand. At ~1 ns, a benchmark is measuring a handful of cycles, so the wide error bars are expected and only the *order of magnitude* of each ratio is meaningful — Chapter 11 returns to measuring at this scale. And every number in this module reports its machine: Windows 11, Go 1.26, i7-11850H, `GOMAXPROCS=16`. Module 01's Chapter 9 explains why that matters more than it looks.)
+Measuring it needs care, because a single method call is one or two nanoseconds and a benchmark at that scale measures mostly itself. So do the work 1,024 times per iteration instead, and compare four shapes that differ in exactly one respect each (`projects/labs/04-go-runtime/dispatch`, summing 1,024 elements):
+
+```
+SumConcrete-16          1.592µ ± 3%     // []int, direct calls
+SumGeneric-16           1.516µ ± 1%     // the same loop, generic over ~int | ~float64
+SumPointers-16          1.727µ ± 1%     // []*Counter, scattered on the heap, direct calls
+SumInterface-16         7.817µ ± 1%     // []Adder, same objects, indirect calls
+```
+
+`SumPointers` and `SumInterface` walk *the same 1,024 heap objects*; the only difference is whether the call goes through an itab. So the dispatch cost is **4.5×**, cleanly separated from memory layout — and generics cost nothing at all here (0.95×, Chapter 9 explains when they do).
+
+The lesson is not "interfaces are free" and not "interfaces are slow". It is that **the cost depends on what the compiler can prove**: a call site whose type it can pin down becomes a direct, inlinable call, and one it cannot stays an indirect call at roughly 4.5× in a tight loop — and you can check which you have with `-m` instead of believing folklore.
+
+:::warning[About this module's absolute numbers]
+This machine — Windows 11, Go 1.26, i7-11850H, `GOMAXPROCS=16` — is a laptop, and it moves between two clock regimes roughly 2.5–3× apart depending on power state and thermals. Ratios measured *within one run* are stable to a few percent and reproduce across regimes; absolute nanoseconds do not. Every comparison in this module is therefore stated as a ratio, and Chapter 11 turns this annoyance into the chapter on measuring things properly. If you want to know which regime a run was in, run `projects/labs/01-foundations/ladder` first: an uncontended atomic add reads ~7 ns in the fast regime and ~21 ns in the throttled one.
+:::
 
 The lesson is not "interfaces are free". It is that **the cost depends on what the compiler can prove**, which depends on inlining and on whether your call site really is polymorphic — and that you can check with `-m` instead of believing folklore.
 
