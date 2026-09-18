@@ -62,14 +62,14 @@ Now what those mechanisms do and do not buy. Measured, from `projects/labs/04-go
 
 ```
 GOMAXPROCS=16
-  0 CPU-bound goroutines + 1 heartbeat: p50   1.68ms  p99   2.05ms  max   3.18ms
- 15 CPU-bound goroutines + 1 heartbeat: p50   1.56ms  p99   5.93ms  max  24.77ms
- 64 CPU-bound goroutines + 1 heartbeat: p50  32.61ms  p99  73.74ms  max  73.74ms
+  0 CPU-bound goroutines + 1 heartbeat: p50   1.75ms  p99   2.20ms  max   5.05ms
+ 15 CPU-bound goroutines + 1 heartbeat: p50   1.53ms  p99  12.05ms  max  45.60ms
+ 64 CPU-bound goroutines + 1 heartbeat: p50  33.81ms  p99 185.43ms  max 185.43ms
 ```
 
-With 15 spinners on 16 Ps, the heartbeat still finds a free P most of the time: p50 barely moves, but the p99 triples and the max reaches 25 ms — it sometimes has to wait for a preemption. With **64 spinners on 16 Ps — four times oversubscribed — the p50 is 32 ms**: the heartbeat is now just one of 65 runnable goroutines, and preemption only guarantees it *a* turn, not a *prompt* turn. Asynchronous preemption prevents starvation; it does not provide low latency.
+With 15 spinners on 16 Ps, the heartbeat still finds a free P most of the time: p50 barely moves, but the p99 is five times the baseline and the max reaches 46 ms — it sometimes has to wait for a preemption. With **64 spinners on 16 Ps — four times oversubscribed — the p50 is 34 ms**: the heartbeat is now just one of 65 runnable goroutines, and preemption only guarantees it *a* turn, not a *prompt* turn. Asynchronous preemption prevents starvation; it does not provide low latency.
 
-(The baseline p50 of 1.68 ms for a 1 ms sleep is the platform's timer granularity — Windows timers are coarser than Linux's. And these absolutes are from a battery-throttled laptop; the *shape* — flat, then a tail, then collapse — is the point.)
+Two things about the numbers themselves, both of which are Module 01's Chapter 5 in miniature. The baseline p50 of 1.75 ms for a 1 ms sleep is the platform's timer granularity — Windows timers are coarser than Linux's, so read the *excess* over baseline, not the absolute. And a second run of the same program on the same machine reproduced the p50s within 4% (1.68 / 1.56 / 32.61 ms) while the p99s differed by 2–3× (2.05 / 5.93 / 73.74 ms). **Medians are stable; tails are not.** One run's p99 is an anecdote — which is why the claim here is about the shape (flat, then a tail, then collapse) and not about any single tail number.
 
 The practical consequence, and it is Module 02's CPU-quota lesson from the other side: **keep runnable goroutines near `GOMAXPROCS`.** A background job doing tight-loop work in the same process as a latency-sensitive service will hurt it, and no amount of `GOMAXPROCS` tuning fixes oversubscription — bounded worker pools (Module 05) do.
 
@@ -145,13 +145,13 @@ Scheduler questions are a Go-shop staple: "explain GMP" (and why P exists — pe
 
 ## Solution to the prediction
 
-(a) With no competition, the p99 gap is ~2 ms for a 1 ms sleep (the platform's timer granularity). (b) With 15 spinners on 16 Ps, p50 barely moves (1.56 ms) but p99 rises to **5.93 ms** and the max to 25 ms — the heartbeat usually finds a free P and occasionally waits for a preemption. (c) With 64 spinners — 4× oversubscribed — **p50 is 32.6 ms and p99 is 74 ms**: the heartbeat is one of 65 runnable goroutines and must wait its turn. A goroutine that never makes a function call is stopped by **asynchronous preemption**: `sysmon` sees it has run for more than 10 ms and sends `SIGURG` to its thread, whose handler suspends the goroutine at a safe point.
+(a) With no competition, the p99 gap is ~2.2 ms for a 1 ms sleep (the platform's timer granularity). (b) With 15 spinners on 16 Ps, p50 barely moves (1.53 ms) but p99 rises to **12 ms** and the max to 46 ms — the heartbeat usually finds a free P and occasionally waits for a preemption. (c) With 64 spinners — 4× oversubscribed — **p50 is 33.8 ms and p99 is 185 ms**: the heartbeat is one of 65 runnable goroutines and must wait its turn. A goroutine that never makes a function call is stopped by **asynchronous preemption**: `sysmon` sees it has run for more than 10 ms and sends `SIGURG` to its thread, whose handler suspends the goroutine at a safe point.
 
 ## Summary
 
 - G (goroutine), M (thread), P (scheduling context, `GOMAXPROCS` of them); an M must hold a P to run Go code, which is why `GOMAXPROCS` bounds running goroutines but not threads.
 - Each P has a 256-entry local run queue plus a `runnext` slot; `findRunnable` checks the global queue every 61st tick, then `runnext`/local, global, netpoller, then steals half from a randomly chosen P.
-- Fairness comes from cooperative preemption at function calls, asynchronous preemption via `SIGURG` after 10 ms, and the 61st-tick rule — which prevent starvation but not latency: measured p50 of 32 ms at 4× oversubscription.
+- Fairness comes from cooperative preemption at function calls, asynchronous preemption via `SIGURG` after 10 ms, and the 61st-tick rule — which prevent starvation but not latency: measured p50 of 34 ms at 4× oversubscription.
 - Blocking syscalls have their P retaken by `sysmon` (~20 µs) so the thread blocks alone; network I/O and timers park goroutines with no thread at all.
 - `GOMAXPROCS` is derived from the cgroup quota on Go 1.25+; `schedtrace` shows queue depths and idle Ps, and the execution trace shows per-goroutine *runnable* time — the scheduler-latency number a CPU profile cannot give you.
 

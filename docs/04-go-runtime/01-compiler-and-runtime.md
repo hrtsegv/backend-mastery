@@ -70,15 +70,15 @@ An interface method call is an indirect call through the itab (Chapter 2), which
 Measured, from `projects/labs/04-go-runtime/dispatch`:
 
 ```
-Concrete-16                 3.442n ±  3%      // direct call on a concrete type
-InterfaceMonomorphic-16     3.236n ±  6%      // interface, one implementation — devirtualized
-InterfacePolymorphic-16     8.652n ± 10%      // interface, dynamic type varies — real indirect call
-ReflectCall-16              967.2n ±  1%      // reflect.Value.Call
+Concrete-16                 1.149n ± 10%      // direct call on a concrete type
+InterfaceMonomorphic-16     1.250n ± 29%      // interface, one implementation — devirtualized
+InterfacePolymorphic-16     3.511n ± 11%      // interface, dynamic type varies — real indirect call
+ReflectCall-16              388.8n ± 19%      // reflect.Value.Call, 40 B and 3 allocs per call
 ```
 
-The monomorphic interface call is **as fast as the concrete call** — the compiler devirtualized and inlined it; `-m` says so explicitly (`devirtualizing s.Area to Point`). Only when the dynamic type genuinely varies does the call become a real indirect one, and then it costs **2.5×** the concrete call. Reflection costs **280×**.
+The monomorphic interface call is **as fast as the concrete call** — the difference is inside the noise, and `-m` says why explicitly (`devirtualizing s.Area to Point`): the compiler proved the dynamic type, replaced the indirect call with a direct one, and inlined it. Only when the dynamic type genuinely varies does the call become a real indirect one, and then it costs **3×** the concrete call. Reflection costs **340×**, and unlike the others it allocates.
 
-(A caveat these numbers demand: they were measured on a laptop running on battery, where the CPU does not reach its turbo clock, so the absolute nanoseconds are roughly 2–3× higher than the same machine plugged in. The *ratios* — which is what this chapter is claiming — are unaffected. Module 01's Chapter 9 warned about exactly this; the measurement environment is reported with every number in this module, and Chapter 11 returns to why.)
+(Two caveats these numbers demand. At ~1 ns, a benchmark is measuring a handful of cycles, so the wide error bars are expected and only the *order of magnitude* of each ratio is meaningful — Chapter 11 returns to measuring at this scale. And every number in this module reports its machine: Windows 11, Go 1.26, i7-11850H, `GOMAXPROCS=16`. Module 01's Chapter 9 explains why that matters more than it looks.)
 
 The lesson is not "interfaces are free". It is that **the cost depends on what the compiler can prove**, which depends on inlining and on whether your call site really is polymorphic — and that you can check with `-m` instead of believing folklore.
 

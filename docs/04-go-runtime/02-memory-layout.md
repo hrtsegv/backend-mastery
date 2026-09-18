@@ -76,7 +76,7 @@ FalseSharing-16    25.04n ± 8%
 Padded-16           6.702n ± 3%
 ```
 
-**3.7× slower**, for two counters that never contend logically. The padding version costs 112 extra bytes and is nearly four times faster. (Absolute numbers here are from a battery-throttled laptop and are ~2–3× higher than the same machine on AC; the ratio is what matters and is unaffected.)
+**3.7× slower**, for two counters that never contend logically. The padding version costs 112 extra bytes and is nearly four times faster. (Windows 11, Go 1.26, i7-11850H, `GOMAXPROCS=16`, `benchstat` over `-count 6`; a repeat run on a different day gave 25.44 ns and 6.99 ns — this is a stable, reproducible effect, not a fluke of one run.)
 
 This is why per-worker counters, sharded locks (Chapter 7), and per-P caches in the runtime itself are padded to cache-line boundaries, and why the fix for "adding workers made it slower" is often padding rather than a different algorithm. The idiom:
 

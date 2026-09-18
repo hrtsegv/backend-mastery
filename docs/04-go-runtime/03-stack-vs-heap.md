@@ -94,7 +94,7 @@ StackDepth10000-16          126.5µ     // deep call on an already-grown stack
 StackGrowthRepeated-16      729.2µ     // the same call in a fresh goroutine each time
 ```
 
-The same work costs **5.8× more** when the goroutine must grow its stack from 2 KiB up to the depth-10,000 size on the way down — roughly nine doublings, each copying everything so far. Once grown, the stack stays grown (until a GC shrinks it), so the cost is paid once per goroutine, not per call. The practical consequence: a goroutine-per-request server whose handler recurses deeply, or uses large stack frames, pays this on every request, because every request gets a fresh goroutine with a fresh 2 KiB stack. Deep recursion and large stack-allocated arrays are the two ways to trigger it.
+The same work costs **5.8× more** (a repeat run on a different day gave 127.2 µs and 692.0 µs — 5.4×, so treat the effect as “between five and six times”) when the goroutine must grow its stack from 2 KiB up to the depth-10,000 size on the way down — roughly nine doublings, each copying everything so far. Once grown, the stack stays grown (until a GC shrinks it), so the cost is paid once per goroutine, not per call. The practical consequence: a goroutine-per-request server whose handler recurses deeply, or uses large stack frames, pays this on every request, because every request gets a fresh goroutine with a fresh 2 KiB stack. Deep recursion and large stack-allocated arrays are the two ways to trigger it.
 
 Per-frame cost for an already-grown stack is small and linear — about 12–15 ns per frame in the same measurement, which is function-call overhead, not stack machinery.
 
