@@ -63,6 +63,120 @@ func BenchmarkGenericConcrete(b *testing.B) {
 	}
 }
 
+// A single generic call, to compare like with like against BenchmarkConcrete.
+func AddOnce[T Adder](a T) int { return a.Add(1) }
+
+func BenchmarkGenericCall(b *testing.B) {
+	c := &Counter{}
+	for b.Loop() {
+		sink = AddOnce(c)
+	}
+}
+
+// Generics over value types with different GC shapes: each instantiation is
+// stenciled separately, so there is no dictionary and no indirect call.
+type Number interface{ ~int | ~float64 }
+
+func SumG[T Number](xs []T) T {
+	var t T
+	for _, x := range xs {
+		t += x
+	}
+	return t
+}
+
+func SumInt(xs []int) int {
+	var t int
+	for _, x := range xs {
+		t += x
+	}
+	return t
+}
+
+func SumIface(xs []Adder) int {
+	var t int
+	for _, x := range xs {
+		t += x.Add(0)
+	}
+	return t
+}
+
+var xs = make([]int, 1024)
+
+func BenchmarkSumConcrete(b *testing.B) {
+	for b.Loop() {
+		sink = SumInt(xs)
+	}
+}
+
+func BenchmarkSumGeneric(b *testing.B) {
+	for b.Loop() {
+		sink = SumG(xs)
+	}
+}
+
+// The same 1024 elements behind an interface: one indirect call per element,
+// and the elements are now 1024 pointers to separate heap objects rather than
+// one contiguous array (Chapter 2).
+var as = func() []Adder {
+	a := make([]Adder, 1024)
+	for i := range a {
+		a[i] = &Counter{n: i}
+	}
+	return a
+}()
+
+func BenchmarkSumInterface(b *testing.B) {
+	for b.Loop() {
+		sink = SumIface(as)
+	}
+}
+
+// The same call site, but the dynamic type alternates every element, so the
+// indirect branch is unpredictable. Same instruction, different hardware
+// behaviour -- this is the cost the per-call micro-benchmarks cannot resolve.
+var asMixed = func() []Adder {
+	a := make([]Adder, 1024)
+	for i := range a {
+		if i%2 == 0 {
+			a[i] = &Counter{n: i}
+		} else {
+			a[i] = &Doubler{n: i}
+		}
+	}
+	return a
+}()
+
+func BenchmarkSumInterfaceMixed(b *testing.B) {
+	for b.Loop() {
+		sink = SumIface(asMixed)
+	}
+}
+
+// A slice of concrete pointers: same heap-scattered layout as the interface
+// slice, but a direct call. Isolates dispatch from memory layout.
+var cs1024 = func() []*Counter {
+	c := make([]*Counter, 1024)
+	for i := range c {
+		c[i] = &Counter{n: i}
+	}
+	return c
+}()
+
+func SumPtrs(xs []*Counter) int {
+	var t int
+	for _, x := range xs {
+		t += x.Add(0)
+	}
+	return t
+}
+
+func BenchmarkSumPointers(b *testing.B) {
+	for b.Loop() {
+		sink = SumPtrs(cs1024)
+	}
+}
+
 // Reflection: the general, slow path.
 func BenchmarkReflectCall(b *testing.B) {
 	c := &Counter{}
