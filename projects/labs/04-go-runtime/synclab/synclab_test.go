@@ -134,10 +134,24 @@ func BenchmarkContendedChannel(b *testing.B) {
 
 // --- sync.Pool, and its GC interaction ---
 
-func BenchmarkAllocBuffer(b *testing.B) {
+// A 4 KiB buffer that never escapes is allocated on the stack (Chapter 3), so
+// this measures no allocation at all. It is here as the control: a sync.Pool
+// benchmark that forgets to make the buffer escape is comparing against this.
+func BenchmarkAllocBufferStack(b *testing.B) {
 	b.ReportAllocs()
 	for b.Loop() {
 		buf := make([]byte, 4096)
+		sink = int64(buf[0])
+	}
+}
+
+// The same buffer, forced to the heap by escaping to a package-level variable.
+// This is the allocation sync.Pool is meant to avoid.
+func BenchmarkAllocBufferHeap(b *testing.B) {
+	b.ReportAllocs()
+	for b.Loop() {
+		buf := make([]byte, 4096)
+		sinkBuf = buf
 		sink = int64(buf[0])
 	}
 }
@@ -147,9 +161,13 @@ func BenchmarkPoolBuffer(b *testing.B) {
 	b.ReportAllocs()
 	for b.Loop() {
 		buf := p.Get().(*[]byte)
+		sinkBuf = *buf
 		sink = int64((*buf)[0])
 		p.Put(buf)
 	}
 }
 
-var sink int64
+var (
+	sink    int64
+	sinkBuf []byte
+)
