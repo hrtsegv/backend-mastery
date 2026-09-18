@@ -42,6 +42,7 @@ func main() {
 		}
 		client := &http.Client{Transport: tr}
 		const workers, perWorker = 50, 40
+		twBefore := timeWait()
 		var wg sync.WaitGroup
 		start := time.Now()
 		for range workers {
@@ -62,10 +63,10 @@ func main() {
 		if perHost > 0 {
 			label = fmt.Sprint(perHost)
 		}
-		fmt.Printf("MaxIdleConnsPerHost=%-11s %d requests in %v: %d dials, %d TIME_WAIT sockets afterwards\n",
-			label, workers*perWorker, el.Round(time.Millisecond), dials.Load(), timeWait())
 		tr.CloseIdleConnections()
 		time.Sleep(300 * time.Millisecond)
+		fmt.Printf("MaxIdleConnsPerHost=%-11s %d requests in %v: %d dials, +%d TIME_WAIT sockets from this phase\n",
+			label, workers*perWorker, el.Round(time.Millisecond), dials.Load(), timeWait()-twBefore)
 	}
 }
 

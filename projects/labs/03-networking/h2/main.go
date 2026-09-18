@@ -47,6 +47,16 @@ func main() {
 		}
 		client := &http.Client{Transport: tr}
 
+		// Warm-up: one request so the transport learns (via ALPN) whether the
+		// host is h2 before the burst. Without this, a cold h2 pool dials one
+		// connection per concurrent request because it does not yet know they
+		// can share one — a real connection-storm behavior in its own right.
+		if resp, err := client.Get(srv.URL); err == nil {
+			io.Copy(io.Discard, resp.Body)
+			resp.Body.Close()
+		}
+		conns.Store(0)
+
 		const parallel, rounds = 200, 3
 		var wg sync.WaitGroup
 		var proto string
@@ -67,7 +77,7 @@ func main() {
 			wg.Wait()
 		}
 		el := time.Since(start)
-		fmt.Printf("%-9s %d requests (%d parallel × %d rounds): %v, %d TCP connections opened\n",
+		fmt.Printf("%-9s %d requests (%d parallel × %d rounds): %v, %d TCP connections opened (after warm-up)\n",
 			proto, parallel*rounds, parallel, rounds, el.Round(time.Millisecond), conns.Load())
 		tr.CloseIdleConnections()
 	}

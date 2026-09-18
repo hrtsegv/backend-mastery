@@ -50,13 +50,23 @@ func main() {
 		return nil
 	}
 
-	fmt.Println("server IdleTimeout=1s; client IdleConnTimeout=90s; requests 1.5 s apart reuse a connection the server already closed")
+	fmt.Println("server IdleTimeout=1s; client IdleConnTimeout=90s; requests 1.5 s apart.")
+	fmt.Println("The client keeps each connection in its pool, but the server has already closed it;")
+	fmt.Println("Go's transport detects the closed connection and re-dials — silently, per request.")
 	for i, method := range []string{"GET", "GET", "POST", "POST"} {
 		if i > 0 {
 			time.Sleep(1500 * time.Millisecond)
 		}
 		before := dials.Load()
 		err := do(method)
-		fmt.Printf("%-4s #%d: err=%-60v dials this request=%d\n", method, i+1, err, dials.Load()-before)
+		reuse := "reused"
+		if dials.Load()-before > 0 {
+			reuse = "RE-DIALED (pool entry was dead)"
+		}
+		fmt.Printf("%-4s #%d: err=%-24v %s\n", method, i+1, err, reuse)
 	}
+	fmt.Printf("total: 4 requests, %d dials — the keep-alive pool bought nothing; every request paid a handshake.\n", dials.Load())
+	fmt.Println("No errors here because Go reaps the dead entry before using it. The failure mode is the")
+	fmt.Println("race: if the FIN has not arrived when the client grabs the conn, a non-idempotent POST")
+	fmt.Println("fails with 'connection reset'/'EOF' and is NOT retried (only idempotent requests are).")
 }

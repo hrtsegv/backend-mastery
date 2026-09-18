@@ -28,12 +28,33 @@ func main() {
 	plain, _ := net.Listen("tcp", "127.0.0.1:9004")
 	go serve(plain)
 
+	// A dedicated handshake server that writes one byte after the handshake.
+	// The client must read that byte so that Go's TLS layer processes the
+	// TLS 1.3 NewSessionTicket the server sends post-handshake — without a
+	// read, nothing is cached and resumption never happens (an instructive
+	// subtlety in its own right).
+	hln, _ := tls.Listen("tcp", "127.0.0.1:9005", srvCfg)
+	go func() {
+		for {
+			c, err := hln.Accept()
+			if err != nil {
+				return
+			}
+			go func() {
+				c.(*tls.Conn).Handshake() // send the ticket promptly
+				c.Write([]byte("x"))
+				time.Sleep(50 * time.Millisecond)
+				c.Close()
+			}()
+		}
+	}()
+
 	fmt.Println("== handshakes (client sees) ==")
 	cache := tls.NewLRUClientSessionCache(8)
 	for i, label := range []string{"full handshake (no session)", "resumed (session ticket)", "resumed again"} {
 		cfg := &tls.Config{InsecureSkipVerify: true, ClientSessionCache: cache, MinVersion: tls.VersionTLS12}
 		start := time.Now()
-		c, err := tls.Dial("tcp", "127.0.0.1:9003", cfg)
+		c, err := tls.Dial("tcp", "127.0.0.1:9005", cfg)
 		if err != nil {
 			panic(err)
 		}
@@ -41,6 +62,7 @@ func main() {
 		st := c.ConnectionState()
 		fmt.Printf("%d) %-28s %8v  version=%s suite=%s resumed=%v\n", i+1, label, el.Round(10*time.Microsecond),
 			tls.VersionName(st.Version), tls.CipherSuiteName(st.CipherSuite), st.DidResume)
+		c.Read(make([]byte, 1)) // process the NewSessionTicket → cache it for next time
 		c.Close()
 	}
 
