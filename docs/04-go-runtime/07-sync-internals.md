@@ -152,6 +152,8 @@ wg.Wait()
 
 Prefer it. It removes the two classic bugs in one step: `Add` called inside the goroutine (a race with `Wait`) and a missing `Done` on an early return.
 
+**`sync.Cond`** is the one to know *about* rather than to use. It is a condition variable over a `Locker` plus a notification list: `Wait` atomically unlocks and parks, `Signal` wakes one waiter, `Broadcast` wakes all. It exists because a channel cannot express "wake every waiter, repeatedly, without closing" — close is one-shot (Chapter 6). In practice almost every use in application code is better served by a channel (one-shot signalling), `WaitGroup` (waiting for completion), or a buffered channel as a semaphore (bounded capacity), and `Cond` brings back the classic condition-variable bugs: a missed wakeup if you signal before the waiter parks, and a spurious-looking wakeup if you write `if` instead of `for` around the `Wait`. It has no `select` integration and no context support, which alone disqualifies it from most server code. Reach for it when you genuinely need repeated broadcast to a varying set of waiters over state guarded by a mutex — the standard library uses it in exactly that situation, in `io.Pipe` and in the HTTP/2 flow-control code.
+
 **`sync.Map`** is specialized, not general. It is worth using in exactly two situations documented by the package: a key written once and read many times, or disjoint key sets per goroutine. For anything else — especially write-heavy workloads — a sharded `map` behind `RWMutex`es is faster and easier to reason about. It is also untyped (`any` keys and values), so you pay Chapter 9's boxing on every operation.
 
 ## Experiment
