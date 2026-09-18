@@ -9,7 +9,7 @@ Questions a strong backend engineer asks *automatically* — of a design, of a P
 
 This list grows. Each module adds the questions it teaches you to ask (marked with the module number). Add your own; the ones you add after being burned are the most valuable.
 
-**Last updated:** 2026-09-12 (Module 01 and 02 questions added).
+**Last updated:** 2026-09-18 (Module 01–03 questions added).
 
 ## Load and capacity
 
@@ -29,6 +29,9 @@ This list grows. Each module adds the questions it teaches you to ask (marked wi
 
 - What is the latency requirement — p50, p99, p99.9 — and who decided? *(01, 16)*
 - How many sequential network round trips are on the critical path? *(03)*
+- What fraction of requests reuse a pooled connection, and do we export that number? *(03)*
+- What is the idle timeout at **every** hop — client pool, server, load balancer, NAT — and is the client's the shortest? *(03)*
+- Is throughput here bounded by the window (`min(rwnd,cwnd)/RTT`) rather than by the link? *(03)*
 - How many services does a request fan out to, and what does that do to the tail? *(16)*
 - What is the slowest dependency, and is it on the critical path? *(16)*
 - Where is time actually spent? Has anyone measured, or is this a guess? *(16)*
@@ -39,6 +42,8 @@ This list grows. Each module adds the questions it teaches you to ask (marked wi
 
 - What happens when each dependency is unavailable? Slow? Returning errors? Returning garbage? *(01, 11, 17)*
 - What is the timeout on every outbound call, and what happens when it fires? *(03, 06, 17)*
+- Do the timeouts decrease inward (client > proxy > handler), and does the handler honour `r.Context()` so a client timeout cancels its work? *(03, 12)*
+- For each failure class — refused, reset, dial timeout, post-connect timeout — do we know whether the request may have been processed, and is the retry safe? *(03, 11)*
 - Is this operation idempotent? What happens if the request is retried — by the client, by a proxy, by a queue? *(11, 14)*
 - After a timeout, is the next step safe whether the operation happened, did not happen, or is still happening? *(01, 11)*
 - For each side-effecting step: what if it fails before, fails after with the reply lost, is slow, is retried, or the process dies right there? *(01)*
@@ -84,6 +89,7 @@ This list grows. Each module adds the questions it teaches you to ask (marked wi
 
 - How do we know this is working? Which metric, which alert? *(15)*
 - Can a single request be followed across every service it touches? *(15)*
+- Are network errors kept distinct by class on the dashboard, or collapsed into one "errors" counter? *(03, 14)*
 - What does the dashboard show during the failure modes listed above? *(15, 17)*
 - What is the cardinality of the labels we just added? *(15)*
 - Are we watching saturation (run queue, PSI, throttled periods, queue depth, `CLOSE_WAIT`, open descriptors) or only utilization? *(02, 11, 15)*
@@ -95,6 +101,8 @@ This list grows. Each module adds the questions it teaches you to ask (marked wi
 - What untrusted input reaches this code, and what does it flow into? *(19)*
 - Can this be replayed? Can it be used to reach something internal (SSRF)? *(19)*
 - Where are the secrets, who can read them, and how are they rotated? *(19)*
+- Are certificates short-lived and rotated automatically, and what happens the moment one expires? *(03, 19)*
+- Does any client set `InsecureSkipVerify`, and if so, why is that not a man-in-the-middle hole? *(03, 19)*
 
 ## Cost and simplicity
 

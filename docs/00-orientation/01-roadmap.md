@@ -88,7 +88,7 @@ By the end you should be able to:
 - Configure `net/http` `Transport` and `Server` timeouts correctly and explain what each one protects against.
 - Diagnose connection exhaustion, ephemeral-port exhaustion, and connection storms with `ss`, `tcpdump`, and metrics.
 
-Projects: **P1.1** TCP server from `net.Conn`; **P1.2** HTTP/1.1 server on top of it; **P1.3** connection pool. Source reading: `net/http` `Transport` connection pooling. Checkpoint: connection exhaustion and latency-spike scenarios.
+Projects: **P1.1** TCP server from `net.Conn`; **P1.2** HTTP/1.1 server on top of it (with a "what `net/http` does that mine does not" write-up as the deliverable); **P1.3** bounded connection pool. Eleven experiments in `projects/labs/03-networking`, several shaping loopback with `tc netem`. Source reading: `net/http` `Transport` connection pooling and `Server` timeouts. Checkpoint: six incidents — p99 pinned at the client timeout, 40 Mbps on a 10 Gbps link, POSTs failing after idle periods, 504s the backend never logged, replicas that receive no traffic, and reading a capture.
 
 ---
 
