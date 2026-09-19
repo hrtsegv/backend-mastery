@@ -17,7 +17,7 @@ How much does `context.WithCancel(parent)` allocate, and how much more does `con
 
 ## The four shapes
 
-Everything in the package is one of four implementations, and knowing which one you are holding answers most questions:
+Everything in the package is one of four implementations, and knowing which one you are holding answers most questions. The `Context` *interface* and its semantics are **[Guaranteed]**; every structure and cost below is **[Implementation detail]** of Go 1.26 — which matters here more than usual, because the goroutine-leak condition at the end of this chapter is a property of the implementation, not of the interface:
 
 | Type | What it is |
 |---|---|
@@ -87,7 +87,7 @@ All three are cheap enough to do in a loop. Two small notes:
 
 This is the result that changes designs.
 
-`cancelCtx.cancel` takes the mutex, closes its own `done` channel, and then **walks its `children` map calling `cancel` on each child, synchronously**, before returning. Measured — cancelling a root with N derived contexts, each with a goroutine waiting on `Done()`:
+`cancelCtx.cancel` takes the mutex, closes its own `done` channel, and then **walks its `children` map calling `cancel` on each child, synchronously**, before returning. Nothing in the documentation promises this — **[Implementation detail]** — but it has been true for every release of the package, and the numbers below are what it costs. Measured — cancelling a root with N derived contexts, each with a goroutine waiting on `Done()`:
 
 ```
     100 derived contexts: cancel() returned in         0s, all observed in         0s
@@ -156,7 +156,7 @@ Beyond the basics, four additions that solve real problems:
 And the rules the package documentation states, which are rules for a reason:
 
 - **`ctx` is the first parameter, named `ctx`.** Never store one in a struct field — a `Context` belongs to a call, and a struct outlives calls. (The one accepted exception is a struct that *is* a single in-flight request.)
-- **Never pass a `nil` Context.** Use `context.TODO()` if you genuinely do not have one yet; it is a marker for "this needs fixing", and it greps.
+- **Never pass a `nil` Context.** Use `context.TODO()` if you genuinely do not have one yet; it is a marker for "this needs fixing", and it greps. **[Common practice]**, and enforced by linters in most Go codebases.
 - **Always call `cancel`**, even on the success path, and `defer` it. Otherwise the parent's `children` map keeps the child, and the timer keeps the `timerCtx`.
 
 ## What breaks this design

@@ -21,13 +21,13 @@ Three entities, and every scheduler behaviour follows from how they combine:
 - **M** — a machine, i.e. an OS thread. The kernel schedules these (Module 02's Chapter 1). Expensive, few.
 - **P** — a processor: a scheduling *context* holding a run queue and the caches needed to run Go code. There are exactly `GOMAXPROCS` of them.
 
-**To run Go code, an M must hold a P, and it runs the Gs from that P's queue.** That is the whole model. `GOMAXPROCS` bounds the number of Ps, hence the number of goroutines running Go code simultaneously — but *not* the number of Ms, because a thread blocked in a syscall has given up its P and does not count (Module 02's measurement: 500 goroutines in blocking syscalls produced 507 threads).
+**To run Go code, an M must hold a P, and it runs the Gs from that P's queue.** That is the whole model, and it is **[Implementation detail]** throughout — the language specification says nothing about how goroutines are scheduled, only that they run concurrently. `GOMAXPROCS` bounds the number of Ps, hence the number of goroutines running Go code simultaneously — but *not* the number of Ms, because a thread blocked in a syscall has given up its P and does not count (Module 02's measurement: 500 goroutines in blocking syscalls produced 507 threads).
 
 Why the P exists at all: it makes work distribution and per-core caching possible without a global lock. Each P owns a local run queue and a memory-allocator cache (`mcache`), so the common path — take a goroutine off my own queue, allocate from my own cache — touches no shared state. The design document (Dmitry Vyukov, 2012) is short and worth reading; it is the direct answer to "why not just Gs and Ms".
 
 ## Run queues and work stealing
 
-Each P has a **local run queue** — a fixed 256-entry ring buffer (`runq [256]guintptr`, verified in `runtime2.go`) — plus a one-slot **`runnext`** for the goroutine that should run next. There is also one **global run queue**, shared and lock-protected.
+Each P has a **local run queue** — a fixed 256-entry ring buffer (`runq [256]guintptr`, verified in `runtime2.go`) — plus a one-slot **`runnext`** for the goroutine that should run next. There is also one **global run queue**, shared and lock-protected. Every number in this section — 256, the 61st tick, 10 ms, 20 µs — is an **[Implementation detail]** of Go 1.26: the *mechanisms* are stable across releases, the constants are not, and none of them is promised by the language.
 
 When a P needs work, `findRunnable` looks in this order (`runtime/proc.go`):
 
@@ -54,7 +54,7 @@ The scheduler has three fairness mechanisms, and knowing them explains the measu
 
 **Cooperative preemption at function calls.** Every function prologue checks whether the goroutine has been asked to yield. Because almost all Go code calls functions frequently, this covers most cases at essentially no cost.
 
-**Asynchronous preemption** (Go 1.14+), for the case cooperative preemption cannot reach: a goroutine in a tight loop with no function calls, no allocation, and no channel operations. `sysmon` — a dedicated thread that runs outside the P system — notices a goroutine that has been running for more than **10 ms** (`forcePreemptNS = 10 * 1000 * 1000`, verified in `proc.go`) and sends its thread a `SIGURG`; the signal handler suspends the goroutine at a safe point. This is the answer to the second prediction, and it is the mechanism Module 02's Chapter 9 measured as 204 `SIGURG` signals per second of spinning.
+**Asynchronous preemption** (Go 1.14+), for the case cooperative preemption cannot reach: a goroutine in a tight loop with no function calls, no allocation, and no channel operations. `sysmon` — a dedicated thread that runs outside the P system — notices a goroutine that has been running for more than **10 ms** (`forcePreemptNS = 10 * 1000 * 1000`, verified in `proc.go`) and sends its thread a `SIGURG`; the signal handler suspends the goroutine at a safe point. What is **[Guaranteed]** is only that a goroutine in such a loop does not prevent the program from making progress; the 10 ms and the use of a signal are **[Implementation detail]**, and before Go 1.14 neither existed. This is the answer to the second prediction, and it is the mechanism Module 02's Chapter 9 measured as 204 `SIGURG` signals per second of spinning.
 
 **The 61st-tick global-queue check**, above.
 
@@ -85,7 +85,7 @@ Three integrations that make the scheduler's behaviour coherent with the rest of
 
 ## `GOMAXPROCS` in containers
 
-Since Go 1.25, the runtime derives `GOMAXPROCS` from the cgroup CPU quota when one is set (`runtime/cgroup_linux.go` exists in the source tree), rounding up with a floor of 2, and re-reads it periodically. Module 02's Chapter 10 measured what happens when it does not match: 16 threads against a 2-CPU quota produced a p99 of 90 ms and throttling in every period, versus 1.6 ms when matched. The rule stands: **make `GOMAXPROCS` match the CPU you actually have**, and on Go 1.25+ that mostly happens by itself — unless a stale `GOMAXPROCS` environment variable overrides it.
+Since Go 1.25, the runtime derives `GOMAXPROCS` from the cgroup CPU quota when one is set (`runtime/cgroup_linux.go` exists in the source tree), rounding up with a floor of 2, and re-reads it periodically — **[Implementation detail]**, and one that changed behaviour for every containerized Go service that upgraded. Module 02's Chapter 10 measured what happens when it does not match: 16 threads against a 2-CPU quota produced a p99 of 90 ms and throttling in every period, versus 1.6 ms when matched. The rule stands: **make `GOMAXPROCS` match the CPU you actually have**, and on Go 1.25+ that mostly happens by itself — unless a stale `GOMAXPROCS` environment variable overrides it.
 
 ## Reading an execution trace
 
