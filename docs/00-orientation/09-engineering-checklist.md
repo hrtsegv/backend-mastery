@@ -9,7 +9,7 @@ Questions a strong backend engineer asks *automatically* — of a design, of a P
 
 This list grows. Each module adds the questions it teaches you to ask (marked with the module number). Add your own; the ones you add after being burned are the most valuable.
 
-**Last updated:** 2026-09-18 (Module 01–03 questions added).
+**Last updated:** 2026-09-19 (Module 01–04 questions added).
 
 ## Load and capacity
 
@@ -24,6 +24,9 @@ This list grows. Each module adds the questions it teaches you to ask (marked wi
 - What are this process's cgroup limits — `cpu.max`, `memory.max`, `pids.max` — and does the runtime know about them (`GOMAXPROCS`, `GOMEMLIMIT`)? *(02)*
 - Which code paths make blocking system calls (files, cgo, DNS), and what bounds the threads they hold? *(02)*
 - How many system calls does one request make, and is any of them per-byte, per-line, or per-item? *(02)*
+- What is the allocation *rate*, not the heap size? GC frequency follows the rate. *(04)*
+- Is there a memory limit the runtime knows about (`GOMEMLIMIT`), or only one the kernel knows about? *(02, 04)*
+- Does `GOMAXPROCS` match the CPU actually available to this process? *(02, 04)*
 
 ## Latency
 
@@ -37,6 +40,9 @@ This list grows. Each module adds the questions it teaches you to ask (marked wi
 - Where is time actually spent? Has anyone measured, or is this a guess? *(16)*
 - Is this latency figure a mean, a percentile, or an average of percentiles — and from which population? *(01, 15)*
 - What per-backend percentile does the end-to-end target require, given the fan-out? *(01, 16)*
+- Is this a throughput question or a latency question? A CPU profile cannot see time spent *not running*. *(04, 16)*
+- How many runnable goroutines are there relative to `GOMAXPROCS`? Is anything CPU-bound sharing the process with the latency-sensitive path? *(04)*
+- Does the tail have a shelf at a suspicious constant (1 ms, a timeout value, a retry interval)? What mechanism has that constant? *(04, 03)*
 
 ## Failure
 
@@ -74,7 +80,13 @@ This list grows. Each module adds the questions it teaches you to ask (marked wi
 - Who starts this goroutine, who stops it, and who waits for it? *(05)*
 - What bounds the number of concurrent operations? *(05)*
 - What is shared, and what protects it? *(04, 05)*
+- Could we stop sharing it instead? Sharding, per-P or per-worker state, or an immutable snapshot behind an `atomic.Pointer` beat every choice of lock. *(04)*
+- Does this read-mostly state need a lock at all, or can it be replaced wholesale rather than mutated? *(04)*
+- Is this critical section long enough for `RWMutex` readers to actually overlap? *(04)*
+- Does this code have a happens-before edge, or does it only work on x86? Has `-race` ever run over this path? *(04)*
 - What happens on cancellation halfway through? *(05)*
+- How many children does this context have, and how long will `cancel()` block? *(04)*
+- Is every derived context's `cancel` called, on every path? *(04)*
 - What is the shutdown order, and how long can it take? *(05, 21)*
 
 ## Deployment and change
@@ -94,6 +106,8 @@ This list grows. Each module adds the questions it teaches you to ask (marked wi
 - What is the cardinality of the labels we just added? *(15)*
 - Are we watching saturation (run queue, PSI, throttled periods, queue depth, `CLOSE_WAIT`, open descriptors) or only utilization? *(02, 11, 15)*
 - Is there a runbook for the top three alerts? *(17, 21)*
+- Is goroutine count monitored against expected concurrency? A ratio far above it is a leak. *(04, 05)*
+- Are `pprof` endpoints available on an internal port, and are mutex and block profiling sampled rather than off? *(04, 15)*
 
 ## Security
 
@@ -124,3 +138,7 @@ This list grows. Each module adds the questions it teaches you to ask (marked wi
 ---
 
 *Sections that will be added as modules are written:* storage-engine questions (07), messaging-specific questions (14), testing questions (18), system-design pre-flight (20).
+- Did I predict the size of this improvement before making it, and was I right? *(04, 16)*
+- Is this number from one run? What is its variation band, and what machine state produced it? *(04)*
+- Would this benchmark still measure the right thing if the compiler optimized the work away, or if the value never escaped? *(04)*
+
