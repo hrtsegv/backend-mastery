@@ -2,7 +2,7 @@
 
 The authoring-side tracker: which modules exist, in what state, and what comes next. Update at the end of every session. The learner-side tracker is `docs/00-orientation/08-knowledge-map.md`.
 
-**Last updated:** 2026-09-18 · **Iteration:** 3 (Module 03)
+**Last updated:** 2026-09-19 · **Iteration:** 4 (Module 04)
 
 ## Status values
 
@@ -22,8 +22,8 @@ The authoring-side tracker: which modules exist, in what state, and what comes n
 | 01 | Engineering Foundations | draft | 10/10 | 5 experiments in `projects/labs/01-foundations` | yes | Self-review checklist run 2026-09-12; promote to *reviewed* once the learner has worked through it |
 | 02 | Operating Systems | draft | 12/12 | 25 Linux experiments in `projects/labs/02-operating-systems` + lab image `projects/labs/linux` | yes | Self-review run 2026-09-12; every number measured in the lab container; promote to *reviewed* once the learner has worked through it |
 | 03 | Networking | draft | 14 + 3 project pages + checkpoint | P1.1 P1.2 P1.3 specified; `projects/{tcpserver,httpserver,connpool}` scaffolded; 11 experiments in `projects/labs/03-networking` | yes | Self-review run 2026-09-18; every number measured in the lab container with `tc netem`; promote to *reviewed* once the learner has worked through it |
-| 04 | Go Runtime | planned | 0/12 | lab | no | **Next up** |
-| 05 | Go Concurrency | planned | 0/13 | P1.4 P1.5 | no | |
+| 04 | Go Runtime | draft | 12/12 | 10 measured experiments in `projects/labs/04-go-runtime` (the Go Runtime Lab) | yes | Self-review run 2026-09-19; every number measured on the authoring machine, `-race` and detector-overhead figures in the Linux container; promote to *reviewed* once the learner has worked through it |
+| 05 | Go Concurrency | planned | 0/13 | P1.4 P1.5 | no | **Next up** |
 | 06 | Go Production Engineering | planned | 0/15 | P2.1 | no | |
 | 07 | Storage Engines | planned | 0/11 | P2.2 P2.3 P2.4 | no | |
 | 08 | Databases | planned | 0/15 | — | no | |
@@ -59,13 +59,22 @@ Chapter counts are the tentative counts from each module's landing page; they ch
 
 ## Next up
 
-1. **Module 04 · Go Runtime** — write all 12 chapters and the checkpoint, plus the Go Runtime Lab (measured experiments rather than a project). Most experiments run on Windows directly (`pprof`, `runtime/trace`, benchmarks, escape analysis); `-race` still needs WSL2 or the lab container. Source expeditions: `runtime/proc.go` (`schedule`, `findRunnable`, the syscall hand-off), `runtime/chan.go`, `sync/mutex.go`.
-2. Learner review of Modules 01–03 (work through them; record weak areas in the knowledge map); promote their status to *reviewed*.
+1. **Module 05 · Go Concurrency** — the patterns layer on top of Module 04's mechanisms: goroutine lifecycle and leak prevention, worker pools and bounded concurrency, pipelines and fan-in/fan-out, `errgroup`, cancellation and timeout propagation, rate limiting and backpressure, graceful shutdown, and the concurrency bug taxonomy. Projects P1.4 and P1.5. Every claim here can now cite a measured cost from Module 04 (350 ns per hand-off, 20 ns uncontended mutex, 1.5 µs per `WithTimeout`, 175× for sharding) instead of asserting one.
+2. Learner review of Modules 01–04 (work through them; record weak areas in the knowledge map); promote their status to *reviewed*.
 3. Add a local search plugin to the site once there is enough content to search.
+4. Re-run Module 04's timing-sensitive benchmarks if the authoring machine is ever on stable AC power for a full session, and tighten any absolute figures. The ratios are regime-independent and were verified across both; the absolutes are labelled.
 
 ## Session log
 
 Short entries; git history has the details.
+
+- **2026-09-19 · Iteration 4.** Module 04 written in full: 12 chapters (compiler/runtime, memory layout, stack vs heap, GC, scheduler, channels and select, `sync` internals, atomics and the memory model, interfaces/generics/reflection/unsafe, `context`, the measurement toolkit) + checkpoint (6 incidents with solutions). Added 5 lab packages this iteration (`memlab`, `ctxlab`, plus batched benchmarks in `dispatch` and fixes to `synclab`) bringing the Go Runtime Lab to 10. Source expeditions verified against the Go 1.26 tree: `runq [256]guintptr` and `runnext`, `forcePreemptNS = 10ms`, `schedtick%61`, `retake`'s ≥20 µs syscall hand-off and its run-queue exception, `sendDirect`'s stack-to-stack copy, `selectgo`'s shuffled `pollorder` and address-sorted `lockorder`, `internal/sync.Mutex`'s `starvationThresholdNs = 1e6` and `active_spin`/`active_spin_cnt`, `poolCleanup`'s victim rotation, `staticuint64s [256]uint64`, `propagateCancel`/`parentCancelCtx`.
+
+  Notable measured findings folded in: `cancel()` is synchronous and O(children) — **169 ms to return** with 100,000 direct children; a sharded padded counter beats a contended mutex by **175×**; `atomic.Pointer` reads are statistically indistinguishable from unshared data (2.29 ns vs 2.20 ns) and 26× a mutex; interface dispatch costs **4.5×** a direct call when isolated from memory layout, while alternating the dynamic type costs **nothing** (a negative result that contradicts the usual branch-prediction story); 60% of 1.6M plain-`int` increments are lost; the race detector costs **8–27×**; generics over value shapes cost **nothing** (0.95×) and the emitted symbols show `go.shape.*uint8` collapsing every pointer type.
+
+  Corrections found by self-review, all of which changed what a chapter teaches: the `sync.Pool` baseline was stack-allocating a 4 KiB buffer, understating the Pool's win as 2× instead of **67×**; the boxing benchmarks were hoisting a loop-invariant conversion and reporting 0 allocs for everything; `ContendedRWMutexRead` at ±142% needed a longer `-benchtime` to become ±2%; Chapter 1's per-call dispatch figures (~1 ns) were at the noise floor and a repeat run contradicted them by 3×, so the section was rebuilt on a 1024-element batched comparison; the `-m` example in Chapter 1 quoted output that did not match the lab and was replaced with the compiler's actual line. Two folklore claims failed to reproduce and are now taught as the reality instead: Go 1.26/amd64 does **not** hoist a racy flag load out of a spin loop (disassembly shows `CMPB` inside the loop), and wrapping `context.Context` by **embedding** costs zero goroutines — only a `Value` method that fails to delegate leaks one per derived context (+1,000 for 1,000, measured).
+
+  Environment: the authoring laptop moves between two clock regimes ~2.5–3× apart (verified against Module 01's ladder: atomic add 7.2 ns vs 21.4 ns). Every module claim is therefore stated as a ratio measured within one run, absolutes are labelled with the machine, and Chapter 11 turns this into the measurement-discipline chapter. `-race` still needs the Linux container (no C toolchain on Windows); Docker Desktop had to be started for the detector runs.
 
 - **2026-09-18 · Iteration 3.** Module 03 written in full: 14 chapters + 3 project pages (P1.1 TCP server, P1.2 HTTP/1.1 server, P1.3 connection pool) + checkpoint (6 incidents with solutions and rubric). Added 11 experiments under `projects/labs/03-networking` and extended the lab image with `tcpdump`/`dig`/`openssl`/`iptables`/`netcat`; `tc netem` (needs `--cap-add NET_ADMIN`) shapes loopback for the latency/loss measurements. Scaffolded `projects/{tcpserver,httpserver,connpool}` modules (go.mod + README pointing at the spec; no implementation — the learner builds them). Notable measured findings folded in: window/RTT reproduces to three figures (64 KiB → 1.3 MB/s, 1 MiB → 20.6 MB/s at 50 ms RTT); 1% loss at 50 ms RTT collapses throughput ~70×; Nagle+delayed-ACK costs ~50 ms/round; `MaxIdleConnsPerHost=2` → 630 dials for 2,000 requests; idle-timeout mismatch produces **silent churn, not errors** (4 requests, 4 dials, no errors) with the POST race as the failure case; HTTP/2 serves 600 requests on 0 new connections vs. 199 for HTTP/1.1; TLS 1.3 resumption saves CPU (3.07→2.68 ms) but **no round trip** (both ~104 ms at 50 ms RTT). Experiment fixes during self-review: `tlsbench` had to read the post-handshake `NewSessionTicket` before resumption would ever show; `h2` needed a warm-up request (a cold h2 burst opens ~200 connections before ALPN consolidates — itself now a teaching point); `pooltrap` reported cumulative rather than per-phase `TIME_WAIT`.
 
