@@ -5,7 +5,7 @@ description: What the compiler and runtime actually do — memory layout, escape
 
 # 04 · Go Runtime
 
-<span class="status status--planned">planned</span> · Stage 2 · Size L · Prerequisites: [01](../01-engineering-foundations/index.md), [02](../02-operating-systems/index.md)
+<span class="status status--draft">draft</span> · Stage 2 · Size L · Prerequisites: [01](../01-engineering-foundations/index.md), [02](../02-operating-systems/index.md)
 
 ## Why this module exists
 
@@ -28,35 +28,43 @@ Every one of these is a runtime behavior with a mechanism you can learn, predict
 - Explain how `context` is implemented and what cancellation propagation costs.
 - Capture and read every profile type and an execution trace; write benchmarks that do not lie.
 
-## Planned chapters
+## Chapters
 
-1. **The compiler and the runtime** — pipeline overview, SSA, inlining, `-gcflags` diagnostics, reading assembly for a hot function.
-2. **Memory layout** — structs, alignment, padding, false sharing; slices (header, growth policy, aliasing bugs); strings; maps (Swiss tables since Go 1.24 — **[Implementation detail]** flagged as such); interfaces (itab, boxing); pointers and GC metadata.
-3. **Stack vs. heap** — escape analysis rules and their surprises; contiguous stacks, growth, copying; the cost of a goroutine.
-4. **The garbage collector** — tri-color mark and sweep, write barriers, the pacer, `GOGC` and `GOMEMLIMIT`, assist, sweeping; reading `GODEBUG=gctrace=1`; tuning experiments with measurements; when allocation rate, not heap size, is the problem.
-5. **The scheduler** — GMP, run queues, work stealing, `sysmon`, preemption, syscall handoff, netpoller integration, timers; `GOMAXPROCS` in containers; reading `runtime/trace`.
-6. **Channels and select** — `hchan`, `sudog`, wait queues, buffered vs. unbuffered semantics from the implementation, `select` fairness and cost.
-7. **`sync` internals** — Mutex modes, RWMutex, WaitGroup, Once, Cond, Pool (and its GC interaction), `semacquire`.
-8. **Atomics and the memory model** — happens-before, what `sync/atomic` guarantees (sequentially consistent), what channels and mutexes guarantee, why data races are undefined enough to matter, common wrong "lock-free" patterns.
-9. **Interfaces, generics, reflection, unsafe** — dispatch cost, generics implementation and its performance cliff, when reflection and `unsafe` are justified.
-10. **`context`** — implementation, cancellation trees, values, costs; misuse patterns.
-11. **The measurement toolkit** — `testing.B`, `benchstat`, `pprof` (CPU, heap, allocs, block, mutex, goroutine), `runtime/trace`, race detector, `GODEBUG` knobs; the discipline of a trustworthy benchmark.
-12. **Checkpoint.**
+1. [The compiler and the runtime](01-compiler-and-runtime.md) — the pipeline, the inlining budget and what inlining unlocks, devirtualization measured, reading assembly and the runtime call names that tell you what your code really does.
+2. [Memory layout](02-memory-layout.md) — alignment and padding (a 40-byte struct at 24), slice/string/interface headers, Swiss-table maps, `append` growth, and false sharing at 3.7×.
+3. [Stack versus heap](03-stack-vs-heap.md) — the escape rules and their surprises, why "does not escape" is not "on the stack", contiguous stack growth at 5–6×, and what a goroutine actually costs.
+4. [The garbage collector](04-garbage-collector.md) — tri-colour concurrent marking, write barriers, the pacer, allocation *rate* versus live heap, what `GOGC` and `GOMEMLIMIT` each trade, reading a `gctrace` line, and mark assist.
+5. [The scheduler](05-scheduler.md) — G, M and P; 256-entry run queues and `runnext`; work stealing and the 1-in-61 rule; asynchronous preemption at 10 ms; the syscall hand-off; and measured starvation at 4× oversubscription.
+6. [Channels and select](06-channels-and-select.md) — `hchan` as a lock plus a queue, the three paths a send can take, why a buffer absorbs jitter rather than load, and what `select` costs and guarantees.
+7. [`sync` internals](07-sync-internals.md) — `Mutex` as a CAS plus a semaphore, barging and the 1 ms starvation threshold, why `RWMutex` readers still contend in cache, `sync.Pool`'s two-GC lifetime, and sharding beating a contended mutex by 175×.
+8. [Atomics and the memory model](08-atomics-and-the-memory-model.md) — what Go guarantees for a racy read and where tearing starts, 60% lost updates measured, the race detector's cost and its false negatives, sequentially consistent atomics, and the `atomic.Pointer` swap.
+9. [Interfaces, generics, reflection, unsafe](09-interfaces-generics-reflection-unsafe.md) — what boxing allocates, dispatch isolated from memory layout at 4.5×, GC-shape stenciling visible in the emitted symbols, reflection's real price, and the four legal uses of `unsafe`.
+10. [`context`](10-context.md) — the four implementations, what deriving costs, `Value` as a linear walk, `cancel()` as a synchronous O(children) walk that blocks for 169 ms at 100,000, and the one wrapping mistake that leaks goroutines.
+11. [The measurement toolkit](11-measurement-toolkit.md) — `b.Loop` and `benchstat`, the noise floor, the five ways this module's own measurements lied, every profile type with an annotated example, the execution trace, `GODEBUG` and `runtime/metrics`.
+12. [Checkpoint](12-checkpoint.md) — six incidents, attempt-first.
 
 ## Projects and experiments
 
-**The Go Runtime Lab** — a series of small, measured experiments, each stated as a prediction first:
+**The Go Runtime Lab** — ten measured experiments in `projects/labs/04-go-runtime/`, each introduced by a prediction in the chapter that uses it:
 
-- Predict escapes in ten functions; verify; explain the surprises.
-- Reorder a struct and measure the throughput change in a hot loop.
-- Watch the pacer respond to `GOGC` and `GOMEMLIMIT` under a fixed allocation rate.
-- Produce scheduler latency on purpose (tight loops, blocking syscalls) and see it in a trace.
-- Measure `Mutex` vs. `RWMutex` vs. atomic vs. sharded under increasing contention.
-- Trigger `Mutex` starvation mode and observe it.
+| Package | What it measures | Chapter |
+|---|---|---|
+| `escape` | twelve functions against the escape rules, including the ones that surprise | 3 |
+| `layout` | struct padding, and false sharing with and without cache-line padding | 2 |
+| `stacks` | goroutine creation, stack depth, and the cost of growth in a fresh goroutine | 3 |
+| `gclab` | the pacer under a controlled allocation rate, via `runtime/metrics` | 4 |
+| `schedlab` | heartbeat latency against N CPU-bound goroutines; `-trace` for the execution trace | 5 |
+| `chanlab` | buffered and unbuffered channels, hand-off cost, `select`, and channel-as-mutex | 6 |
+| `synclab` | atomic / `Mutex` / `RWMutex` / sharded / channel, uncontended and contended, plus `sync.Pool` | 7 |
+| `memlab` | a racy spin loop, lost updates, the `atomic.Pointer` swap, and tests for `-race` | 8 |
+| `dispatch` | concrete / interface / generic / reflective calls, and what boxing allocates | 1, 9 |
+| `ctxlab` | deriving cost, `Value` depth, cancellation propagation, and the goroutine-leak condition | 10 |
+
+`-race` needs a C toolchain; on a Windows machine without one, run those in the Linux lab container (`projects/labs/linux/Dockerfile`).
 
 ## Source expedition
 
-`runtime/proc.go` — `schedule`, `findRunnable`, `execute`, and the syscall entry/exit handoff; `runtime/chan.go` — `chansend`/`chanrecv`; `sync/mutex.go` — the two modes. The questions: "where does a goroutine wait, and who wakes it?" and "what exactly is starvation mode protecting against?".
+`runtime/proc.go` — `schedule`, `findRunnable`, `stealWork`, `sysmon`/`retake` and the syscall hand-off; `runtime/chan.go` — `chansend`, `send`/`sendDirect`, and `runtime/select.go`'s `selectgo`; `internal/sync/mutex.go` — the two modes (note: in Go 1.26 `sync.Mutex` is a thin wrapper and the implementation lives in `internal/sync`); `context/context.go` — `propagateCancel` and `cancelCtx.cancel`. The questions: "where does a goroutine wait, and who wakes it?" and "what exactly is starvation mode protecting against?".
 
 ## Interview perspective
 
@@ -64,4 +72,4 @@ Go-heavy companies ask about the scheduler, GC, and memory model directly ("what
 
 ## Checkpoint
 
-Theme: a service with periodic p99 spikes, a rising CPU share in GC, and a runtime trace and heap profile provided. Predict the cause before looking at the profiles, then diagnose from them, then propose and justify the fix with a benchmark.
+Six incidents, each attempt-first with a detailed solution: a service with two-minute p99 spikes and a rising GC CPU share (read the `gctrace` line, name mark assist, price `GOGC` against the container limit); a function whose allocations `-m` only half explains; a p99 that doubled while CPU barely moved; a real contended-mutex profile with a 1 ms shelf in it; code that ran for six months on x86 and broke in a week on arm64; and 9,000 goroutines for 200 concurrent requests.
