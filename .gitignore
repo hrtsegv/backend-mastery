@@ -15,6 +15,7 @@ notes/*
 projects/**/bin/
 projects/**/dist/
 *.test
+*.test.exe
 *.prof
 *.pprof
 *.out
