@@ -66,6 +66,10 @@ Every absolute number in this module would be wrong by 3× if quoted from the wr
 
 On a server, the equivalent checks are CPU frequency scaling governor, whether you are sharing a host, and — from Module 02 — whether a cgroup quota is throttling you.
 
+### Know your clock's resolution
+
+`testing.B` measures many iterations and divides, so benchmarks are immune to this. Hand-rolled timing is not. On this module's Windows machine, `time.Now()` advances in steps of **~0.5 ms** — measured by spinning on `time.Now()` until it changes (smallest step 506 µs, typical 550–610 µs). Any interval shorter than that reads as **`0s`**, and anything a little longer reads as one step. That is why `ctxlab`'s propagation test printed `0s` for 100 contexts in Chapter 10, and why Module 05's cancellation-latency lab is run in the Linux container, where the same measurement resolves tens of microseconds. Before trusting a hand-timed duration under a few milliseconds, measure the clock's step on that machine; if the result is zero or a round multiple of it, you measured the clock, not the code.
+
 ### The five ways this module's own measurements lied
 
 Each of these produced a plausible, wrong number that would have become a published claim:
