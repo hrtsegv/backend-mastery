@@ -172,7 +172,7 @@ Predict, then measure:
 
 1. Make one of the healthy subtasks ignore its context (plain `time.Sleep`). Predict when `errgroup.WithContext` returns now.
 2. Replace `errgroup.WithContext` with a plain `errgroup.Group` (no context). Which guarantee disappears, and what does the timing show?
-3. In the panic child, add a 10 ms `time.Sleep` after `g.Wait()` returns and before printing. Predict how often "Wait returned: <nil>" appears in 200 runs. Then explain why a caller that does real work after `Wait` is *more* exposed than the lab suggests.
+3. In the panic child, add a 10 ms `time.Sleep` after `g.Wait()` returns and before printing. Predict how often `Wait returned: <nil>` appears in 200 runs. Then explain why a caller that does real work after `Wait` is *more* exposed than the lab suggests.
 4. Start a goroutine inside an `http.HandlerFunc` that panics, run the server, and send one request. Confirm the whole server exits. Then wrap it with `safe` and confirm it doesn't.
 5. Build the "structured service" `main` above with three toy components, make one return an error after 2 s, and verify the others stop and the process exits non-zero within your shutdown budget.
 
