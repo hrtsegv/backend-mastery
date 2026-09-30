@@ -4,6 +4,7 @@ use (
 	./connpool
 	./httpserver
 	./labs
+	./ratelimit
 	./tcpserver
 	./workerpool
 )
