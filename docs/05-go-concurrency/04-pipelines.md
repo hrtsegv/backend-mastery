@@ -39,7 +39,7 @@ Three regimes, and the difference between them is the most useful number in this
 
 **Batched by 128: 13–32 ns per item — 60 to 150 times cheaper than unbuffered.** One channel operation now moves 128 items, so the hand-off cost is divided by 128. At eight stages the per-item cost is 31.5 ns: the channel is no longer the bottleneck, and the pipeline would be limited by real work if it had any.
 
-The design rule: **if per-item work is under ~10 µs, move batches, not items.** A 600 ns hand-off is 6% of a 10 µs item and 300% of a 200 ns one. Batching costs latency (an item waits for its batch to fill — bound that with a flush timer, Chapter 9) and a little memory, and buys an order of magnitude of throughput. Most high-throughput Go pipelines that look like "a channel of records" in design documents are "a channel of slices of records" in code.
+The design rule: **if per-item work is under ~10 µs, move batches, not items.** **[Approximation]** — the threshold comes from this machine's hand-off cost; derive yours from Module 04's measurement. A 600 ns hand-off is 6% of a 10 µs item and 300% of a 200 ns one. Batching costs latency (an item waits for its batch to fill — bound that with a flush timer, Chapter 9) and a little memory, and buys an order of magnitude of throughput. Most high-throughput Go pipelines that look like "a channel of records" in design documents are "a channel of slices of records" in code.
 
 And the corollary: **fewer, fatter stages beat many thin ones.** A stage boundary is worth adding when the stages have genuinely different resource profiles (CPU vs I/O), different parallelism (one parser, eight enrichers), or different failure domains. "Each step of the algorithm is a stage" is how the opening story got to five hand-offs per record.
 
@@ -96,7 +96,7 @@ Two consequences:
 - **Large buffers delay the signal.** A 10,000-slot buffer before a slow stage absorbs 10,000 items before anything upstream notices. That is 10,000 items of memory and 10,000 items of latency for everything behind them, and it hides the slow stage from monitoring. Size buffers for jitter (Module 04, Chapter 6) — a few batches — not for "just in case".
 - **The place to measure is the channel.** `len(ch)` against `cap(ch)` at each boundary tells you where the pipeline is saturated: full buffers are upstream of the bottleneck, empty ones are downstream of it. Export them as gauges; the bottleneck is where the pattern flips.
 
-To speed up a slow stage, **fan it out**: run *N* copies reading from the same input channel (Go's channels are multi-consumer safe), writing to the same output. That multiplies its throughput by up to *N*, bounded by Chapter 3's rules — and it destroys ordering.
+To speed up a slow stage, **fan it out**: run *N* copies reading from the same input channel (Go's channels are safe for any number of concurrent senders and receivers — **[Guaranteed]** by the specification), writing to the same output. That multiplies its throughput by up to *N*, bounded by Chapter 3's rules — and it destroys ordering.
 
 ## Fan-out, fan-in, and the price of order
 

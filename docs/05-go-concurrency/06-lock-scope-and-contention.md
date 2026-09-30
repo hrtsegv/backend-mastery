@@ -81,7 +81,7 @@ When a popular key expires, every request for it misses at the same time. Design
 
 Design A, perversely, has no herd — 1 fetch — because it serializes everything: the first goroutine fetches while holding the lock and the other 999 find the key present when they finally get in. That accidental property is why "hold the lock across the fetch" sometimes survives code review as a deliberate choice. It prevents the stampede by blocking all hits, which is too high a price.
 
-**`singleflight`** (`golang.org/x/sync/singleflight`) gives both properties: at most one fetch in flight per key, and no lock held while it happens. Its documented contract: `Do` makes "sure that only one execution is in-flight for a given key at a time. If a duplicate comes in, the duplicate caller waits for the original to complete and receives the same results."
+**`singleflight`** (`golang.org/x/sync/singleflight`) gives both properties: at most one fetch in flight per key, and no lock held while it happens. Its documented contract (**[Guaranteed]**): `Do` makes "sure that only one execution is in-flight for a given key at a time. If a duplicate comes in, the duplicate caller waits for the original to complete and receives the same results."
 
 ```go
 v, err, shared := c.flight.Do(k, func() (any, error) {
@@ -111,7 +111,7 @@ Three details about `singleflight` that matter in production:
   ```
 
   This is Chapter 2's "stop waiting, not the work", used on purpose.
-- **Panics are never swallowed, and with `DoChan` they are fatal.** The implementation recovers a panic in the function; with `Do`, it re-panics in every waiting caller. With `DoChan` waiters, which cannot receive a panic through a channel, it re-panics in a *new goroutine* so that it cannot be recovered and crashes the process — deliberately, rather than leaving the channel waiters hanging forever. Keep the shared function panic-free.
+- **Panics are never swallowed, and with `DoChan` they are fatal.** **[Implementation detail]** of v0.23.0: the implementation recovers a panic in the function; with `Do`, it re-panics in every waiting caller. With `DoChan` waiters, which cannot receive a panic through a channel, it re-panics in a *new goroutine* so that it cannot be recovered and crashes the process — deliberately, rather than leaving the channel waiters hanging forever. Keep the shared function panic-free.
 
 Two related techniques complete the picture, and Module 09 develops both: **early refresh** (refresh a hot key shortly *before* it expires, so it never misses) and **stale-while-revalidate** (serve the expired value while one background fetch replaces it). Both remove the herd without anyone waiting at all.
 
@@ -135,8 +135,8 @@ func (s *Sharded) shard(k string) *struct{ mu sync.Mutex; m map[string]string; _
 
 (In real code, name the shard type.) Contention per lock falls by roughly the shard count, as long as keys spread evenly. Three rules:
 
-- **Shard count ≥ the number of cores that contend**, and a power of two or at least not tiny. 16–64 is typical; beyond a few hundred the memory and iteration cost stop being worth it.
-- **Hash with `hash/maphash`**, which is seeded per process, rather than with a hash an attacker can predict; a predictable hash lets one client put every key in one shard.
+- **Shard count ≥ the number of cores that contend**, and a power of two or at least not tiny. 16–64 is typical **[Common practice]**; beyond a few hundred the memory and iteration cost stop being worth it.
+- **Hash with `hash/maphash`** and a seed from `maphash.MakeSeed()`, which is random (**[Guaranteed]** by its documentation), rather than with a hash an attacker can predict; a predictable hash lets one client put every key in one shard.
 - **Operations across shards lose atomicity.** `Len`, iteration, "move from key A to key B" now take several locks or see an inconsistent view. Take shard locks in index order if you must hold several (Chapter 7), or accept approximate answers for `Len`.
 
 Sharding does not help a **hot key**: if 30% of traffic is for one key, one shard gets 30% of traffic and its lock is as contended as before. The answers there are copy-on-write for that key (Chapter 5), or replicating the hot value per P or per core.

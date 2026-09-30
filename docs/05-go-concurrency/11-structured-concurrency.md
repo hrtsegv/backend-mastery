@@ -48,7 +48,7 @@ Guarantee 3 is the one people underestimate. At one failing request a second, th
 
 ## `errgroup`, read in full
 
-`golang.org/x/sync/errgroup` is 151 lines in the version this lab uses. The whole mechanism fits on one screen:
+`golang.org/x/sync/errgroup` is 151 lines in the version this lab uses. The fields below are **[Implementation detail]** of v0.23.0; the behaviour of `Go`, `Wait`, `SetLimit`, and `WithContext` is documented and **[Guaranteed]**. The whole mechanism fits on one screen:
 
 ```go
 type Group struct {
@@ -85,7 +85,7 @@ The fourth guarantee is where Go deliberately differs. The comment inside `errgr
 
 > It is tempting to propagate panics from f() up to the goroutine that calls Wait, but it creates more problems than it solves: it delays panics arbitrarily, making bugs harder to detect; it turns f's panic stack into a mere value, hiding it from crash-monitoring tools; it risks deadlocks that hide the panic entirely…
 
-So a panic in a group's goroutine does what a panic in any goroutine does: it unwinds that goroutine's stack and **crashes the process**. The caller's `recover` cannot see it, because `recover` only catches panics in its own goroutine. Measured, 200 runs of a subtask that panics while the caller of `Wait` has a deferred `recover`:
+So a panic in a group's goroutine does what a panic in any goroutine does: it unwinds that goroutine's stack and **crashes the process** — **[Guaranteed]** by the language specification for any panic that is not recovered in its own goroutine. The caller's `recover` cannot see it, because `recover` only catches panics in its own goroutine. Measured, 200 runs of a subtask that panics while the caller of `Wait` has a deferred `recover`:
 
 ```
 200 runs: process crashed 200, caller printed Wait returned <nil> first in 44, caller recover caught it in 0

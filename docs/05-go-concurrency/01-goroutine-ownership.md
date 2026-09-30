@@ -177,6 +177,15 @@ Every pattern below is a way of making ownership structural rather than remember
   and whose loop does `defer close(r.done)`. This is the long-lived counterpart of "the caller waits".
 - **Resources are released by the goroutine that holds them, with `defer`, as its first statements.** Question 4 answered at the top of the function, where a reviewer sees it.
 
+## What breaks this design
+
+Ownership by convention has limits worth stating plainly:
+
+- **Nothing enforces it.** The compiler accepts any `go` statement, and no tool checks that someone waits for it. The four questions are a review discipline; one unowned goroutine in a library you depend on is outside your control.
+- **"Who waits" moves the problem.** The owner that waits for its goroutines inherits their worst-case lifetime — and if one of them is blocked on something that never happens, the owner blocks too. Waiting turns a silent leak into a visible hang, which is better, but only if the blocked operation is cancellable (Chapter 2).
+- **Detection is partial.** Counts and grouped profiles find leaks that grow; the leak profile finds goroutines blocked on unreachable primitives; nothing finds a goroutine that is alive, reachable, and simply unwanted — the unstopped ticker loop — except reading the code.
+- **Library boundaries hide goroutines.** A client library that starts a background goroutine per connection, or per call, has made ownership decisions for you. Read its `Close` contract before trusting it, and include its goroutines in your leak checks (Chapter 12).
+
 ## Experiment
 
 The claims under test: *leaks are silent; their cost is what they retain; reachability finds some and not others.*

@@ -59,7 +59,7 @@ func (r *Registry) Add(k int, d int64) {
 
 88–105 ns under 16-way contention, nearly insensitive to the read/write mix. The name comes from Hoare's monitors, and the value is structural: **the lock and the data it guards are in the same type, unexported, and the only way to reach the data is through a method that takes the lock.** A reviewer can verify it by reading one file. Put the `// guarded by mu` comment on every guarded field; it is the most useful comment in concurrent Go code.
 
-This is the right default for mutable shared state. It is not the fastest option under every workload, but it is never badly wrong, and it is the easiest to reason about.
+This is the right default for mutable shared state **[Common practice]**. It is not the fastest option under every workload, but it is never badly wrong, and it is the easiest to reason about.
 
 ### The owner goroutine ("actor"): pay two hand-offs per call
 

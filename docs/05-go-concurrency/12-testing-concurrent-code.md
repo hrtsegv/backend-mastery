@@ -36,7 +36,7 @@ The per-test rate looks negligible until you multiply. A suite with 300 such ass
 
 ## Waiting for the event: `synctest`
 
-Chapter 9 used `testing/synctest` for fake time. Its second half is exactly what the sleep was trying to approximate: `synctest.Wait()` blocks until every other goroutine in the bubble is *durably blocked*. For the counter, that is the moment the owner goroutine has applied the increment and is waiting on its channel for the next one:
+Chapter 9 used `testing/synctest` for fake time. Its second half is exactly what the sleep was trying to approximate: `synctest.Wait()` blocks until every other goroutine in the bubble is *durably blocked* (**[Guaranteed]** by the package documentation, which lists exactly which operations count). For the counter, that is the moment the owner goroutine has applied the increment and is waiting on its channel for the next one:
 
 ```go
 func TestCounter_Synctest(t *testing.T) {
@@ -102,7 +102,7 @@ Chapter 1 recommended checking for leaked goroutines in tests. The obvious imple
 
 Once in 1,500. The baseline had counted a goroutine from the *previous* test that was on its way out; it exited a moment later, cancelling out the new one. The check was correct about the code and wrong about the world, which is the definition of a flake.
 
-The fix is to stop counting the world and count the thing: **match goroutines by what they are running.** The lab's `Running(fn)` parses `runtime.Stack(buf, true)` and counts goroutines whose stack contains a function name — `testlab.NewCounter.func1` — so unrelated goroutines starting or exiting cannot affect it. After that change the suite passed 3,000 `-race` iterations. This is, in miniature, what `go.uber.org/goleak` does properly: it takes a snapshot of goroutine stacks, filters out known runtime and test-framework goroutines, retries with backoff while goroutines finish exiting, and reports the stacks of whatever remains. Use it (`goleak.VerifyTestMain(m)` covers a whole package); understand why it has to be that careful.
+The fix is to stop counting the world and count the thing: **match goroutines by what they are running.** The lab's `Running(fn)` parses `runtime.Stack(buf, true)` and counts goroutines whose stack contains a function name — `testlab.NewCounter.func1` — so unrelated goroutines starting or exiting cannot affect it. After that change the suite passed 3,000 `-race` iterations. This is, in miniature, what `go.uber.org/goleak` does properly (**[Implementation detail]** of that library): it takes a snapshot of goroutine stacks, filters out known runtime and test-framework goroutines, retries with backoff while goroutines finish exiting, and reports the stacks of whatever remains. Use it (`goleak.VerifyTestMain(m)` covers a whole package); understand why it has to be that careful.
 
 And Chapter 1's goroutine leak profile (experimental in Go 1.26) gives a third option for tests that can run with `GOEXPERIMENT=goroutineleakprofile`: rather than comparing counts, ask the runtime which goroutines are *provably* stuck.
 

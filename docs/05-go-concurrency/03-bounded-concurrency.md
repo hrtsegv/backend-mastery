@@ -44,7 +44,7 @@ One honest detail in the other direction. The unbounded version was about 5% *fa
 
 Module 01, Chapter 4: `L = λW` — items in the system equal arrival rate times time in the system. Applied to a bounded stage, it tells you exactly how big the bound needs to be.
 
-To keep a downstream with capacity *C* and service time *S* fully busy, you need *C* calls in flight at all times. Throughput is then *X* = *C* / *S*. A bound *W* below *C* leaves capacity idle: *X* = *W* / *S*. A bound above *C* adds nothing — the extra goroutines just wait in the downstream's queue instead of yours. So **throughput is `min(W, C) / S`**, and the right bound is *C*, plus a little slack for the hand-off gap.
+To keep a downstream with capacity *C* and service time *S* fully busy, you need *C* calls in flight at all times. Throughput is then *X* = *C* / *S* — **[Approximation]**: it assumes a steady service time and no hand-off overhead, which is why the measured plateau below sits under it. A bound *W* below *C* leaves capacity idle: *X* = *W* / *S*. A bound above *C* adds nothing — the extra goroutines just wait in the downstream's queue instead of yours. So **throughput is `min(W, C) / S`**, and the right bound is *C*, plus a little slack for the hand-off gap.
 
 `boundlab -sweep` checks it — 10,000 items, downstream capacity 50, varying only *W*:
 
@@ -61,7 +61,7 @@ To keep a downstream with capacity *C* and service time *S* fully busy, you need
 
 Linear up to *W* = 50, then flat. Doubling *W* from 5 to 10 doubles throughput; going from 50 to 5,000 changes nothing but memory. (The plateau is ~17,500/s rather than the theoretical 25,000/s because a 2 ms `time.Sleep` plus scheduling in the container is really ~2.8 ms per call; 50 / 2.8 ms ≈ 17,800. The *shape* is the claim.)
 
-The rule this produces, by bottleneck type:
+The rule this produces, by bottleneck type (**[Common practice]**, derived from the law above):
 
 | The bottleneck is… | Bound *W* at… | Because |
 |---|---|---|
@@ -154,7 +154,7 @@ for _, id := range ids {
 return g.Wait()                                    // first error, after everything has stopped
 ```
 
-Three documented properties decide how you use it: `Go` **blocks** until a slot is free, which is backpressure on the loop; the first non-nil error **cancels the derived context**, so the remaining calls can stop early if they honour it (Chapter 2); and the limit **must not be changed while goroutines are active**. `TryGo` is the rejecting variant. What it does *not* do, in the version in this lab: recover panics — a panic in any goroutine still crashes the process (Chapter 11). This is the default choice for request-scoped fan-out.
+Three documented properties (**[Guaranteed]** by the package documentation) decide how you use it: `Go` **blocks** until a slot is free, which is backpressure on the loop; the first non-nil error **cancels the derived context**, so the remaining calls can stop early if they honour it (Chapter 2); and the limit **must not be changed while goroutines are active**. `TryGo` is the rejecting variant. What it does *not* do, in the version in this lab: recover panics — a panic in any goroutine still crashes the process (Chapter 11). This is the default choice for request-scoped fan-out.
 
 **Weighted semaphore** (`golang.org/x/sync/semaphore`). Bounds a *quantity* rather than a count — bytes of memory, units of downstream cost:
 
@@ -166,7 +166,7 @@ if err := mem.Acquire(ctx, int64(len(payload))); err != nil {
 defer mem.Release(int64(len(payload)))
 ```
 
-Two details from its source matter. It is **FIFO with no barging** — a new `Acquire` does not proceed while earlier waiters exist, even if it would fit, so a large request cannot be starved by a stream of small ones (the opposite of `sync.Mutex`'s normal mode, Module 04, Chapter 7). And an `Acquire` **larger than the total size blocks until the context is done** — with `context.Background()`, forever. Validate sizes before acquiring.
+Two details from its source matter — **[Implementation detail]** of `golang.org/x/sync` v0.23.0, not promises of its documentation. It is **FIFO with no barging** — a new `Acquire` does not proceed while earlier waiters exist, even if it would fit, so a large request cannot be starved by a stream of small ones (the opposite of `sync.Mutex`'s normal mode, Module 04, Chapter 7). And an `Acquire` **larger than the total size blocks until the context is done** — with `context.Background()`, forever. Validate sizes before acquiring.
 
 Choosing:
 
