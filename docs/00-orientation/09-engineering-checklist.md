@@ -9,7 +9,7 @@ Questions a strong backend engineer asks *automatically* — of a design, of a P
 
 This list grows. Each module adds the questions it teaches you to ask (marked with the module number). Add your own; the ones you add after being burned are the most valuable.
 
-**Last updated:** 2026-09-19 (Module 01–04 questions added).
+**Last updated:** 2026-09-30 (Module 01–05 questions added).
 
 ## Load and capacity
 
@@ -53,13 +53,14 @@ This list grows. Each module adds the questions it teaches you to ask (marked wi
 - Is this operation idempotent? What happens if the request is retried — by the client, by a proxy, by a queue? *(11, 14)*
 - After a timeout, is the next step safe whether the operation happened, did not happen, or is still happening? *(01, 11)*
 - For each side-effecting step: what if it fails before, fails after with the reply lost, is slow, is retried, or the process dies right there? *(01)*
-- What is the retry policy, and what does it do to the downstream system during an outage? *(06, 17)*
+- What is the retry policy, and what does it do to the downstream system during an outage? Is every retry and reconnect jittered, so clients that failed together do not retry together? *(05, 06, 17)*
+- When a hot cache key expires, how many requests reach the backend at once? *(05, 09)*
 - What is the failure domain? What else fails when this fails? *(17)*
 - What is the blast radius of a bad deploy of this component? *(21)*
 - Can the system recover on its own after a transient outage, or does it need a human? *(10, 17)*
 - What is the behavior when the disk is full? When the clock jumps? When DNS fails? *(02, 11)*
 - Does `SIGTERM` actually reach the process (exec form, no shell wrapper), and does the drain fit inside the grace period? *(02, 21)*
-- What does the health check measure — the kernel's ability to accept, or the application's ability to serve? *(02, 17)*
+- What does the health check measure — the kernel's ability to accept, or the application's ability to serve? Would it notice a deadlock? *(02, 05, 17)*
 - If the accept queue fills, what do clients see, and would we know (`ss -tln`, listen overflows)? *(02, 03)*
 
 ## State and consistency
@@ -78,16 +79,25 @@ This list grows. Each module adds the questions it teaches you to ask (marked wi
 ## Concurrency
 
 - Who starts this goroutine, who stops it, and who waits for it? *(05)*
+- What does it hold — a lock, a pool slot, a buffer — and what happens to that if it never finishes? *(05)*
 - What bounds the number of concurrent operations? *(05)*
+- Is the bound on the scarce resource, process-wide — or per request, where bounds multiply? And what happens at the bound: wait, reject, or wait with a deadline? *(05)*
+- Is every `go` statement inside a group or a component that waits for it? What is the panic policy for goroutines started from handlers, which `net/http` does not recover? *(05)*
 - What is shared, and what protects it? *(04, 05)*
 - Could we stop sharing it instead? Sharding, per-P or per-worker state, or an immutable snapshot behind an `atomic.Pointer` beat every choice of lock. *(04)*
 - Does this read-mostly state need a lock at all, or can it be replaced wholesale rather than mutated? *(04)*
 - Is this critical section long enough for `RWMutex` readers to actually overlap? *(04)*
 - Does this code have a happens-before edge, or does it only work on x86? Has `-race` ever run over this path? *(04)*
 - What happens on cancellation halfway through? *(05)*
+- Which blocking operations on this path ignore the context (`Mutex.Lock`, `WaitGroup.Wait`, `time.Sleep`, a plain channel operation, a connection read, file I/O)? *(05)*
+- Is any lock held across I/O, a blocking channel operation, a callback, or another lock? *(05)*
+- Is every compound operation on shared state atomic, or is it a check-then-act that no tool will catch? *(05)*
+- If locks are nested, is there a single order, keyed by something stable? *(05)*
+- In a pipeline, does an error in any stage stop every other stage — including the ones blocked sending upstream? *(05)*
 - How many children does this context have, and how long will `cancel()` block? *(04)*
 - Is every derived context's `cancel` called, on every path? *(04)*
-- What is the shutdown order, and how long can it take? *(05, 21)*
+- What is the shutdown order, and how long can it take? Is it the reverse of the dependency order, with a budget per phase, and does it report what it abandons? *(05, 21)*
+- Does shutdown end long-lived connections (streams, WebSockets) without cancelling in-flight requests? Is the shutdown context derived from one that is already cancelled? *(05)*
 
 ## Deployment and change
 
@@ -141,4 +151,5 @@ This list grows. Each module adds the questions it teaches you to ask (marked wi
 - Did I predict the size of this improvement before making it, and was I right? *(04, 16)*
 - Is this number from one run? What is its variation band, and what machine state produced it? *(04)*
 - Would this benchmark still measure the right thing if the compiler optimized the work away, or if the value never escaped? *(04)*
-
+- Does any test synchronize on `time.Sleep`? Which interleaving does this design claim is impossible, and which test forces it? *(05)*
+- Does a `go.mod` version bump change semantics here (loop variables, timers)? *(05)*
