@@ -5,4 +5,5 @@ use (
 	./httpserver
 	./labs
 	./tcpserver
+	./workerpool
 )
