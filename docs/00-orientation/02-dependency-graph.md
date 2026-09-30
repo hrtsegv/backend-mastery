@@ -58,6 +58,7 @@ flowchart TB
   M03 --> M06
   M03 --> M11
   M04 --> M05
+  M03 -.-> M05
   M04 --> M16
   M05 --> M06
   M05 --> M07
@@ -101,6 +102,7 @@ flowchart TB
 ### Reading the graph
 
 - **02 → 04 / 07 / 03:** the Go scheduler is built on OS threads and `epoll`; storage engines are built on the page cache and `fsync`; sockets are file descriptors with kernel buffers. Skipping 02 makes all three modules hand-wavy.
+- **03 ⇢ 05:** graceful shutdown (05) starts where the load balancer's drain sequence (03) ends, and in-process cancellation (05) is the inside of the cross-service deadline propagation 03 describes. 05 is readable without 03, but the shutdown chapter's numbers only make sense with the drain in front of them.
 - **07 → 13 / 14:** Raft requires a durable log with well-defined persistence points; Kafka *is* a partitioned, replicated log. Both modules assume you have built a WAL.
 - **08 → 12:** isolation levels and consistency models are constantly confused; module 12 assumes you already know what serializability, snapshot isolation, and write skew are.
 - **10 → 11:** partitioning, consistent hashing, and backpressure are introduced on a single node's worth of reasoning before they get distributed.
