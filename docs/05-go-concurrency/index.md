@@ -5,7 +5,7 @@ description: Reasoning about concurrent Go programs — ownership, cancellation,
 
 # 05 · Go Concurrency
 
-<span class="status status--planned">planned</span> · Stage 2 · Size L · Prerequisites: [04](../04-go-runtime/index.md)
+<span class="status status--draft">draft</span> · Stage 2 · Size L · Prerequisites: [04](../04-go-runtime/index.md)
 
 ## Why this module exists
 
@@ -28,30 +28,51 @@ Goroutines and channels make concurrency easy to *write*. This module is about m
 - Explain structured concurrency, approximate it in Go, and say what Go lacks.
 - Write tests that expose races and ordering bugs deterministically, including with `testing/synctest`.
 
-## Planned chapters
+## Chapters
 
-1. **Concurrency vs. parallelism, and what Go's model gives you** — goroutine lifecycle and ownership; the three questions; the goroutine-per-request model and its limits.
-2. **Cancellation and deadlines** — `context` done right: propagation, deadlines, values (sparingly), cancellation in libraries; the goroutine leak taxonomy and how to detect leaks in tests (`goleak`).
-3. **Bounded concurrency** — semaphores, worker pools, `errgroup.SetLimit`; sizing with Little's Law; why "unbounded" is a capacity plan of infinity.
-4. **Pipelines, fan-out, fan-in** — stage design, ordered vs. unordered results, error propagation, closing channels correctly, backpressure through channels, where buffering helps and where it hides problems.
-5. **Synchronization choices** — mutex vs. channel vs. atomic; "share memory by communicating" as a guideline, not a law; cost comparison with measurements.
-6. **Contention** — measuring with block and mutex profiles; false sharing; striping and sharding; RWMutex pitfalls; lock-free basics and why you probably should not.
-7. **Deadlocks, livelocks, starvation** — lock ordering, detecting with the runtime and with `pprof`, timeouts as a smell, livelock in retry loops, starvation under RWMutex and unfair scheduling.
-8. **Races in practice** — the memory model applied: patterns that are subtly wrong, why "it works on my machine" is expected, race detector strategy and its blind spots.
-9. **Time** — timers, tickers, `time.After` and its history, clock injection, monotonic vs. wall time, testing time-dependent code.
-10. **Graceful shutdown** — `signal.NotifyContext`, draining servers, ordering component shutdown (accept → in-flight → workers → outbound → storage), bounded time, what to do when the bound is exceeded.
-11. **Structured concurrency** — what it is, `errgroup` and scoped lifetimes, what Go lacks and how to compensate.
-12. **Testing concurrent code** — deterministic scheduling tricks, stress tests, `-race`, `testing/synctest` for time-dependent and goroutine-heavy code, property tests over interleavings.
-13. **Checkpoint.**
+Module 04 covered the mechanisms — what a channel, a mutex, an atomic, and `context` are and cost. This module is the layer above: how to structure programs from them. It does not re-measure the primitives; it links back to Module 04 for their costs.
 
-## Projects
+1. [Every goroutine needs an owner](01-goroutine-ownership.md) — the four questions, eight leak shapes, what a leak retains (632 MiB for 10,000 goroutines holding 64 KiB), and Go 1.26's reachability-based leak profile finding six of the eight.
+2. [Cancellation reaches only what listens](02-cancellation-in-practice.md) — six of thirteen common blocking operations never return on cancel (measured on Linux and Windows), the workaround for each, and "cancel stops waiting, not work".
+3. [Unbounded is a capacity plan of infinity](03-bounded-concurrency.md) — same throughput and p99 either way, 15× the memory unbounded; `min(W, C) / S` from Little's Law; semaphores, worker pools, `errgroup.SetLimit`, weighted semaphores.
+4. [Pipelines: stages, errors, order](04-pipelines.md) — ~600 ns per stage per item against 13–32 ns batched, the stage template that stops upstream on error, backpressure, and the order–memory–throughput trade-off under stragglers.
+5. [Choose the strategy before the primitive](05-synchronization-strategy.md) — confine, make immutable, transfer, then synchronize; monitor vs owner goroutine vs copy-on-write vs confinement at 99% and 50% reads.
+6. [Never hold a lock across a wait](06-lock-scope-and-contention.md) — 15.6× throughput from a fetch inside a lock, the thundering herd the fix creates, `singleflight` with a detached context, sharding, and how each problem shows in the profiles.
+7. [The runtime will not find your deadlock](07-deadlocks-livelocks-starvation.md) — lock ordering, recursive `RLock`, the detector silenced by a sleeping goroutine, a listener, or cgo; livelock as synchronized retry; why `RWMutex` does not starve writers.
+8. [Racy patterns, and what catches each](08-racy-patterns.md) — concurrent maps (the runtime, fatally), shared appends, double-checked locking, check-then-act that passes `-race`, loop variables selected by `go.mod`, and what `go vet` finds.
+9. [Time is a concurrency primitive](09-time.md) — tickers drop, the Go 1.23 timer change measured against the old behaviour, wall versus monotonic clocks, and testing time with an injected clock or `synctest`.
+10. [Graceful shutdown is an ordering problem](10-graceful-shutdown.md) — what `http.Server.Shutdown` does and omits, four shutdown sequences measured under load, reverse dependency order, and per-phase budgets.
+11. [Structured concurrency: no goroutine outlives its scope](11-structured-concurrency.md) — bare `go` vs `WaitGroup` vs `errgroup`, `errgroup` read in full, panics not propagated by design, and a structured `main`.
+12. [Testing concurrent code without flakes](12-testing-concurrent-code.md) — why sleep-based tests flake, `synctest.Wait`, test seams that force interleavings, leak checks that do not fool themselves, and a stress strategy.
+13. [Project P1.4 · Worker pool and pipeline](13-project-worker-pool.md)
+14. [Project P1.5 · Rate limiter](14-project-rate-limiter.md)
+15. [Checkpoint](15-checkpoint.md) — six flawed implementations, attempt-first.
 
-- **P1.4 — Worker pool & pipeline.** Bounded concurrency, cancellation, error propagation, ordered results option, backpressure, graceful shutdown; tests with leak detection and `synctest`; benchmarks under contention.
-- **P1.5 — Rate limiter.** Token bucket, sliding window log/counter, leaky bucket; burst semantics; atomics vs. mutex under contention with measurements; clock injection; a comparison table of the algorithms' memory and accuracy.
+## Projects and experiments
+
+- **[P1.4 — Worker pool and pipeline](13-project-worker-pool.md).** Bounded concurrency, backpressure and rejection, a panic policy, a bounded graceful shutdown that reports abandoned work, and a generic pipeline with first-error cancellation, batching, and ordered fan-out. Code: `projects/workerpool/`.
+- **[P1.5 — Rate limiter](14-project-rate-limiter.md).** Token bucket, leaky bucket, fixed window, sliding log, sliding counter; burst semantics; clock injection; mutex versus lock-free under contention; the algorithm comparison table filled from measurement. Code: `projects/ratelimit/`.
+
+**Labs** — twelve measured experiments in `projects/labs/05-go-concurrency/`, most run in the Linux lab container (Windows' `time.Now()` advances in ~0.5 ms steps, and `-race` needs cgo):
+
+| Package | What it measures | Chapter |
+|---|---|---|
+| `leaklab` | eight leak shapes, what they retain, and the Go 1.26 leak profile | 1 |
+| `cancellab` | cancel-to-return latency, or never, for thirteen blocking operations | 2 |
+| `boundlab` | unbounded vs bounded against a fixed-capacity downstream; the bound sweep | 3 |
+| `pipelab` | per-stage cost and batching; error propagation; ordered fan-out with stragglers | 4 |
+| `stratlab` | monitor, owner goroutine, copy-on-write, confinement at two read/write mixes | 5 |
+| `scopelab` | a lock held across a fetch; the thundering herd; `singleflight` | 6 |
+| `deadlab` | when the deadlock detector fires (and cgo); synchronized retry; `RWMutex` writer wait | 7 |
+| `racelab` | concurrent maps, shared appends, check-then-act; `-race` and `go vet` targets in `testdata/` | 8 |
+| `timelab` | ticker drops, `time.After` and `Reset` before and after Go 1.23, the monotonic reading, `synctest` | 9 |
+| `shutdownlab` | four shutdown sequences under load, phase by phase | 10 |
+| `structlab` | bare `go` vs `WaitGroup` vs `errgroup`; first error vs `errors.Join`; panics | 11 |
+| `testlab` | flake rates of sleep-based tests; forced interleavings; leak checks | 12 |
 
 ## Source expedition
 
-`golang.org/x/sync/errgroup` and `semaphore` — small, idiomatic, and instructive; then `net/http`'s `Server.Shutdown` to see a production graceful-shutdown implementation.
+`golang.org/x/sync/errgroup` (151 lines, including the comment explaining why it does not propagate panics), `semaphore` (FIFO, no barging), and `singleflight` (panic and `Goexit` handling); then `net/http`'s `Server.Shutdown` (closing listeners, `RegisterOnShutdown`, the 1 ms-to-500 ms idle polling) to see a production graceful shutdown and what it leaves to you. Two runtime functions explain whole chapters: `checkdead` in `runtime/proc.go` (why the deadlock detector never fires in a service) and `findGoroutineLeaks` in `runtime/mgc.go` (what the leak profile can prove).
 
 ## Interview perspective
 
@@ -59,4 +80,4 @@ Concurrency questions at Go shops are usually "here is code, what is wrong with 
 
 ## Checkpoint
 
-Theme: several deliberately flawed implementations (a leaking worker pool, a pipeline that deadlocks on error, a racy cache, a shutdown that hangs). Diagnose each, explain the mechanism, fix it, and write the test that would have caught it.
+Six flawed implementations, each attempt-first with a detailed solution: a timeout that leaks its worker (and an estimate that must be reconciled with what is observed); an unbounded batch endpoint; a pipeline that leaks on error and silently truncates on bad input; a cache with three bugs, none of which any tool reports; a shutdown whose context was cancelled before it was created; and a recursive-`RLock` deadlock the runtime never reported. For each: the mechanism, the fix, a test that needs no sleeps, and which tool — if any — would have caught it.
