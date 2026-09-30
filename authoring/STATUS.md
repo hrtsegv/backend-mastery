@@ -2,7 +2,7 @@
 
 The authoring-side tracker: which modules exist, in what state, and what comes next. Update at the end of every session. The learner-side tracker is `docs/00-orientation/08-knowledge-map.md`.
 
-**Last updated:** 2026-09-19 · **Iteration:** 4 (Module 04)
+**Last updated:** 2026-09-30 · **Iteration:** 5 (Module 05)
 
 ## Status values
 
@@ -23,8 +23,8 @@ The authoring-side tracker: which modules exist, in what state, and what comes n
 | 02 | Operating Systems | draft | 12/12 | 25 Linux experiments in `projects/labs/02-operating-systems` + lab image `projects/labs/linux` | yes | Self-review run 2026-09-12; every number measured in the lab container; promote to *reviewed* once the learner has worked through it |
 | 03 | Networking | draft | 14 + 3 project pages + checkpoint | P1.1 P1.2 P1.3 specified; `projects/{tcpserver,httpserver,connpool}` scaffolded; 11 experiments in `projects/labs/03-networking` | yes | Self-review run 2026-09-18; every number measured in the lab container with `tc netem`; promote to *reviewed* once the learner has worked through it |
 | 04 | Go Runtime | draft | 12/12 | 10 measured experiments in `projects/labs/04-go-runtime` (the Go Runtime Lab) | yes | Self-review run 2026-09-19; every number measured on the authoring machine, `-race` and detector-overhead figures in the Linux container; promote to *reviewed* once the learner has worked through it |
-| 05 | Go Concurrency | planned | 0/13 | P1.4 P1.5 | no | **Next up** |
-| 06 | Go Production Engineering | planned | 0/15 | P2.1 | no | |
+| 05 | Go Concurrency | draft | 12 + 2 project pages + checkpoint | P1.4 P1.5 specified; `projects/{workerpool,ratelimit}` scaffolded; 12 experiments in `projects/labs/05-go-concurrency` | yes | Self-review run 2026-09-30; timing experiments run in the Linux container (Windows `time.Now()` steps ~0.5 ms); promote to *reviewed* once the learner has worked through it |
+| 06 | Go Production Engineering | planned | 0/15 | P2.1 | no | **Next up** |
 | 07 | Storage Engines | planned | 0/11 | P2.2 P2.3 P2.4 | no | |
 | 08 | Databases | planned | 0/15 | — | no | |
 | 09 | Caching | planned | 0/9 | P1.6 P2.5 | no | |
@@ -59,14 +59,22 @@ Chapter counts are the tentative counts from each module's landing page; they ch
 
 ## Next up
 
-1. **Module 05 · Go Concurrency** — the patterns layer on top of Module 04's mechanisms: goroutine lifecycle and leak prevention, worker pools and bounded concurrency, pipelines and fan-in/fan-out, `errgroup`, cancellation and timeout propagation, rate limiting and backpressure, graceful shutdown, and the concurrency bug taxonomy. Projects P1.4 and P1.5. Every claim here can now cite a measured cost from Module 04 (350 ns per hand-off, 20 ns uncontended mutex, 1.5 µs per `WithTimeout`, 175× for sharding) instead of asserting one.
-2. Learner review of Modules 01–04 (work through them; record weak areas in the knowledge map); promote their status to *reviewed*.
+1. **Module 06 · Go Production Engineering** — package and API design, error design, configuration, HTTP services, gRPC internals, serialization, `database/sql` pool internals, client-side resilience (timeouts, retries with jitter, budgets, breakers, hedging), the observability baseline, testing, supply chain, and build/release; project P2.1 (config and feature-flag service), which builds on P1.4. Much of Modules 04–05 lands here in concrete form: the shutdown ordering and panic policy of a real service, `http.Transport` and `database/sql` as pools (Module 03's P1.3 in the standard library), and retries with jitter (Module 05, Chapter 7's livelock measurement).
+2. Learner review of Modules 01–05 (work through them; record weak areas in the knowledge map); promote their status to *reviewed*.
 3. Add a local search plugin to the site once there is enough content to search.
 4. Re-run Module 04's timing-sensitive benchmarks if the authoring machine is ever on stable AC power for a full session, and tighten any absolute figures. The ratios are regime-independent and were verified across both; the absolutes are labelled.
 
 ## Session log
 
 Short entries; git history has the details.
+
+- **2026-09-30 · Iteration 5.** Module 05 written in full: 12 chapters (goroutine ownership and leaks, cancellation in practice, bounded concurrency, pipelines, synchronization strategy, lock scope and contention, deadlocks/livelocks/starvation, racy patterns, time, graceful shutdown, structured concurrency, testing concurrent code) + project pages P1.4 (worker pool and pipeline) and P1.5 (rate limiter) + checkpoint (6 flawed implementations with solutions). Restructured the tentative chapter list so the module builds on Module 04's mechanisms rather than re-measuring them. Added 12 lab packages under `projects/labs/05-go-concurrency` (x/sync added to the labs module from the local cache), scaffolded `projects/{workerpool,ratelimit}`, and added a dotted 03 → 05 edge to the dependency graph. Source verified against Go 1.26.6 and x/sync v0.23.0: `checkdead`, `findGoroutineLeaks`/`goroutineLeakGC`, `needsAdd`, `Server.Shutdown` and its 1 ms→500 ms polling, `errgroup` (151 lines, panic rationale), `semaphore.Acquire`, `singleflight`'s panic handling, the map `writing` check, `RWMutex.TryRLock`.
+
+  Notable measured findings folded in: Go 1.26's experimental leak profile found 6 of 8 leak shapes exactly and, by design, missed the global-channel and ticker shapes; 6 of 13 common blocking operations never return on cancellation, and a pipe read with a deadline is interruptible on Linux but not Windows; unbounded spawn gave the same throughput and p99 as bounded but 763 MiB vs ~47 MiB, with the bound sweep flat past W = C; unbuffered pipeline stages cost ~600 ns per item per stage vs 13–32 ns batched; copy-on-write ranked best at 99% reads and worst at 50%; a lock held across a 5 ms fetch cut throughput 15.6×; **the runtime deadlock detector is silenced by a sleeping goroutine, a listener, or a cgo build — and on Linux with a C compiler present, importing `net` alone makes a build cgo** (bisected); jittered retry 10× faster than fixed; `sync.Map` check-then-act lost 87% of updates and passed `-race`; `time.After` in a loop retained 264 MiB under `asynctimerchan=1` vs 0.1 MiB; four shutdown orders measured under load; `errgroup.Wait` returned nil before a panicking task crashed the process in 44 of 200 runs.
+
+  Corrections found by self-review, each before it reached a chapter: a leaked goroutine's 64 KiB buffer was not retained because `_ = buf[0]` was dead code (7 MiB → 632 MiB with `runtime.KeepAlive`); `boundlab` timed bounded strategies from when the producer reached an item, hiding the upstream queue (now from burst arrival); `stratlab` added a contended shared atomic to every read (now a per-goroutine accumulator); the first livelock demo did not livelock (scheduler noise desynchronized it) and was replaced by synchronized retry; the "unwatched ticker" deadlock case was detected, contrary to a reading of `checkdead`, explained by Go 1.23's lazy timer heap; the shutdown lab's worker was too fast to have a backlog, hiding the job loss; `testlab`'s own count-based leak check flaked once in 1,500 `-race` runs (reproduced, then replaced by stack matching and 3,000 clean iterations); checkpoint Part 1's numbers contradicted its own code and was rewritten; a bare `<nil>` in chapter 11 would have broken the MDX build (the checker now exits non-zero). Review pass added claim tags to six chapters and a missing "What breaks this design" to chapter 1.
+
+  Environment: `time.Now()` on the Windows authoring machine advances in ~0.5 ms steps (measured; noted in Module 04, Chapter 11), so latency experiments ran in the Linux container. Docker Desktop had to be started twice.
 
 - **2026-09-19 · Iteration 4.** Module 04 written in full: 12 chapters (compiler/runtime, memory layout, stack vs heap, GC, scheduler, channels and select, `sync` internals, atomics and the memory model, interfaces/generics/reflection/unsafe, `context`, the measurement toolkit) + checkpoint (6 incidents with solutions). Added 5 lab packages this iteration (`memlab`, `ctxlab`, plus batched benchmarks in `dispatch` and fixes to `synclab`) bringing the Go Runtime Lab to 10. Source expeditions verified against the Go 1.26 tree: `runq [256]guintptr` and `runnext`, `forcePreemptNS = 10ms`, `schedtick%61`, `retake`'s ≥20 µs syscall hand-off and its run-queue exception, `sendDirect`'s stack-to-stack copy, `selectgo`'s shuffled `pollorder` and address-sorted `lockorder`, `internal/sync.Mutex`'s `starvationThresholdNs = 1e6` and `active_spin`/`active_spin_cnt`, `poolCleanup`'s victim rotation, `staticuint64s [256]uint64`, `propagateCancel`/`parentCancelCtx`.
 
