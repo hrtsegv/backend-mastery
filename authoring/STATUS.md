@@ -2,7 +2,7 @@
 
 The authoring-side tracker: which modules exist, in what state, and what comes next. Update at the end of every session. The learner-side tracker is `docs/00-orientation/08-knowledge-map.md`.
 
-**Last updated:** 2026-10-02 (second session) · **Iteration:** 6 (Module 06, in progress — see *In progress*)
+**Last updated:** 2026-10-03 · **Iteration:** 6 (Module 06)
 
 ## Status values
 
@@ -24,7 +24,7 @@ The authoring-side tracker: which modules exist, in what state, and what comes n
 | 03 | Networking | draft | 14 + 3 project pages + checkpoint | P1.1 P1.2 P1.3 specified; `projects/{tcpserver,httpserver,connpool}` scaffolded; 11 experiments in `projects/labs/03-networking` | yes | Self-review run 2026-09-18; every number measured in the lab container with `tc netem`; promote to *reviewed* once the learner has worked through it |
 | 04 | Go Runtime | draft | 12/12 | 10 measured experiments in `projects/labs/04-go-runtime` (the Go Runtime Lab) | yes | Self-review run 2026-09-19; every number measured on the authoring machine, `-race` and detector-overhead figures in the Linux container; promote to *reviewed* once the learner has worked through it |
 | 05 | Go Concurrency | draft | 12 + 2 project pages + checkpoint | P1.4 P1.5 specified; `projects/{workerpool,ratelimit}` scaffolded; 12 experiments in `projects/labs/05-go-concurrency` | yes | Self-review run 2026-09-30; timing experiments run in the Linux container (Windows `time.Now()` steps ~0.5 ms); promote to *reviewed* once the learner has worked through it |
-| 06 | Go Production Engineering | drafting | 11/14 + project page + checkpoint pending | P2.1 specified in chapter form only | no | **In progress (iteration 6)** — chapters 1–11 written with 10 labs; see *In progress* below |
+| 06 | Go Production Engineering | draft | 14 + project page + checkpoint | P2.1 specified; `projects/flagsvc` scaffolded; 15 experiments in `projects/labs/06-go-production` | yes | Self-review run 2026-10-03; every number measured on the Linux authoring machine (see the session log — a *different* machine from iterations 1–5); promote to *reviewed* once the learner has worked through it |
 | 07 | Storage Engines | planned | 0/11 | P2.2 P2.3 P2.4 | no | |
 | 08 | Databases | planned | 0/15 | — | no | |
 | 09 | Caching | planned | 0/9 | P1.6 P2.5 | no | |
@@ -57,56 +57,27 @@ Chapter counts are the tentative counts from each module's landing page; they ch
 | 6 | not written |
 | 7 | graduation assessments defined in `docs/00-orientation/06-graduation.md` |
 
-## In progress
-
-### Iteration 6 · Module 06 · Go Production Engineering
-
-Paused **2026-10-02** (second session) because the usage limit was reached. Nothing is half-written: chapters 1–11 are complete and committed, each with its lab committed before it. Resume at *Next step*.
-
-**Plan.** The 14 chapters on [the module landing page](../docs/06-go-production/index.md), in order; then project page P2.1 as `docs/06-go-production/15-project-config-service.md`; then `16-checkpoint.md`; then the trackers and the module review checklist. One lab per chapter under `projects/labs/06-go-production/`, committed as `feat(labs): …` before the matching `docs(06): chN — …`.
-
-**Done: chapters 1–11, and ten labs.** Each chapter's own `## Experiment` section names its lab and the commands; the lab commit messages carry the measured numbers, so they do not need repeating here. Summary of what exists:
-
-| ch | file | lab |
-|---|---|---|
-| 1 | `01-production-quality.md` | `prodlab`, `reuseprobe` |
-| 2 | `02-package-design.md` | `pkglab` |
-| 3 | `03-api-design.md` | `apilab` (+ `apilab/compat`) |
-| 4 | `04-error-design.md` | `errlab` (+ `errlab/boundary`) |
-| 5 | `05-configuration-and-secrets.md` | `conflab` |
-| 6 | `06-http-services.md` | `httplab` |
-| 7 | `07-grpc.md` | `grpclab` (committed generated stubs; `protoc` + both Go plugins are installed) |
-| 8 | `08-serialization.md` | `serlab` (reuses `grpclab/orderpb`; `jsonv2_test.go` is behind `//go:build goexperiment.jsonv2`) |
-| 9 | `09-connections-and-resources.md` | `poollab` (a `database/sql` driver with no database) |
-| 10 | `10-client-resilience.md` | `reslab` |
-| 11 | `11-observability-baseline.md` | `obslab` |
-
-**Next step — chapter 12, testing in Go.** `docs/06-go-production/12-testing-in-go.md`: table tests, fakes over mocks (chapter 2 already demonstrated the six-line fake and the `*sql.DB` field that forbids one), `testcontainers` or a Docker-backed integration test (`postgres:17-alpine` is pulled locally), fuzzing, benchmarks as regression tests, golden files, `testing/synctest`, and test organization. Candidate lab `testlab`: a fuzz target that finds a real bug and how long it takes; table-test vs subtest reporting; a golden-file test and its update flag; coverage measured against a deliberately under-asserted test to show what coverage does not tell you; and an integration test guarded so `go test ./...` still passes without Docker. Note Module 05 already has a `testlab` under `labs/05-go-concurrency/`, so name this one distinctly (`testlab` under `labs/06-go-production/` is fine — different directory).
-
-Then chapter 13 (dependencies and supply chain: MVS with local modules, `go.sum` tampering, `govulncheck`, upgrade policy), chapter 14 (build and release: reproducible builds compared by hash, `-ldflags`, `CGO_ENABLED`, `go version -m`, distroless image sizes via Docker), the P2.1 project page, the checkpoint, and then the trackers in step 6 of `CLAUDE.md`'s session procedure plus the module review checklist.
-
-**Conventions established this iteration, worth keeping.**
-
-- Every chapter ends with `## Solution to the prediction` before `## Summary`, matching Module 05.
-- Intra-module chapter references are plain prose ("Chapter 10"), never links — the files do not exist yet and broken links fail the build. Cross-module references are relative `.md` links.
-- Before committing a chapter, run the MDX-hazard and link check (bare `<letter>` or `{`/`}` outside code, and every relative link resolving). A bare `<nil>` in prose broke the build in Module 05.
-- Measurements are reported with their error bars, and results that contradict the chapter's thesis are kept and explained rather than dropped — see chapter 1's connection-reuse finding, chapter 2's blast-radius metric favouring the god package, chapter 8's hand-framed protobuf losing to JSON, and chapter 10's circuit breaker being worse than no retry.
-- Four labs needed correcting mid-construction after their first result was wrong or inconclusive; those corrections are recorded in the lab commit messages and, where they change what a chapter teaches, in the chapter itself.
-
-**Build.** `npm run build` passed with chapters 1–4 in place and has not been re-run since; run it again before finishing the module.
-
-**Environment (unchanged from the first session, still important).** Native Ubuntu 24.04 (kernel 6.8.0-124-generic), **AMD Ryzen 7 5800U, 16 threads, 14 GiB RAM** — not the Windows 11 / i7-11850H machine `CLAUDE.md` describes. `GOTOOLCHAIN=auto` fetches **Go 1.26.6**; gcc 13.3 is present so `-race` runs natively; Docker works without Docker Desktop; the module proxy is reachable. Added to the labs module this iteration: `google.golang.org/grpc` v1.84.0, `google.golang.org/protobuf` v1.36.11, `go.opentelemetry.io/otel` + SDK v1.47.0. Module 06's figures name this machine and must not be compared with Modules 01–05's absolutes. **Open question for the learner:** whether `CLAUDE.md`'s *Toolchain* and environment sections should be rewritten for this machine or keep describing the Windows one.
-
 ## Next up
 
-1. **Module 06 · Go Production Engineering** — *in progress; the resume point is in [In progress](#in-progress) above.* Package and API design, error design, configuration, HTTP services, gRPC internals, serialization, `database/sql` pool internals, client-side resilience (timeouts, retries with jitter, budgets, breakers, hedging), the observability baseline, testing, supply chain, and build/release; project P2.1 (config and feature-flag service), which builds on P1.4. Much of Modules 04–05 lands here in concrete form: the shutdown ordering and panic policy of a real service, `http.Transport` and `database/sql` as pools (Module 03's P1.3 in the standard library), and retries with jitter (Module 05, Chapter 7's livelock measurement).
-2. Learner review of Modules 01–05 (work through them; record weak areas in the knowledge map); promote their status to *reviewed*.
+1. **Module 07 · Storage Engines** — 0/11 chapters: files and the write path as a storage engine sees them, write-ahead logging, B-trees, LSM-trees, compaction, Bloom filters, read/write/space amplification, crash recovery, and the measurement discipline for durability; projects P2.2 (write-ahead log), P2.3 (LSM-tree KV store `minikv`), and optionally P2.4 (on-disk B-tree). Module 02's page cache, `fsync` and torn-write material is the direct prerequisite, and Module 06's testing and measurement chapters are what the projects will be held to.
+2. Learner review of Modules 01–06 (work through them; record weak areas in the knowledge map); promote their status to *reviewed*.
 3. Add a local search plugin to the site once there is enough content to search.
-4. Re-run Module 04's timing-sensitive benchmarks if the authoring machine is ever on stable AC power for a full session, and tighten any absolute figures. The ratios are regime-independent and were verified across both; the absolutes are labelled.
+4. Decide whether `CLAUDE.md`'s *Toolchain* and *Environment* sections should be rewritten for the Linux authoring machine or keep describing the Windows one — see the iteration 6 log. This is a learner decision, not an authoring one.
+5. Re-run Module 04's timing-sensitive benchmarks if the authoring machine is ever on stable AC power for a full session, and tighten any absolute figures. The ratios are regime-independent and were verified across both; the absolutes are labelled.
 
 ## Session log
 
 Short entries; git history has the details.
+
+- **2026-10-03 · Iteration 6.** Module 06 written in full: 14 chapters (production quality, package design, API design, error design, configuration and secrets, HTTP services, gRPC, serialization, connections and resources, client resilience, observability baseline, testing, dependencies and supply chain, build and release) + project page P2.1 (config and feature-flag service) + checkpoint (a code review of a working service with fifteen production defects, ranked by blast radius, plus five exercises). Added 15 lab packages under `projects/labs/06-go-production`, scaffolded `projects/flagsvc`, and added grpc v1.84.0, protobuf v1.36.11 and OpenTelemetry v1.47.0 to the labs module. Source expeditions verified against the Go 1.26.6 tree: `net/http`'s deferred `SetWriteDeadline` in `(*conn).readRequest`, the transport's refusal to reuse a cancelled request's connection, `database/sql`'s pool and its *absence* of any finalizer on `Rows`, `encoding/json`'s two complete implementations selected by build tag, and grpc-go turning a deadline into a `grpc-timeout` header and a cancellation into `RST_STREAM`.
+
+  Notable measured findings folded in: the same handler with and without eight production defaults had **identical throughput** (749 successes either way) and completely different failure behaviour — 1,064 callers answered by nobody, in-flight work at 1,034 because the dependency's queue chose it, 1,032 handlers still running for callers who had left, 1.79× amplification aimed at a dependency already shedding, and **a p50 that improved during the outage**; a cancelled request costs exactly one connection (1 dial for 50 requests versus 50); the money rules' test binary links 126 packages laid out against 211 tangled and compiles in 4.08 s against 7.13 s; all seven construction shapes cost one allocation; wrapping costs ~160 ns and ~100 B per layer charged at creation while `Error()` on a ten-deep chain is 2 ns; `%w` and `%v` produce byte-identical messages and opposite `errors.Is` results that no tool catches; a redaction method defends only the paths that call it (an unexported field defends all seven); each `net/http` timeout covers exactly one of four failures and the default covers none; **a server timeout does not stop the handler, cancel its context, or make `Write` fail**; a gRPC server sees `Canceled` even past its own propagated deadline; decode is ~5× apart between JSON and protobuf where encode is ~1.6×, and `GOEXPERIMENT=jsonv2` makes *v1* ~1.9× faster with no code change; `MaxIdleConns`'s default of 2 produced 54 opens for work needing 32 with zero errors; an unclosed `Rows` leaks only until its context ends; a **circuit breaker was worse than no retry at all** (72.5% against 80.1%) while being the only strategy to reduce dependency load; hedging above the tail cut p99 from 101 ms to 37 ms for 1.05× load; the whole instrumentation baseline is 1.88 µs and ~1.9% of a core at 10k rps while an *unsampled* span still costs 278 ns; a metric series costs ~250 bytes and never shrinks; and base images span 22× for the identical binary.
+
+  Corrections found while building the labs, each before it reached a chapter: `prodlab`'s counting listener swallowed `Accept`'s error (nil conn, segfault), its load exceeded the dependency's capacity before the fault, and it counted requests the dependency *completed* rather than received, so the two variants' amplification was not comparable; `pkglab`'s cold-build comparison got the sign wrong (8.83 s vs 7.18 s) until the rounds alternated after a discarded warm-up, and its blast-radius metric flatters the god package, which is reported rather than hidden; `errlab`'s `errors.As` demonstration is caught by `go vet`, which corrected the chapter's claim; `httplab` needed two corrections before `WriteTimeout` could be observed at all (a 1 MB response is absorbed whole by loopback buffers that autotune to 4 MB, and a slow reader is not a stopped reader); `poollab`'s leak did not leak, because `database/sql` closes `Rows` when the query's context is done — a better finding than the one intended; `reslab` was saturated before its fault, its breaker tripped on consecutive failures and so never tripped at an 80% failure rate, and its hedging had no tail to out-run; `serlab`'s protobuf comparison was unfair until a repeated-field batch replaced 1,000 hand-framed messages; `deplab`'s MVS demo showed nothing until the version arrived indirectly; and `testlab`'s fuzz target **never found its bug** — 35 million executions across two configurations — which became the chapter's thesis once 24 enumerated cases found it instantly.
+
+  Self-review: the module review checklist was run; the site build was verified after `npm install` (`node_modules` was absent, and two earlier build attempts had failed with `docusaurus: not found` while appearing to succeed, which is why the verification is recorded here rather than mid-module). `go vet ./labs/...` and `go test ./labs/...` clean, `-race` included.
+
+  Environment: this iteration ran on a **different machine from iterations 1–5** — native Ubuntu 24.04 (kernel 6.8.0-124), AMD Ryzen 7 5800U, 16 threads, 14 GiB, not the Windows 11 / i7-11850H machine `CLAUDE.md` describes. `GOTOOLCHAIN=auto` fetches Go 1.26.6; gcc 13.3 is present so `-race` runs natively with no container; Docker works without Docker Desktop; the module proxy is reachable, so gRPC, protobuf and OpenTelemetry are measured rather than worked around; `protoc` 3.21.12 with both Go plugins is installed, so chapter 7's stubs are generated and committed. **Every Module 06 figure names this machine and must not be compared with Modules 01–05's absolutes.**
 
 - **2026-09-30 · Iteration 5.** Module 05 written in full: 12 chapters (goroutine ownership and leaks, cancellation in practice, bounded concurrency, pipelines, synchronization strategy, lock scope and contention, deadlocks/livelocks/starvation, racy patterns, time, graceful shutdown, structured concurrency, testing concurrent code) + project pages P1.4 (worker pool and pipeline) and P1.5 (rate limiter) + checkpoint (6 flawed implementations with solutions). Restructured the tentative chapter list so the module builds on Module 04's mechanisms rather than re-measuring them. Added 12 lab packages under `projects/labs/05-go-concurrency` (x/sync added to the labs module from the local cache), scaffolded `projects/{workerpool,ratelimit}`, and added a dotted 03 → 05 edge to the dependency graph. Source verified against Go 1.26.6 and x/sync v0.23.0: `checkdead`, `findGoroutineLeaks`/`goroutineLeakGC`, `needsAdd`, `Server.Shutdown` and its 1 ms→500 ms polling, `errgroup` (151 lines, panic rationale), `semaphore.Acquire`, `singleflight`'s panic handling, the map `writing` check, `RWMutex.TryRLock`.
 
