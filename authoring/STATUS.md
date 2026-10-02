@@ -2,7 +2,7 @@
 
 The authoring-side tracker: which modules exist, in what state, and what comes next. Update at the end of every session. The learner-side tracker is `docs/00-orientation/08-knowledge-map.md`.
 
-**Last updated:** 2026-09-30 · **Iteration:** 5 (Module 05)
+**Last updated:** 2026-10-02 · **Iteration:** 6 (Module 06, in progress — see *In progress*)
 
 ## Status values
 
@@ -24,7 +24,7 @@ The authoring-side tracker: which modules exist, in what state, and what comes n
 | 03 | Networking | draft | 14 + 3 project pages + checkpoint | P1.1 P1.2 P1.3 specified; `projects/{tcpserver,httpserver,connpool}` scaffolded; 11 experiments in `projects/labs/03-networking` | yes | Self-review run 2026-09-18; every number measured in the lab container with `tc netem`; promote to *reviewed* once the learner has worked through it |
 | 04 | Go Runtime | draft | 12/12 | 10 measured experiments in `projects/labs/04-go-runtime` (the Go Runtime Lab) | yes | Self-review run 2026-09-19; every number measured on the authoring machine, `-race` and detector-overhead figures in the Linux container; promote to *reviewed* once the learner has worked through it |
 | 05 | Go Concurrency | draft | 12 + 2 project pages + checkpoint | P1.4 P1.5 specified; `projects/{workerpool,ratelimit}` scaffolded; 12 experiments in `projects/labs/05-go-concurrency` | yes | Self-review run 2026-09-30; timing experiments run in the Linux container (Windows `time.Now()` steps ~0.5 ms); promote to *reviewed* once the learner has worked through it |
-| 06 | Go Production Engineering | planned | 0/15 | P2.1 | no | **Next up** |
+| 06 | Go Production Engineering | planned | 0/15 | P2.1 | no | **In progress (iteration 6)** — one lab written, no chapters yet; see *In progress* below |
 | 07 | Storage Engines | planned | 0/11 | P2.2 P2.3 P2.4 | no | |
 | 08 | Databases | planned | 0/15 | — | no | |
 | 09 | Caching | planned | 0/9 | P1.6 P2.5 | no | |
@@ -57,9 +57,47 @@ Chapter counts are the tentative counts from each module's landing page; they ch
 | 6 | not written |
 | 7 | graduation assessments defined in `docs/00-orientation/06-graduation.md` |
 
+## In progress
+
+### Iteration 6 · Module 06 · Go Production Engineering
+
+Paused **2026-10-02** at the learner's request (laptop off; resuming the next session). Nothing is half-written in `docs/` — the only new material is one lab, committed. Resume at *Next step* below.
+
+**Plan for the iteration.** The 14 chapters listed on [the module landing page](../docs/06-go-production/index.md), in order, then the project page P2.1 as `docs/06-go-production/15-project-config-service.md`, then `16-checkpoint.md`, then the trackers. One lab per chapter under `projects/labs/06-go-production/`, each committed before the chapter that cites it (`feat(labs): …` then `docs(06): chN — …`), as in iterations 4 and 5.
+
+**Done so far.**
+
+- `projects/labs/06-go-production/prodlab` — the same service twice, with and without eight production defaults, in front of one dependency with a fixed capacity (8 concurrent, 1024-deep queue, then 503), open loop at 250 rps for 12 s, dependency latency 25 ms → 2 s at t=3 s. Run: `go -C projects run ./labs/06-go-production/prodlab`. Measured output (new authoring machine, see below):
+
+  ```
+  prodlab: rate=250/s dur=12s dependency 25ms -> 2s at t=3s (capacity 8 concurrent, queue 1024 deep)
+
+  naive:
+    sent 2997; 200: 747, 503: 0, 502: 1186, 504: 0, no answer in 1s: 1064
+    caller latency p50 26ms, p99 1.001s, max 1.002s
+    service in-flight peak: 1033; process goroutines peak: 6159; heap peak: 69 MiB
+    dependency: 1811 requests served, 3558 shed, 1034 connections accepted, max concurrent 8
+    when the load stopped: 1032 handlers still running, 1024 of them queued at the dependency; drained in 1s
+    dependency calls completed for a caller who had already gone: 1064
+
+  hardened:
+    sent 2998; 200: 749, 503: 0, 502: 0, 504: 2249, no answer in 1s: 0
+    caller latency p50 151ms, p99 320ms, max 323ms
+    service in-flight peak: 80; process goroutines peak: 714; heap peak: 45 MiB
+    dependency: 749 requests served, 0 shed, 2582 connections accepted, max concurrent 8
+    when the load stopped: 0 handlers still running, 0 of them queued at the dependency; drained in 0s
+    shed early with 503: 0, retries spent: 333
+  ```
+
+  Findings for chapter 1, each pointing at the chapter that owns the fix: **the naive variant's p50 *improved* during the outage** (26 ms — the fast path is now the failure path, an observability trap for chapter 11); 1,064 callers got no answer at all within their own 1 s budget while the hardened variant answered every one of 2,998 (chapter 6, chapter 10); in-flight work reached **1,033 vs. 80**, 6,159 vs. 714 goroutines, 69 vs. 45 MiB — the naive bound is set by the slowest dependency, not by the service (chapter 10); **1,032 handlers were still running after the load stopped**, 1,024 of them queued at a dependency for callers who had all left, and every one of 1,064 completed dependency calls was for nobody (chapters 4, 6, 10); retry amplification sent the overloaded dependency **5,369 requests for 2,997 arrivals, 1.8×** (chapter 10); and two honest counter-findings — the 400 ms deadline bounded in-flight work to 80, *below* the 128 semaphore, so the explicit bound never engaged (Little's Law, Module 01), while the per-attempt timeouts destroyed connection reuse, **2,582 dials vs. 1,034**, because an abandoned request's connection is not returned to the pool (Module 03, chapter 9).
+
+**Next step.** Write `docs/06-go-production/01-production-quality.md` from those numbers: the failure story, a predict-first on the naive variant, what "production quality" is as a list of mechanisms each tied to a failure it prevents, the measured table, the defect taxonomy mapping each observed defect to the chapter that owns it, `## What breaks this design?`, and the module's checklist as its spine. Then continue with chapter 2 (package design).
+
+**Environment change this iteration — affects every number in this module.** This session ran on a **different machine from iterations 1–5**: native Ubuntu 24.04 (kernel 6.8.0-124-generic), **AMD Ryzen 7 5800U, 16 threads, 14 GiB RAM**, not the Windows 11 / i7-11850H machine `CLAUDE.md` describes. Consequences, all verified this session: `GOTOOLCHAIN=auto` downloads and uses **Go 1.26.6** even though the system `go` is 1.23.4; **gcc 13.3 is present, so `-race` runs natively** and no longer needs the Linux container; Docker works without Docker Desktop (`postgres:17-alpine` pulled); the module proxy is reachable (`google.golang.org/grpc` v1.84.0, `google.golang.org/protobuf` v1.36.11 fetched fine), so chapters 7, 8 and 11 can measure real gRPC, protobuf and OpenTelemetry instead of working around them; `encoding/json/v2` builds under `GOEXPERIMENT=jsonv2`, which chapter 8 should measure; and `time.Now()` has no ~0.5 ms step problem, so latency experiments no longer need the container. Module 06's measurements must therefore name **this** machine, and must not be compared against Modules 01–05's absolute numbers. Open question for the learner: whether `CLAUDE.md`'s *Toolchain* and environment sections should be rewritten for this machine or keep describing the Windows one.
+
 ## Next up
 
-1. **Module 06 · Go Production Engineering** — package and API design, error design, configuration, HTTP services, gRPC internals, serialization, `database/sql` pool internals, client-side resilience (timeouts, retries with jitter, budgets, breakers, hedging), the observability baseline, testing, supply chain, and build/release; project P2.1 (config and feature-flag service), which builds on P1.4. Much of Modules 04–05 lands here in concrete form: the shutdown ordering and panic policy of a real service, `http.Transport` and `database/sql` as pools (Module 03's P1.3 in the standard library), and retries with jitter (Module 05, Chapter 7's livelock measurement).
+1. **Module 06 · Go Production Engineering** — *in progress; the resume point is in [In progress](#in-progress) above.* Package and API design, error design, configuration, HTTP services, gRPC internals, serialization, `database/sql` pool internals, client-side resilience (timeouts, retries with jitter, budgets, breakers, hedging), the observability baseline, testing, supply chain, and build/release; project P2.1 (config and feature-flag service), which builds on P1.4. Much of Modules 04–05 lands here in concrete form: the shutdown ordering and panic policy of a real service, `http.Transport` and `database/sql` as pools (Module 03's P1.3 in the standard library), and retries with jitter (Module 05, Chapter 7's livelock measurement).
 2. Learner review of Modules 01–05 (work through them; record weak areas in the knowledge map); promote their status to *reviewed*.
 3. Add a local search plugin to the site once there is enough content to search.
 4. Re-run Module 04's timing-sensitive benchmarks if the authoring machine is ever on stable AC power for a full session, and tighten any absolute figures. The ratios are regime-independent and were verified across both; the absolutes are labelled.
