@@ -249,6 +249,52 @@ func (x *ListRequest) GetCount() int32 {
 	return 0
 }
 
+// OrderBatch is the fair comparison with a JSON array: one message holding many
+// orders, rather than many messages framed by hand.
+type OrderBatch struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Orders        []*Order               `protobuf:"bytes,1,rep,name=orders,proto3" json:"orders,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *OrderBatch) Reset() {
+	*x = OrderBatch{}
+	mi := &file_orderpb_order_proto_msgTypes[4]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *OrderBatch) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*OrderBatch) ProtoMessage() {}
+
+func (x *OrderBatch) ProtoReflect() protoreflect.Message {
+	mi := &file_orderpb_order_proto_msgTypes[4]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use OrderBatch.ProtoReflect.Descriptor instead.
+func (*OrderBatch) Descriptor() ([]byte, []int) {
+	return file_orderpb_order_proto_rawDescGZIP(), []int{4}
+}
+
+func (x *OrderBatch) GetOrders() []*Order {
+	if x != nil {
+		return x.Orders
+	}
+	return nil
+}
+
 var File_orderpb_order_proto protoreflect.FileDescriptor
 
 const file_orderpb_order_proto_rawDesc = "" +
@@ -269,7 +315,10 @@ const file_orderpb_order_proto_rawDesc = "" +
 	"\x05order\x18\x01 \x01(\v2\x0e.orderpb.OrderR\x05order\x12!\n" +
 	"\fremaining_ms\x18\x02 \x01(\x03R\vremainingMs\"#\n" +
 	"\vListRequest\x12\x14\n" +
-	"\x05count\x18\x01 \x01(\x05R\x05count2\x9d\x01\n" +
+	"\x05count\x18\x01 \x01(\x05R\x05count\"4\n" +
+	"\n" +
+	"OrderBatch\x12&\n" +
+	"\x06orders\x18\x01 \x03(\v2\x0e.orderpb.OrderR\x06orders2\x9d\x01\n" +
 	"\x06Orders\x120\n" +
 	"\x03Get\x12\x13.orderpb.GetRequest\x1a\x14.orderpb.GetResponse\x121\n" +
 	"\x04Slow\x12\x13.orderpb.GetRequest\x1a\x14.orderpb.GetResponse\x12.\n" +
@@ -287,26 +336,28 @@ func file_orderpb_order_proto_rawDescGZIP() []byte {
 	return file_orderpb_order_proto_rawDescData
 }
 
-var file_orderpb_order_proto_msgTypes = make([]protoimpl.MessageInfo, 4)
+var file_orderpb_order_proto_msgTypes = make([]protoimpl.MessageInfo, 5)
 var file_orderpb_order_proto_goTypes = []any{
 	(*Order)(nil),       // 0: orderpb.Order
 	(*GetRequest)(nil),  // 1: orderpb.GetRequest
 	(*GetResponse)(nil), // 2: orderpb.GetResponse
 	(*ListRequest)(nil), // 3: orderpb.ListRequest
+	(*OrderBatch)(nil),  // 4: orderpb.OrderBatch
 }
 var file_orderpb_order_proto_depIdxs = []int32{
 	0, // 0: orderpb.GetResponse.order:type_name -> orderpb.Order
-	1, // 1: orderpb.Orders.Get:input_type -> orderpb.GetRequest
-	1, // 2: orderpb.Orders.Slow:input_type -> orderpb.GetRequest
-	3, // 3: orderpb.Orders.List:input_type -> orderpb.ListRequest
-	2, // 4: orderpb.Orders.Get:output_type -> orderpb.GetResponse
-	2, // 5: orderpb.Orders.Slow:output_type -> orderpb.GetResponse
-	0, // 6: orderpb.Orders.List:output_type -> orderpb.Order
-	4, // [4:7] is the sub-list for method output_type
-	1, // [1:4] is the sub-list for method input_type
-	1, // [1:1] is the sub-list for extension type_name
-	1, // [1:1] is the sub-list for extension extendee
-	0, // [0:1] is the sub-list for field type_name
+	0, // 1: orderpb.OrderBatch.orders:type_name -> orderpb.Order
+	1, // 2: orderpb.Orders.Get:input_type -> orderpb.GetRequest
+	1, // 3: orderpb.Orders.Slow:input_type -> orderpb.GetRequest
+	3, // 4: orderpb.Orders.List:input_type -> orderpb.ListRequest
+	2, // 5: orderpb.Orders.Get:output_type -> orderpb.GetResponse
+	2, // 6: orderpb.Orders.Slow:output_type -> orderpb.GetResponse
+	0, // 7: orderpb.Orders.List:output_type -> orderpb.Order
+	5, // [5:8] is the sub-list for method output_type
+	2, // [2:5] is the sub-list for method input_type
+	2, // [2:2] is the sub-list for extension type_name
+	2, // [2:2] is the sub-list for extension extendee
+	0, // [0:2] is the sub-list for field type_name
 }
 
 func init() { file_orderpb_order_proto_init() }
@@ -320,7 +371,7 @@ func file_orderpb_order_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_orderpb_order_proto_rawDesc), len(file_orderpb_order_proto_rawDesc)),
 			NumEnums:      0,
-			NumMessages:   4,
+			NumMessages:   5,
 			NumExtensions: 0,
 			NumServices:   1,
 		},

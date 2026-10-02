@@ -30,6 +30,12 @@ message ListRequest {
   int32 count = 1;
 }
 
+// OrderBatch is the fair comparison with a JSON array: one message holding many
+// orders, rather than many messages framed by hand.
+message OrderBatch {
+  repeated Order orders = 1;
+}
+
 service Orders {
   rpc Get(GetRequest) returns (GetResponse);
   // Slow sleeps, so a client can cancel it and the server can report what it saw.
