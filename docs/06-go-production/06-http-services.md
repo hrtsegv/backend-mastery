@@ -1,6 +1,6 @@
 ---
 title: "Every server timeout covers exactly one failure, and the default covers none"
-description: The four net/http server timeouts measured against four misbehaving clients, why a server timeout never stops the handler (measured: the handler ran to completion and its Write returned nil), body limits, the Go 1.22+ router's precedence, middleware that composes, and httptest.
+description: "The four net/http server timeouts measured against four misbehaving clients, why a server timeout never stops the handler — the handler ran to completion and its Write returned nil — plus body limits, the Go 1.22+ router's precedence, middleware that composes, and httptest."
 ---
 
 # Every server timeout covers exactly one failure, and the default covers none
