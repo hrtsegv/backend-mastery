@@ -27,6 +27,9 @@ This list grows. Each module adds the questions it teaches you to ask (marked wi
 - What is the allocation *rate*, not the heap size? GC frequency follows the rate. *(04)*
 - Is there a memory limit the runtime knows about (`GOMEMLIMIT`), or only one the kernel knows about? *(02, 04)*
 - Does `GOMAXPROCS` match the CPU actually available to this process? *(02, 04)*
+- What bounds in-flight work here — a deadline, a semaphore, a pool size — and which of them actually engages first? *(06)*
+- Is the connection pool sized from target throughput × query latency, and does `instances × MaxOpenConns` fit under the database's limit with headroom? *(06)*
+- Does a bigger pool solve this, or does it just move the queue into the dependency? *(06)*
 
 ## Latency
 
@@ -43,6 +46,9 @@ This list grows. Each module adds the questions it teaches you to ask (marked wi
 - Is this a throughput question or a latency question? A CPU profile cannot see time spent *not running*. *(04, 16)*
 - How many runnable goroutines are there relative to `GOMAXPROCS`? Is anything CPU-bound sharing the process with the latency-sensitive path? *(04)*
 - Does the tail have a shelf at a suspicious constant (1 ms, a timeout value, a retry interval)? What mechanism has that constant? *(04, 03)*
+- Does every outbound call carry a deadline, and does the deadline come from the caller rather than from a constant someone picked? *(06)*
+- Is the per-attempt timeout above the dependency's measured p99, or near its median? A timeout near healthy latency converts a slowdown into a dial storm. *(06)*
+- Is latency recorded per outcome? An undifferentiated percentile improves during an outage when failing is cheaper than succeeding. *(06)*
 
 ## Failure
 
@@ -62,6 +68,11 @@ This list grows. Each module adds the questions it teaches you to ask (marked wi
 - Does `SIGTERM` actually reach the process (exec form, no shell wrapper), and does the drain fit inside the grace period? *(02, 21)*
 - What does the health check measure — the kernel's ability to accept, or the application's ability to serve? Would it notice a deadlock? *(02, 05, 17)*
 - If the accept queue fills, what do clients see, and would we know (`ss -tln`, listen overflows)? *(02, 03)*
+- Is this error retryable, and is the operation idempotent? If a timeout leaves the outcome unknown, what carries the idempotency key? *(06)*
+- What multiple of normal load does our retry policy deliver to a dependency that is failing, and what bounds it fleet-wide — a budget, or only a per-request cap? *(06)*
+- Does a circuit breaker here reject requests that would have succeeded? Is this dependency's failure load-induced? *(06)*
+- When we shed load, what does our caller do with the rejection — and do they have a budget too? *(06)*
+- Is work abandoned when its caller goes away, or does the request context stop at the handler? *(06)*
 
 ## State and consistency
 
@@ -106,6 +117,10 @@ This list grows. Each module adds the questions it teaches you to ask (marked wi
 - Can it be rolled back? Including the data? *(21)*
 - Is the schema change lock-safe on the largest table? *(08, 21)*
 - Is the change behind a flag, and is the flag's failure mode safe? *(21)*
+- Does this change break a caller: a new struct field, a new interface method, a reordered field? Which of those does the compiler catch? *(06)*
+- Is the configuration validated before the listener opens, with every bad field reported at once? *(06)*
+- Would a reload of this configuration be observed partially by an in-flight request? *(06)*
+- Is the build reproducible — `-trimpath`, a pinned toolchain — and do we know what is running without consulting a build log? *(06, 21)*
 
 ## Observability
 
@@ -118,6 +133,9 @@ This list grows. Each module adds the questions it teaches you to ask (marked wi
 - Is there a runbook for the top three alerts? *(17, 21)*
 - Is goroutine count monitored against expected concurrency? A ratio far above it is a leak. *(04, 05)*
 - Are `pprof` endpoints available on an internal port, and are mutex and block profiling sampled rather than off? *(04, 15)*
+- Is every metric label bounded and enumerable? Identifiers belong in logs and traces; the route template, never the path. *(06, 15)*
+- Is this error handled exactly once, at a boundary, or logged at every layer on the way up? *(06)*
+- Can the deployed artifact say what commit it is, and whether the tree was dirty? *(06, 21)*
 
 ## Security
 
@@ -127,6 +145,9 @@ This list grows. Each module adds the questions it teaches you to ask (marked wi
 - Where are the secrets, who can read them, and how are they rotated? *(19)*
 - Are certificates short-lived and rotated automatically, and what happens the moment one expires? *(03, 19)*
 - Does any client set `InsecureSkipVerify`, and if so, why is that not a man-in-the-middle hole? *(03, 19)*
+- Does this value reach a log, a JSON response, or an error string? Which redaction method covers which of those paths? *(06, 19)*
+- Does an error returned to a caller contain internal detail — table names, SQL, hostnames? *(06, 19)*
+- Is a vulnerable dependency version actually reachable from our code, and does our scanner answer that question or only the version one? *(06, 19)*
 
 ## Cost and simplicity
 
