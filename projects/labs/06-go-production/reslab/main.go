@@ -371,9 +371,9 @@ func hedgingTradeoff() {
 			r.pct(0.999).Round(time.Millisecond), float64(d.received.Load())/float64(r.sent.Load()))
 	}
 	fmt.Println("  A hedge just above the tail costs ~5% extra load and removes most of the tail.")
-	fmt.Println("  Hedging closer to the median (11ms) triggers on far more requests -- 1.14x load")
-	fmt.Println("  here -- improves p99 further, and makes p99.9 worse, because the extra load")
-	fmt.Println("  lands on the same dependency it is trying to out-run.")
+	fmt.Println("  Hedging closer to the median triggers on far more requests, improves p99")
+	fmt.Println("  further, and makes p99.9 worse, because the extra load lands on the same")
+	fmt.Println("  dependency it is trying to out-run.")
 }
 
 // ------------------------------------------------------------------- the trial
@@ -429,8 +429,12 @@ func trial(s strategy) (*run, *dep, *budgetLimiter, *breaker) {
 }
 
 func main() {
-	fmt.Printf("reslab: %d rps for %s against a dependency with %d rps capacity;\n",
-		arrivalRate, duration, int(float64(depConcurrency)/depServiceTime.Seconds()))
+	meanService := time.Duration((100-depTailPct)*int(depServiceTime)+depTailPct*int(depTailTime)) / 100
+	capacity := int(float64(depConcurrency) / meanService.Seconds())
+	fmt.Printf("reslab: %d rps for %s against a dependency whose mean service time is %s,\n",
+		arrivalRate, duration, meanService)
+	fmt.Printf("  so capacity is %d concurrent / %s = %d rps (%.0f%% utilization);\n",
+		depConcurrency, meanService, capacity, 100*float64(arrivalRate)/float64(capacity))
 	fmt.Printf("  %d%% of calls fail between t=%s and t=%s; caller budget %s\n\n",
 		faultPct, faultStart, faultEnd, callerBudget)
 
@@ -482,7 +486,7 @@ func main() {
 	fmt.Println("dep load is requests the dependency received per request the caller made:")
 	fmt.Println("the multiplier a strategy applies to a dependency that is already failing.")
 	fmt.Println("recovery is how long after the fault cleared before a whole second succeeded at 95%.")
-	fmt.Println("dep shed is 0 throughout: at 72% utilization a 1.2x multiplier over a 2s fault")
+	fmt.Println("dep shed is 0 throughout: at this utilization a 1.2x multiplier over a 2s fault")
 	fmt.Println("queues rather than overflows (the queue is 2048 deep). The queue is what turns a")
 	fmt.Println("101ms p99 into 401ms -- amplification shows up as latency here, and as shedding")
 	fmt.Println("once the multiplier times the arrival rate exceeds capacity for long enough.")
