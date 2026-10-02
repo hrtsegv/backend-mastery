@@ -49,6 +49,7 @@ type dep struct {
 	waiting atomic.Int64
 	latency atomic.Int64 // nanoseconds
 
+	received atomic.Int64
 	served   atomic.Int64
 	shed     atomic.Int64
 	accepts  atomic.Int64
@@ -65,6 +66,10 @@ func newDep() *dep {
 }
 
 func (d *dep) ServeHTTP(w http.ResponseWriter, r *http.Request) {
+	// Counted before anything else: a request the caller abandons mid-flight is
+	// still load the dependency absorbed. Counting only completions makes a
+	// variant that times out look like it sent nothing.
+	d.received.Add(1)
 	if d.waiting.Add(1) > depQueue {
 		d.waiting.Add(-1)
 		d.shed.Add(1)
@@ -509,8 +514,11 @@ func main() {
 			res.pct(1).Round(time.Millisecond))
 		fmt.Printf("  service in-flight peak: %d; process goroutines peak: %d; heap peak: %.0f MiB\n",
 			maxInfl.Load(), gor, float64(heap)/(1<<20))
-		fmt.Printf("  dependency: %d requests served, %d shed, %d connections accepted, max concurrent %d\n",
-			d.served.Load(), d.shed.Load(), accepts.Load(), d.maxInfl.Load())
+		fmt.Printf("  dependency: %d requests received (%.2fx the arrivals), %d completed, %d shed, %d abandoned mid-flight; %d connections accepted, max concurrent %d\n",
+			d.received.Load(), float64(d.received.Load())/float64(res.sent),
+			d.served.Load(), d.shed.Load(),
+			d.received.Load()-d.served.Load()-d.shed.Load(),
+			accepts.Load(), d.maxInfl.Load())
 		fmt.Printf("  when the load stopped: %d handlers still running, %d of them queued at the dependency; drained in %s\n",
 			leftover, depQueued, drain.Round(10*time.Millisecond))
 		report()
