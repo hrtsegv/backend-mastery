@@ -1,0 +1,38 @@
+syntax = "proto3";
+
+package orderpb;
+
+option go_package = "backend-mastery/labs/06-go-production/grpclab/orderpb";
+
+// Order's field numbers are chosen to make the wire format legible: 1-15 take a
+// one-byte tag, 16 and above take two, which the lab measures.
+message Order {
+  string id = 1;
+  int32 quantity = 2;
+  int64 total_cents = 3;
+  bool paid = 4;
+  repeated string tags = 5;
+  string note_with_high_field_number = 16;
+}
+
+message GetRequest {
+  string id = 1;
+}
+
+message GetResponse {
+  Order order = 1;
+  // remaining_ms reports the deadline the server sees, so deadline propagation
+  // can be measured rather than assumed.
+  int64 remaining_ms = 2;
+}
+
+message ListRequest {
+  int32 count = 1;
+}
+
+service Orders {
+  rpc Get(GetRequest) returns (GetResponse);
+  // Slow sleeps, so a client can cancel it and the server can report what it saw.
+  rpc Slow(GetRequest) returns (GetResponse);
+  rpc List(ListRequest) returns (stream Order);
+}
