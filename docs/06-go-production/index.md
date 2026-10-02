@@ -5,7 +5,7 @@ description: What separates code that works from software that can safely run in
 
 # 06 · Go Production Engineering
 
-<span class="status status--planned">planned</span> · Stage 2 · Size L · Prerequisites: [03](../03-networking/index.md), [05](../05-go-concurrency/index.md)
+<span class="status status--draft">draft</span> · Stage 2 · Size L · Prerequisites: [03](../03-networking/index.md), [05](../05-go-concurrency/index.md)
 
 ## Why this module exists
 
@@ -28,23 +28,45 @@ This module is about the difference between a Go program and a Go *service*: the
 - Design a test suite: table tests, fakes over mocks, integration tests with real dependencies, fuzzing, benchmarks as tests, golden files.
 - Manage dependencies and supply chain: modules, MVS, `go.sum`, vendoring decisions, `govulncheck`; produce reproducible, minimal container images.
 
-## Planned chapters
+## Chapters
 
-1. **What "production quality" means** — deriving the checklist from failure stories; the bar every project in this curriculum is held to.
-2. **Package design** — boundaries, dependency direction, `internal/`, avoiding cycles, by-layer vs. by-feature, what the standard library does; refactoring a tangled service.
-3. **API design in Go** — interfaces (small, at the consumer), functional options, zero values, constructors, generics where they pay, module versioning and compatibility promises.
-4. **Error design** — wrapping, sentinel vs. typed, `Is`/`As`, boundaries, logging discipline, error taxonomy, mapping to HTTP/gRPC status.
-5. **Configuration and secrets** — sources and precedence, validation, fail-fast, reload safety, secrets handling; 12-factor critique.
-6. **HTTP services** — server lifecycle, timeouts, middleware, routing, request bodies and limits, `http.Client` practice, `httptest`.
-7. **gRPC internals and practice** — protobuf wire format, HTTP/2 mapping, unary vs. streaming, deadlines and cancellation, interceptors, keepalive, load balancing and resolvers, error model; REST vs. gRPC decision.
-8. **Serialization** — `encoding/json` internals and costs, protobuf, msgpack, when to care; measured.
-9. **Connection and resource management** — `database/sql` internals (pool, `MaxOpenConns`, `MaxIdleConns`, lifetime), `pgx` differences, HTTP transports, gRPC connections, file handles; leak detection in tests and production.
-10. **Client-side resilience** — timeouts, retries, backoff, jitter, budgets, circuit breakers, hedging, idempotency keys (introduced here; distributed reasoning in Modules 11 and 17).
-11. **Observability baseline** — `slog` with structure and context, RED metrics with Prometheus/OTel, tracing with OpenTelemetry; the minimum any service ships with (the discipline is Module 15).
-12. **Testing in Go** — table tests, fakes vs. mocks, `testcontainers`, fuzzing, benchmarks as regression tests, golden files, test organization.
-13. **Dependencies and supply chain** — modules, MVS, `go.sum`, vendoring, `govulncheck`, upgrade policy.
-14. **Build and release** — reproducible builds, `-ldflags`, static binaries, distroless images, cross-compilation, `go tool` directives.
-15. **Checkpoint.**
+1. [Production quality is a set of defaults, not a degree of care](./01-production-quality.md) — the same service with and without eight defaults, under one injected fault; the module's twelve requirements derived from what collapsed.
+2. [A package is a dependency boundary, not a folder](./02-package-design.md) — dependency direction measured in test link sets and cold build time, the three fixes for an import cycle, `internal/` as the only enforced boundary.
+3. [An API is a promise about what you will not change](./03-api-design.md) — construction shapes (all one allocation), usable zero values, and the ten-change compatibility table the compiler decides.
+4. [An error is a value someone has to make a decision with](./04-error-design.md) — what wrapping costs, `%w` versus `%v`, one boundary that handles, and a service error taxonomy mapped to HTTP and gRPC.
+5. [Configuration is input, and unvalidated input is a vulnerability](./05-configuration-and-secrets.md) — fail-fast validation, which output paths leak a secret through which redaction method, and reload by pointer swap.
+6. [Every server timeout covers exactly one failure, and the default covers none](./06-http-services.md) — the four `net/http` timeouts against four misbehaving clients, body limits, routing precedence, middleware, `httptest`.
+7. [gRPC is HTTP/2 with a calling convention](./07-grpc.md) — protobuf on the wire, the HTTP/2 mapping, deadline propagation, streams, and the REST-or-gRPC decision.
+8. [Serialization is rarely your bottleneck, and when it is, it is decoding](./08-serialization.md) — JSON, protobuf and a hand-written encoder on identical data, streaming as a memory decision, and the `json/v2` engine.
+9. [A pool is a concurrency limit wearing a different name](./09-connections-and-resources.md) — `database/sql`'s pool measured against a driver with no database, the leak whose fuse is the context, and `db.Stats()` as the diagnostic.
+10. [Judge a retry policy on four numbers, not one](./10-client-resilience.md) — eight strategies against one fault: retries, backoff, jitter, budgets, breakers, hedging, and idempotency keys.
+11. [Instrumentation is cheap; the wrong instrumentation is expensive](./11-observability-baseline.md) — the baseline at 1.88 µs per request, cardinality as memory, and RED split by outcome.
+12. [Coverage measures execution; only an assertion measures behaviour](./12-testing-in-go.md) — what each technique can structurally find, fakes over mocks, golden files, and fast integration tests.
+13. [Your dependency list is not what you run](./13-dependencies-and-supply-chain.md) — MVS, `go.sum` as verification rather than a lock file, and `govulncheck`'s call-graph analysis.
+14. [The artifact should be able to tell you what it is](./14-build-and-release.md) — reproducibility, static linking, cross-compilation, embedded build info, and base images.
+
+Then [Project P2.1](./15-project-config-service.md) and the [Checkpoint](./16-checkpoint.md).
+
+## Labs
+
+Fifteen runnable experiments under `projects/labs/06-go-production/` (plus two sub-programs); each chapter's `## Experiment` section names the ones it uses.
+
+| lab | measures |
+|---|---|
+| `prodlab`, `reuseprobe` | the same service with and without eight production defaults; what a cancelled request costs the connection pool |
+| `pkglab` | test link sets, cold build time, and three toolchain errors including the fake that cannot be injected |
+| `apilab`, `apilab/compat` | seven construction shapes; ten API changes against a real consumer |
+| `errlab`, `errlab/boundary` | error creation, wrapping and inspection costs; `%w` vs `%v`, `errors.As` targets, log amplification |
+| `conflab` | zero-valued config, six secret types against seven output paths, torn reads on reload |
+| `httplab` | four server timeouts against four misbehaving clients; whether a timeout stops the handler; router precedence |
+| `grpclab` | protobuf decoded by hand, the HTTP/2 request a call becomes, deadline propagation, streams vs unary |
+| `serlab` | JSON, protobuf and hand-written encoders on identical data, plus `encoding/json/v2` |
+| `poollab` | `database/sql`'s pool, via a driver with no database behind it |
+| `reslab` | retries, backoff, jitter, budgets, breakers and hedging on four metrics each |
+| `obslab` | `slog` and OpenTelemetry span costs; metric cardinality as memory; RED by outcome |
+| `testlab` | the bug 35 million fuzz executions missed and 24 cases found; what coverage does not tell you |
+| `deplab` | MVS, `go.sum` tampering, and `govulncheck` on identical vulnerable versions |
+| `buildlab` | binary size, reproducibility by hash, static vs dynamic, cross-compilation, build info, image sizes |
 
 ## Projects
 
@@ -52,7 +74,7 @@ This module is about the difference between a Go program and a Go *service*: the
 
 ## Source expedition
 
-`database/sql` — the connection pool (`conn`, `putConn`, `connRequests`); `net/http` `Server` — `ReadHeaderTimeout` and friends; `grpc-go` — the HTTP/2 transport and how deadlines become `RST_STREAM`.
+As actually done: `net/http/server.go` — `(*conn).readRequest`, where the deferred `SetWriteDeadline` explains why `WriteTimeout` is measured from the moment the header was read; `net/http/transport.go` — why a cancelled request's connection cannot return to the idle pool; `database/sql/sql.go` — the pool as a mutex, a free list and a FIFO of waiters, and the absence of any finalizer on `Rows`; `encoding/json` — two complete implementations selected by build tag (`decode.go` under `!goexperiment.jsonv2`, `v2_decode.go` under it); `grpc-go` — the deadline becoming a `grpc-timeout` header and cancellation becoming `RST_STREAM`, which is why a server sees `Canceled` even past its own deadline.
 
 ## Interview perspective
 
@@ -60,4 +82,4 @@ This module is about the difference between a Go program and a Go *service*: the
 
 ## Checkpoint
 
-Theme: a code review of a plausible-looking service with a dozen production defects (missing timeouts, unbounded retries, leaked rows, swallowed errors, zero-value config, cardinality bomb in metrics, a shutdown race). Find them, rank them by blast radius, and fix the top three.
+[Six parts.](./16-checkpoint.md) Part 1 is a code review of a complete, working, vet-clean service with **fifteen** production defects — the task is to find them, rank them by whether they can harm anything *outside* the service, and fix the top three. The other five are drawn from the module's own measurements: the dashboard whose p50 improved during an outage, pool sizing against a shared database's connection limit, three dependencies needing three different retry policies, four API changes of which one silently swaps values, and identifying a deployed artifact from the binary alone.
