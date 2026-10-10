@@ -9,7 +9,8 @@ The curriculum is a Docusaurus site in `docs/` plus a set of Go projects in `pro
 - **Projects:** `docs/00-orientation/03-projects.md`
 - **Capstone:** `docs/00-orientation/05-capstone.md`
 - **Authoring status:** `authoring/STATUS.md`
-- **Instructions for AI sessions:** `CLAUDE.md`
+- **Instructions for AI sessions:** [AGENTS.md](AGENTS.md) (quick start), [CLAUDE.md](CLAUDE.md) (expanded guide)
+- **Repository context map:** [authoring/CONTEXT.md](authoring/CONTEXT.md)
 
 ## Running the site
 
@@ -40,4 +41,6 @@ notes/         private notes (git-ignored)
 
 ## Status
 
-Iteration 0: architecture, roadmap, and skeleton complete; no chapters written yet. See `authoring/STATUS.md`.
+Orientation is reviewed; Modules 01–06 are drafted with runnable labs and checkpoints.
+Standalone projects are learner scaffolds. The next planned module is 07 · Storage
+Engines. See [authoring/STATUS.md](authoring/STATUS.md) for current status and next work.

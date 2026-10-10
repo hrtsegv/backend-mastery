@@ -1,6 +1,6 @@
 # CLAUDE.md — Backend Engineering Mastery
 
-Read this first. It tells a new session what this project is, who it is for, how it is structured, how content is written, and how to continue the work. The authoritative specification is `Backend Engineering Mastery — Project Instructions.md` in the repository root; this file operationalizes it.
+For a compact session startup, read [AGENTS.md](AGENTS.md), then [authoring/CONTEXT.md](authoring/CONTEXT.md) and the relevant status sections. This file is the expanded operational guide: what the project is, who it is for, how it is structured, how content is written, and how to continue the work. The authoritative specification is `Backend Engineering Mastery — Project Instructions.md` in the repository root; this file operationalizes it. Read detailed sections here as the task requires rather than rereading the whole curriculum.
 
 ## What this project is
 
@@ -102,7 +102,7 @@ See `projects/README.md`. Summary: one Go module per project under `projects/<na
 
 ## How a session should proceed
 
-1. Read this file, then `authoring/STATUS.md` (status and **Next up**), then the landing page of the module to be worked on, then `authoring/STYLE_GUIDE.md` if not already familiar.
+1. Start with `AGENTS.md` and `authoring/CONTEXT.md`, then `authoring/STATUS.md` (module table and **Next up**), then the landing page of the module to be worked on. Read the relevant sections of this guide and `authoring/STYLE_GUIDE.md` before curriculum work; read historical session-log entries only when relevant.
 2. Confirm the scope with the user if their instruction is broader than one module or ambiguous. Otherwise proceed with the next item in **Next up**.
 3. Before writing a chapter, check the dependency graph and earlier modules so the chapter builds on what exists and does not re-explain it. If a missing prerequisite is discovered, add it to `docs/00-orientation/02-dependency-graph.md` and the module's landing page.
 4. Write using the templates. Each chapter complete before the next.

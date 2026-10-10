@@ -2,7 +2,7 @@
 
 The authoring-side tracker: which modules exist, in what state, and what comes next. Update at the end of every session. The learner-side tracker is `docs/00-orientation/08-knowledge-map.md`.
 
-**Last updated:** 2026-10-03 · **Iteration:** 6 (Module 06)
+**Last updated:** 2026-10-11 · **Iteration:** 6 (Module 06)
 
 ## Status values
 
@@ -68,6 +68,8 @@ Chapter counts are the tentative counts from each module's landing page; they ch
 ## Session log
 
 Short entries; git history has the details.
+
+- **2026-10-11 · Repository context maintenance.** Explored the curriculum structure, authoring workflow, site configuration, Go workspace, project scaffolds and lab test conventions. Added root `AGENTS.md` for compact session startup and `authoring/CONTEXT.md` for task-specific navigation, current implementation boundaries, Module 07 prerequisites and verification pitfalls. Linked both from README and CLAUDE; corrected README's stale iteration-0 status. Curriculum iteration and learner progress are unchanged. Validation: 53 local Markdown links and whitespace checked across the five affected guides; module status badges and all six standalone scaffolds checked against the tree; `git diff --check` clean. Site and Go checks were not rerun because rendered content, configuration and code did not change. Next curriculum work remains Module 07.
 
 - **2026-10-03 · Iteration 6.** Module 06 written in full: 14 chapters (production quality, package design, API design, error design, configuration and secrets, HTTP services, gRPC, serialization, connections and resources, client resilience, observability baseline, testing, dependencies and supply chain, build and release) + project page P2.1 (config and feature-flag service) + checkpoint (a code review of a working service with fifteen production defects, ranked by blast radius, plus five exercises). Added 15 lab packages under `projects/labs/06-go-production`, scaffolded `projects/flagsvc`, and added grpc v1.84.0, protobuf v1.36.11 and OpenTelemetry v1.47.0 to the labs module. Source expeditions verified against the Go 1.26.6 tree: `net/http`'s deferred `SetWriteDeadline` in `(*conn).readRequest`, the transport's refusal to reuse a cancelled request's connection, `database/sql`'s pool and its *absence* of any finalizer on `Rows`, `encoding/json`'s two complete implementations selected by build tag, and grpc-go turning a deadline into a `grpc-timeout` header and a cancellation into `RST_STREAM`.
 
