@@ -1,6 +1,6 @@
 # Style Guide
 
-How curriculum content is written. This is binding for every chapter, project page, and checkpoint. `CLAUDE.md` summarizes it; this file is the full version.
+How curriculum content is written. This is binding for every chapter, project page, and checkpoint. `AGENTS.md` summarizes it; this file is the full version.
 
 ## Voice
 

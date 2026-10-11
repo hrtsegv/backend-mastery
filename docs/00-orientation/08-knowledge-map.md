@@ -24,7 +24,7 @@ This document evolves with the curriculum. It is updated at the end of every mod
 
 | Milestone | Status | Evidence |
 |---|---|---|
-| M0 Foundation established | 🟢 | Repository, site, `CLAUDE.md`, roadmap (this iteration) |
+| M0 Foundation established | 🟢 | Repository, site, `AGENTS.md`, roadmap (this iteration) |
 | M1 Trace a request through kernel and network | ⬜ | |
 | M2 Predict the Go runtime; correct concurrent code | ⬜ | |
 | M3 Durability and query execution understood | ⬜ | |

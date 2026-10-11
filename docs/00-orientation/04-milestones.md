@@ -9,7 +9,7 @@ A milestone is not "I read the modules". It is a capability, demonstrated by art
 
 | # | Milestone | Stage | Evidence |
 |---|---|---|---|
-| M0 | **Foundation established** | — | Curriculum designed, repository structured, site builds, `CLAUDE.md` in place. *(This iteration.)* |
+| M0 | **Foundation established** | — | Curriculum designed, repository structured, site builds, `AGENTS.md` in place. *(This iteration.)* |
 | M1 | **I can trace a request through the kernel and the network** | 1 | P1.1–P1.3 done with failure tests; a written trace of a Go→Go HTTP call naming every syscall, socket state, and timeout; Stage 1 grand checkpoint passed (connection-exhaustion incident). |
 | M2 | **I can predict the Go runtime and write correct concurrent code** | 2 | Go Runtime Lab report with measurements; P1.4, P1.5, P2.1 done; a service with a clean shutdown proven by test; Stage 2 grand checkpoint passed (goroutine leak + GC pressure incident, plus a code review). |
 | M3 | **I understand how data becomes durable and how databases execute queries** | 3 | `minikv` (P2.2 + P2.3) survives crash injection; measured amplification report; a PostgreSQL `EXPLAIN` investigation write-up; P1.6 and P2.5 done; Stage 3 grand checkpoint passed (slow query + lock contention + stampede incident, plus a capacity plan). |

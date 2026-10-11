@@ -25,8 +25,8 @@ components; it is a proposal, not an existing service.
 | Task or question | Read first |
 |---|---|
 | Current status, next module, previous review findings | [STATUS.md](STATUS.md): Modules / Next up; the relevant session-log entry |
-| Full authoring procedure and module review | [CLAUDE.md](../CLAUDE.md): How a session should proceed / Module review checklist |
-| Curriculum intent or scope decisions | [Original specification](<../Backend Engineering Mastery — Project Instructions.md>); its numbered headings allow targeted reading |
+| Authoring procedure and module review | [AGENTS.md](../AGENTS.md): Working rules / Module review checklist / Leaving useful context |
+| Curriculum intent or scope decisions | [AGENTS.md](../AGENTS.md) and the [roadmap](../docs/00-orientation/01-roadmap.md) |
 | Stage/module outcomes and ordering | [Roadmap](../docs/00-orientation/01-roadmap.md) and the target module's `index.md` |
 | Prerequisites or reuse between projects | [Dependency graph](../docs/00-orientation/02-dependency-graph.md), including concept threads |
 | New chapter, project page, or checkpoint | [Style guide](STYLE_GUIDE.md) and the matching file in [templates/](templates/) |

@@ -9,7 +9,7 @@ The curriculum is a Docusaurus site in `docs/` plus a set of Go projects in `pro
 - **Projects:** `docs/00-orientation/03-projects.md`
 - **Capstone:** `docs/00-orientation/05-capstone.md`
 - **Authoring status:** `authoring/STATUS.md`
-- **Instructions for AI sessions:** [AGENTS.md](AGENTS.md) (quick start), [CLAUDE.md](CLAUDE.md) (expanded guide)
+- **Instructions for AI sessions:** [AGENTS.md](AGENTS.md)
 - **Repository context map:** [authoring/CONTEXT.md](authoring/CONTEXT.md)
 
 ## Running the site

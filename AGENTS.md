@@ -16,11 +16,10 @@ use active work rather than long stretches of passive reading.
 3. Open the target module's `index.md` and the specific chapters or lab packages
    needed for the user's request. Search before reading whole directories.
 
-[CLAUDE.md](CLAUDE.md) is the expanded operational guide, including the full module
-review checklist. The [original specification](<Backend Engineering Mastery — Project Instructions.md>)
-is authoritative for curriculum intent; consult the relevant sections when scope
-or requirements need checking. The current user request governs the session.
-There is no need to reread the entire book or specification at every startup.
+Use this file for session rules, the [roadmap](docs/00-orientation/01-roadmap.md)
+for curriculum architecture, and the [style guide](authoring/STYLE_GUIDE.md) for
+detailed authoring requirements. The current user request governs the session.
+There is no need to reread the entire book at every startup.
 
 ## Working rules
 
@@ -72,6 +71,30 @@ There is no need to reread the entire book or specification at every startup.
 - Verify the current OS, toolchain, C compiler, and Docker availability when a
   task depends on them. Windows paths and WSL caveats in older guides describe
   historical environments, not necessarily the current machine.
+
+## Module review checklist
+
+After drafting a module, review it and record findings in the session log:
+
+- **Technical accuracy:** claim tags distinguish guarantees from implementation
+  details; versions are named; primary sources support technical claims.
+- **Difficulty and style:** assume the experienced learner's baseline; explain
+  mechanisms, costs, failure modes and trade-offs without padding or repetition.
+- **Prerequisites:** build on earlier modules without reteaching them. Add missing
+  prerequisite edges to the dependency graph and the module's landing page.
+  Avoid essential references to unwritten chapters.
+- **Active work:** every chapter includes an experiment, exercise or predict-first
+  prompt. Project pages answer the six template questions and define completion;
+  checkpoints put attempts before collapsed, detailed solutions.
+- **Recurring sections:** measurable “You should be able to” outcomes, design
+  failure analysis, relevant interview perspectives, and typed further reading.
+- **Evidence:** measurements name their machine and toolchain; arithmetic and
+  assumptions are explicit; diagrams clarify the mechanism.
+- **Navigation:** chapter order, module index, status badge and cross-references
+  agree; the site builds without broken links or anchor warnings.
+- **Trackers:** update status, knowledge-map structure, engineering checklist,
+  and any changed roadmap outcomes or dependency edges. Do not mark learner
+  mastery on their behalf or renumber modules without updating every reference.
 
 ## Leaving useful context
 
