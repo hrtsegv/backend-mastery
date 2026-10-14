@@ -7,5 +7,6 @@ use (
 	./labs
 	./ratelimit
 	./tcpserver
+	./wal
 	./workerpool
 )
