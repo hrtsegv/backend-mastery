@@ -81,7 +81,9 @@ Pin bbolt v1.4.3 and trace one insert that splits a leaf to durable root publica
 3. Which sync must complete before metadata is written?
 4. What happens if the process dies during metadata write?
 
-**[Implementation detail — PostgreSQL 16]** Its B-tree implementation uses page-level sibling navigation and specialized split/deletion mechanisms; it is not a copy-on-write bbolt tree. The [implementation documentation](https://www.postgresql.org/docs/16/btree-implementation.html) is a concrete example of why “a database uses B-trees” does not specify its concurrency or recovery algorithm. InnoDB likewise needs its own page/transaction recovery contracts; a common index family does not make storage formats interchangeable.
+**[Implementation detail — PostgreSQL 16]** Its B-tree implementation uses page-level sibling navigation and specialized split/deletion mechanisms; it is not a copy-on-write bbolt tree. The [implementation documentation](https://www.postgresql.org/docs/16/btree-implementation.html) is a concrete example of why “a database uses B-trees” does not specify its concurrency or recovery algorithm. Its [page layout](https://www.postgresql.org/docs/16/storage-page-layout.html) uses an item-identifier array so an entry can retain its slot identity while its bytes move within the page; B-tree pages also carry sibling information.
+
+**[Implementation detail — InnoDB, MySQL 8.4]** Its clustered index stores row data and normally uses the primary key. Secondary index records include the primary-key columns used to locate the clustered row. Thus widening that primary key can enlarge every secondary index, not just one tree. See [clustered and secondary indexes](https://dev.mysql.com/doc/refman/8.4/en/innodb-index-types.html). This is a physical access-path consequence, not a universal rule that every database stores rows in its primary index. InnoDB still needs its own page and transaction recovery contracts; the shared index family does not make formats or commit protocols interchangeable.
 
 ## What breaks this design?
 

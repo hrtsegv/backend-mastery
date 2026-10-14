@@ -85,6 +85,8 @@ bits/key=20.97 k=15 false-positive=    7/100000 (0.0070%) model=0.0042%
 
 **[Approximation]** Ten million indexed keys at ten bits/key cost about 12.5 MB of filter bits before overhead. A filter's value depends on how often it avoids a block read versus the memory it displaces from the data cache. More bits can make a hit-heavy workload worse if they evict useful blocks. Persist the hash/encoding identifier: using a process-randomized hash seed after restart can turn a nominal filter into a source of false absence.
 
+**[Guaranteed — correctness requirement for this table filter]** Insert user keys for tombstones as well as values. Skipping a table whose only entry for a key is a deletion can expose an older value elsewhere. “The table contains no value” is not equivalent to “the table contains no relevant record.”
+
 ## Deletes and old versions are constrained by readers
 
 A tombstone can disappear only when no older value outside the compaction inputs can become visible afterward, and no retained snapshot needs the older history it suppresses. “We compacted two files” does not establish either condition. A conservative first implementation retains tombstones until bottommost coverage and snapshot conditions are proven.
