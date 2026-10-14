@@ -5,6 +5,7 @@ use (
 	./flagsvc
 	./httpserver
 	./labs
+	./minikv
 	./ratelimit
 	./tcpserver
 	./wal
