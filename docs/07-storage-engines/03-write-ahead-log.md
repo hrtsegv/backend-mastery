@@ -76,6 +76,8 @@ For the project, use a conservative policy:
 
 This policy sacrifices automatic recovery of some torn tails with checksum damage to avoid silently treating established history as disposable. A different policy is possible, but needs additional evidence distinguishing an uncommitted tail from corruption. “Stop at the first bad byte and return success” can lose acknowledged writes while keeping the process apparently healthy.
 
+**[Approximation — recovery fault model]** Accepting an incomplete active suffix assumes an interrupted append after an intact durable prefix. Latent corruption or external truncation can imitate that suffix, including removal exactly at a record boundary. Framing alone cannot prove those bytes were unacknowledged. Detecting arbitrary loss of an acknowledged tail needs independent committed-end evidence with its own durable publication protocol, or a stricter refusal to repair incomplete tails. Keep append-crash recovery tests separate from destructive-corruption tests; do not promise that CRCs detect missing history with no remaining evidence.
+
 ## Group commit pays once, acknowledges many
 
 One writer owns record ordering and offsets. It collects a bounded batch by byte count, request count or a short timer, writes complete frames, synchronizes once, and releases the batch's waiters only after success.

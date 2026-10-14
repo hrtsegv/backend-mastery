@@ -33,7 +33,7 @@ For `minikv`, recovery reads the committed manifest, verifies each referenced fi
 
 The [WAL chapter](./03-write-ahead-log.md) distinguishes incomplete active tails from corruption. Apply the same discipline to manifests: a manifest edit installing several outputs and removing several inputs must recover atomically. A partially interpreted edit can produce a file set that never existed while the engine was live.
 
-**[Guaranteed — the proposed recovery contract]** A successful reopen must not silently discard acknowledged history merely to obtain a coherent smaller database. If that obligation cannot be established, return a corruption error and require an explicit salvage operation with a report of uncertainty/loss. Salvage and normal recovery are different APIs.
+**[Guaranteed — the proposed recovery contract within its declared fault model]** A successful reopen must not silently discard acknowledged history merely to obtain a coherent smaller database. If the observed damage contradicts that model, return a corruption error and require an explicit salvage operation with a report of uncertainty/loss. Salvage and normal recovery are different APIs. As Chapter 3 explains, missing-tail detection under arbitrary external corruption needs independent committed-end evidence; a parser cannot infer history for which no evidence survives.
 
 ## A snapshot is a view; a backup must outlive the source
 

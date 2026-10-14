@@ -62,6 +62,7 @@ func (e *engine) reclaim() int {
 			live = append(live, v)
 		}
 	}
+	clear(e.versions[len(live):]) // do not retain retired objects in the backing array
 	e.versions = live
 	return n
 }

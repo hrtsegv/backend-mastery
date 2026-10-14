@@ -68,7 +68,7 @@ Modes are fixed per open instance:
 |---|---|---|
 | Sync each append | Complete record and required namespace state durable | Usually no additional pending work |
 | Group commit | Same durable promise, shared barrier | Barrier for earlier admitted work |
-| Buffered / periodic | Complete frame accepted by the file-writing path; **not durable success** | Establishes durable high-water position for earlier admitted work |
+| Buffered / periodic | Complete frame written through the file API, with application buffers flushed; **not durable success** | Establishes durable high-water position for earlier admitted work |
 
 Periodic synchronization is best effort under stalls; do not advertise a hard loss-window bound. `Close` stops admission, drains admitted work within its budget, performs final synchronization on successful close and releases resources. On timeout/error, report uncertainty and require recovery. No goroutine may survive a completed close.
 
@@ -82,14 +82,16 @@ Periodic synchronization is best effort under stalls; do not advertise a hard lo
 |---|---|
 | Successful durable append survives modeled crash | `TestDurableAppend_AllCrashCuts` with independent acknowledged-history oracle |
 | Records recover in sequence order without invented gaps | `TestReplay_SequenceAndIdentity` |
-| Incomplete active tail is reported and repaired at a verified boundary | `TestRecovery_EveryTailCut`, including sync of repair before append |
-| Bad checksum/length/sequence or sealed-segment damage is corruption | `TestRecovery_RejectCorruption` |
+| Incomplete active tail from an interrupted append is reported and repaired at a verified boundary | `TestRecovery_EveryTailCut`, including sync of repair before append |
+| Invalid checksum, oversize length, sequence error or sealed-segment damage is corruption | `TestRecovery_RejectCorruption` |
 | Sync/write failure prevents later durable success | `TestWriter_PoisonedAfterIOError` |
 | Accepted payload cannot race with caller reuse | `TestAppend_CopiesAcceptedPayload` under `-race` |
 | Queue bytes, batch bytes and wait time are bounded by policy | `TestAdmission_ByteBound`, `TestBatch_TimerAndSize` using an injected clock |
 | Rotation/reclamation can be interrupted safely | `TestRotate_AllCrashCuts`, `TestDiscard_RetryAfterCrash` |
 
 An admitted append may persist despite cancellation or a lost reply. Do not promise absence on error. For the failure oracle, preserve the full admitted history and all observed durable successes, then require recovered state to satisfy the ordered-prefix and acknowledgment obligations.
+
+Tail repair assumes an intact durable prefix followed by an interrupted append. Arbitrary loss/corruption of already durable bytes is a separate fault model: an apparently incomplete suffix or clean boundary can conceal lost history. Document this limitation explicitly. An extension promising detection of missing acknowledged tails must persist independent committed-end evidence and include its cost and crash protocol; checksum framing alone does not provide it.
 
 ## Design
 
