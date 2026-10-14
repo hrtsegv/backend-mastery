@@ -41,6 +41,6 @@ notes/         private notes (git-ignored)
 
 ## Status
 
-Orientation is reviewed; Modules 01–06 are drafted with runnable labs and checkpoints.
-Standalone projects are learner scaffolds. The next planned module is 07 · Storage
-Engines. See [authoring/STATUS.md](authoring/STATUS.md) for current status and next work.
+Orientation is reviewed; Modules 01–07 are drafted with runnable labs and checkpoints.
+Standalone projects are learner scaffolds. The next planned module is 08 · Databases.
+See [authoring/STATUS.md](authoring/STATUS.md) for current status and next work.

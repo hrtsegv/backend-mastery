@@ -1,6 +1,6 @@
 # Repository context map
 
-Explored on **2026-10-11**. This is a navigation aid for future sessions, not a
+Last checked on **2026-10-14**. This is a navigation aid for future sessions, not a
 second progress tracker. Start with [AGENTS.md](../AGENTS.md); use
 [STATUS.md](STATUS.md) for live authoring status and next work.
 
@@ -32,7 +32,7 @@ components; it is a proposal, not an existing service.
 | New chapter, project page, or checkpoint | [Style guide](STYLE_GUIDE.md) and the matching file in [templates/](templates/) |
 | Project IDs, purpose, dependencies, definition of done | [Project catalogue](../docs/00-orientation/03-projects.md), then the project's linked module chapter |
 | Go workspace and implementation conventions | [projects/README.md](../projects/README.md), [go.work](../projects/go.work), the affected `go.mod` and project README |
-| Lab commands and required kernel/container flags | The specific chapter and lab source comments; [labs/README.md](../projects/labs/README.md) only covers Modules 01–02 |
+| Lab commands and required kernel/container flags | The specific chapter and lab source comments; [labs/README.md](../projects/labs/README.md) covers Modules 01–02; [Module 07 lab guide](../projects/labs/07-storage-engines/README.md) covers storage experiments |
 | Learner progress or weak areas | [Knowledge map](../docs/00-orientation/08-knowledge-map.md); authoring completion does not mean learner mastery |
 | Design questions to carry forward | [Engineering checklist](../docs/00-orientation/09-engineering-checklist.md) |
 | Capstone direction and phases | [Capstone proposal](../docs/00-orientation/05-capstone.md) |
@@ -40,8 +40,8 @@ components; it is a proposal, not an existing service.
 
 ## State at exploration
 
-Orientation is reviewed. Modules 01–06 are fully drafted with checkpoints and
-self-review notes, awaiting learner review; Modules 07–23 have landing pages
+Orientation is reviewed. Modules 01–07 are fully drafted with checkpoints and
+self-review notes, awaiting learner review; Modules 08–23 have landing pages
 only. Stage-end grand checkpoints are not yet written, apart from the defined
 graduation assessments. Use STATUS for subsequent changes.
 
@@ -53,6 +53,7 @@ graduation assessments. Use STATUS for subsequent changes.
 | [04 Go Runtime](../docs/04-go-runtime/index.md) | Layout, escape, GC, scheduler, channels, synchronization, memory model, dispatch, context, measurement. Labs: `projects/labs/04-go-runtime/`. |
 | [05 Go Concurrency](../docs/05-go-concurrency/index.md) | Ownership, cancellation, bounds/backpressure, pipelines, contention, deadlocks, races, time, shutdown, structured concurrency and testing. Labs: `projects/labs/05-go-concurrency/`; P1.4–P1.5 specified. |
 | [06 Go Production Engineering](../docs/06-go-production/index.md) | Package/API/error/config design, HTTP/gRPC, serialization, pools, resilience, observability, testing, dependencies and release. Labs: `projects/labs/06-go-production/`; P2.1 specified. |
+| [07 Storage Engines](../docs/07-storage-engines/index.md) | Storage budgets, durability protocols, WAL, indexes, B-trees/LSMs, amplification, recovery/backups, reader lifetime and encoding. Eight labs: `projects/labs/07-storage-engines/`; P2.2–P2.4 specified. |
 
 Standalone modules currently contain just `README.md` and `go.mod`:
 
@@ -64,6 +65,9 @@ Standalone modules currently contain just `README.md` and `go.mod`:
 | `projects/workerpool/` · P1.4 | [Worker pool and pipeline](../docs/05-go-concurrency/13-project-worker-pool.md) |
 | `projects/ratelimit/` · P1.5 | [Rate limiter](../docs/05-go-concurrency/14-project-rate-limiter.md) |
 | `projects/flagsvc/` · P2.1 | [Config and feature-flag service](../docs/06-go-production/15-project-config-service.md) |
+| `projects/wal/` · P2.2 | [Recoverable WAL](../docs/07-storage-engines/11-project-wal.md) |
+| `projects/minikv/` · P2.3 | [LSM KV engine](../docs/07-storage-engines/12-project-minikv.md) |
+| `projects/btree/` · P2.4 | [COW B+ tree](../docs/07-storage-engines/13-project-btree.md), recommended/optional |
 
 The remaining project names in `projects/README.md` describe future work, not
 existing code. Project implementations eventually need `DESIGN.md`, `REPORT.md`,
@@ -72,22 +76,25 @@ race-clean tests, and failure injection; small chapter labs have a different bar
 ## Next curriculum entry point
 
 When asked to continue authoring, STATUS currently points to
-[07 Storage Engines](../docs/07-storage-engines/index.md). Its 11-entry chapter
-plan is tentative; project pages will also be needed for P2.2 WAL and P2.3
-`minikv`, with optional P2.4 on-disk B-tree.
+[08 Databases](../docs/08-databases/index.md). Its 15-entry chapter plan is
+tentative. PostgreSQL is the anchor: query execution, physical layout, indexes,
+planner, MVCC/isolation, locks, WAL/recovery, replication, pooling, modeling,
+partitioning and operations, followed by NoSQL access-pattern reasoning.
 
 Read targeted prerequisites rather than all previous modules:
 
-- [02/07 Page cache and write path](../docs/02-operating-systems/07-page-cache-and-the-write-path.md)
-  and [02/08 Filesystems](../docs/02-operating-systems/08-filesystems.md) for write,
-  sync, rename and crash semantics.
-- Module 05's relevant concurrency chapters for engine ownership and bounds.
-- [06/12 Testing](../docs/06-go-production/12-testing-in-go.md) and
-  [04/11 Measurement toolkit](../docs/04-go-runtime/11-measurement-toolkit.md) for
-  test and measurement discipline; [06/14 Build and release](../docs/06-go-production/14-build-and-release.md)
-  when specifying reproducibility.
+- [07/04 Indexing](../docs/07-storage-engines/04-indexing.md) and
+  [07/05 B-trees](../docs/07-storage-engines/05-btrees.md) for physical access paths.
+- [07/02 Durability](../docs/07-storage-engines/02-durability-protocols.md),
+  [07/03 WAL](../docs/07-storage-engines/03-write-ahead-log.md) and
+  [07/08 Recovery](../docs/07-storage-engines/08-corruption-and-backups.md) for persistence contracts.
+- [07/09 Engine concurrency](../docs/07-storage-engines/09-engine-concurrency.md)
+  for storage snapshots versus full transaction isolation.
+- [06/09 Pools](../docs/06-go-production/09-connections-and-resources.md),
+  [06/12 Testing](../docs/06-go-production/12-testing-in-go.md) and the
+  [measurement toolkit](../docs/04-go-runtime/11-measurement-toolkit.md) for database experiments.
 
-No Module 07 chapters or project implementations were added during exploration.
+No Module 08 chapters or learner project implementations were added in iteration 7.
 
 ## Verification and environment pitfalls
 
@@ -127,6 +134,14 @@ files in `06-go-production/grpclab/orderpb/` are committed intentionally. Edit
 `order.proto` and follow the generation command in `grpclab/main.go` when the
 schema changes, rather than editing generated Go files by hand.
 
+Module 07's eight labs should pass under `-race`; they are not deliberate race
+exercises. `wallab` is a bounded codec, and `crashlab`, `amplab`, `indexlab` and
+`versionlab` use explicitly limited models. Their results do not validate a real
+storage engine or hardware power-loss survival. Tail repair assumes an intact
+durable prefix followed by interrupted append; arbitrary loss of acknowledged
+tails needs independent committed-end evidence. Tables must filter tombstone
+keys too, and view selection must pin resources before reclamation can race it.
+
 [The Linux lab image](../projects/labs/linux/Dockerfile) supplies Go and tracing /
 network inspection tools. Module 02 uses Linux build tags, `/proc` and cgroups;
 Module 03's `tc netem` experiments require `NET_ADMIN`. Follow each experiment's
@@ -137,7 +152,10 @@ I/O experiments.
 Historical measurements use different machines: Modules 01–05 were authored on
 Windows 11 / i7-11850H with Linux-container runs; Module 06 on Ubuntu 24.04 /
 Ryzen 7 5800U. Timing resolution, CPU clock regimes and race-detector availability
-differ. Preserve those provenance labels and check the current environment.
+differ. Module 07 runs use the same Linux machine family as Module 06: Go 1.26.6,
+Linux 6.8.0-124, ext4 for `/tmp` file experiments. One-run timings are illustrative;
+model counts and actual codec byte counts are labeled separately. Preserve those
+provenance labels and check the current environment.
 STATUS leaves rewriting the Windows-oriented learner setup to the learner;
 this context guide does not change that decision.
 
