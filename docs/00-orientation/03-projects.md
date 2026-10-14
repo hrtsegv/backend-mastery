@@ -63,9 +63,9 @@ Components that real infrastructure is made of. From here on, projects persist s
 | ID | Project | Module | Teaches | Builds on |
 |---|---|---|---|---|
 | P2.1 | **Config & feature-flag service** | 06 | A complete production-grade Go service: API and package design, versioned config, watch/long-poll vs. streaming, client SDK with local caching and fallback, staged rollout semantics, instrumentation baseline | P1.4 |
-| P2.2 | **Write-ahead log** | 07 | Segments, framing, checksums, `fsync` policies and group commit, torn-write recovery, truncation, benchmarking durability costs | — |
-| P2.3 | **LSM-tree KV store** (`minikv`) | 07 | Memtable, SSTables, Bloom filters, leveled compaction, range scans, read/write/space amplification measured, crash recovery via P2.2 | P2.2 |
-| P2.4 | **On-disk B-tree index** (recommended, optional) | 07 | Page-based storage, splits and merges, copy-on-write vs. in-place, comparing B-tree and LSM amplification on the same workload | — |
+| P2.2 | [**Write-ahead log**](../07-storage-engines/11-project-wal.md) | 07 | Segments, framing, checksums, explicit durability and bounded group commit, conservative tail recovery, checkpoint-driven reclamation | — |
+| P2.3 | [**LSM-tree KV store** (`minikv`)](../07-storage-engines/12-project-minikv.md) | 07 | Atomic batches, SSTables, Bloom filters, multi-level compaction, snapshots, range scans, measured amplification, recovery via P2.2 | P2.2 |
+| P2.4 | [**COW B+ tree**](../07-storage-engines/13-project-btree.md) (recommended, optional) | 07 | Pages, splits/merges, root publication, reader-safe reuse and matched-workload comparison with minikv | — |
 | P2.5 | **Distributed cache** | 09 + 10 | Consistent hashing with virtual nodes, client-side sharding, replication factor, hot-key mitigation, node join/leave and rebalancing | P1.6, P1.3 |
 | P2.6 | **Service discovery & failure detection** | 11 | Registry, heartbeats, phi-accrual failure detection, watch API, client-side load balancing, the false-positive cost | — |
 | P2.7 | **Durable job queue** | 14 | At-least-once delivery, visibility timeouts, retries with backoff, dead-letter queues, per-key ordering, consumer groups; one implementation on P2.2, one on PostgreSQL `SKIP LOCKED` | P2.2 |

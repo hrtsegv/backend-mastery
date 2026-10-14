@@ -9,7 +9,7 @@ Questions a strong backend engineer asks *automatically* — of a design, of a P
 
 This list grows. Each module adds the questions it teaches you to ask (marked with the module number). Add your own; the ones you add after being burned are the most valuable.
 
-**Last updated:** 2026-09-30 (Module 01–05 questions added).
+**Last updated:** 2026-10-14 (Module 01–07 questions added).
 
 ## Load and capacity
 
@@ -86,6 +86,25 @@ This list grows. Each module adds the questions it teaches you to ask (marked wi
 - What filesystem is under this path (overlay, tmpfs, volume, network mount), and does `fsync` mean anything there? *(02, 08)*
 - Is this file replaced by rename, or overwritten in place while someone reads it? *(02, 08)*
 - What ordering is required, and what ordering is guaranteed? *(11, 14)*
+
+## Storage engines
+
+- What operation establishes durability here, and which bytes and names does it cover? Does acknowledgment follow every required barrier? *(07)*
+- Which failure model is promised: process crash, power loss, corruption, device loss? Which tests actually exercise it? *(07)*
+- Could this failed operation nevertheless persist, and how does the caller handle the unknown outcome? Does an I/O error poison later durable writes? *(07)*
+- Are frame lengths, offsets, decompressed sizes and arithmetic bounded before allocation or reads? Which metadata is checksummed and versioned? *(07)*
+- Can the observed incomplete tail only be an interrupted append, or could it conceal lost acknowledged history? What independent committed-end evidence exists? *(07)*
+- Are all referenced outputs and their names durable before the manifest/root that publishes them? Is recovery membership authoritative rather than a directory glob? *(07)*
+- Which checkpoint permits this WAL segment to disappear, and which readers/backups still need it? *(07)*
+- Are snapshot sequence, memtables, file membership and lifetime selected coherently, or is there a load-then-pin gap? *(07)*
+- Could a tombstone dropped by partial compaction reveal an older value outside its inputs? Does any live snapshot still need that value? *(07)*
+- Do Bloom filters include deletion keys and use the same persisted hash/encoding contract after restart? *(07)*
+- What are the amplification numerators and denominators? Are WAL, compaction input/output, old versions and temporary files included? *(07)*
+- Does maintenance capacity exceed work created by ingress, with foreground traffic and headroom included? What bounds debt, L0 and frozen memtables? *(07)*
+- How old is the oldest snapshot, and how many bytes/pages does it prevent reclaiming? Can either recovery root still reference a supposedly free page? *(07)*
+- Is the benchmark cached or device-bound, durable or buffered, ingest-only or fully drained? Are competing engines tested at matched contracts? *(07)*
+- Does this encoding preserve the comparator's order, and does its size include indexes, restart arrays, filters and checksums? *(07)*
+- Can this checkpoint restore independently at its declared sequence, and does the backup live outside the source device's failure domain? *(07)*
 
 ## Concurrency
 
@@ -168,7 +187,7 @@ This list grows. Each module adds the questions it teaches you to ask (marked wi
 
 ---
 
-*Sections that will be added as modules are written:* storage-engine questions (07), messaging-specific questions (14), testing questions (18), system-design pre-flight (20).
+*Sections that will be added as modules are written:* messaging-specific questions (14), testing questions (18), system-design pre-flight (20).
 - Did I predict the size of this improvement before making it, and was I right? *(04, 16)*
 - Is this number from one run? What is its variation band, and what machine state produced it? *(04)*
 - Would this benchmark still measure the right thing if the compiler optimized the work away, or if the value never escaped? *(04)*

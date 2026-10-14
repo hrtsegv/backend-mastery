@@ -156,7 +156,7 @@ By the end you should be able to:
 - Implement a crash-safe write-ahead log and a simplified LSM-tree with Bloom filters and compaction.
 - Reason about a storage engine's behavior under a described workload with numbers.
 
-Projects: **P2.2** WAL / append-only log; **P2.3** SSTable + LSM-tree KV store (`minikv`); **P2.4** on-disk B-tree index. Source reading: Pebble (compaction) or `bbolt` (B+tree over mmap). Checkpoint: durability-bug and write-amplification scenarios.
+Projects: [**P2.2 WAL**](../07-storage-engines/11-project-wal.md), [**P2.3 minikv**](../07-storage-engines/12-project-minikv.md), and [**P2.4 COW B+ tree**](../07-storage-engines/13-project-btree.md) (recommended, optional). Eight runnable labs distinguish real I/O/codec measurements from explicit work and persistence models. Source reading: bbolt v1.4.3's commit path and LevelDB 1.23's skip-list concurrency contract. [Checkpoint](../07-storage-engines/14-checkpoint.md): six incidents covering durability, amplification, deletion/version retention, root/lifetime ordering, backups and byte-format contracts.
 
 ### 08 · Databases — *L*
 
