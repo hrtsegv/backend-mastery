@@ -2,7 +2,7 @@
 
 The authoring-side tracker: which modules exist, in what state, and what comes next. Update at the end of every session. The learner-side tracker is `docs/00-orientation/08-knowledge-map.md`.
 
-**Last updated:** 2026-10-11 · **Iteration:** 6 (Module 06)
+**Last updated:** 2026-10-14 · **Iteration:** 7 (Module 07)
 
 ## Status values
 
@@ -25,7 +25,7 @@ The authoring-side tracker: which modules exist, in what state, and what comes n
 | 04 | Go Runtime | draft | 12/12 | 10 measured experiments in `projects/labs/04-go-runtime` (the Go Runtime Lab) | yes | Self-review run 2026-09-19; every number measured on the authoring machine, `-race` and detector-overhead figures in the Linux container; promote to *reviewed* once the learner has worked through it |
 | 05 | Go Concurrency | draft | 12 + 2 project pages + checkpoint | P1.4 P1.5 specified; `projects/{workerpool,ratelimit}` scaffolded; 12 experiments in `projects/labs/05-go-concurrency` | yes | Self-review run 2026-09-30; timing experiments run in the Linux container (Windows `time.Now()` steps ~0.5 ms); promote to *reviewed* once the learner has worked through it |
 | 06 | Go Production Engineering | draft | 14 + project page + checkpoint | P2.1 specified; `projects/flagsvc` scaffolded; 15 experiments in `projects/labs/06-go-production` | yes | Self-review run 2026-10-03; every number measured on the Linux authoring machine (see the session log — a *different* machine from iterations 1–5); promote to *reviewed* once the learner has worked through it |
-| 07 | Storage Engines | planned | 0/11 | P2.2 P2.3 P2.4 | no | |
+| 07 | Storage Engines | draft | 10 + 3 project pages + checkpoint | P2.2 P2.3 P2.4 specified; `projects/{wal,minikv,btree}` scaffolded; 8 labs in `projects/labs/07-storage-engines` | yes | Self-review run 2026-10-14; real I/O/codec measurements distinguished from bounded models; promote to *reviewed* once the learner has worked through it |
 | 08 | Databases | planned | 0/15 | — | no | |
 | 09 | Caching | planned | 0/9 | P1.6 P2.5 | no | |
 | 10 | Scalability & Load | planned | 0/11 | (P2.5) | no | |
@@ -59,8 +59,8 @@ Chapter counts are the tentative counts from each module's landing page; they ch
 
 ## Next up
 
-1. **Module 07 · Storage Engines** — 0/11 chapters: files and the write path as a storage engine sees them, write-ahead logging, B-trees, LSM-trees, compaction, Bloom filters, read/write/space amplification, crash recovery, and the measurement discipline for durability; projects P2.2 (write-ahead log), P2.3 (LSM-tree KV store `minikv`), and optionally P2.4 (on-disk B-tree). Module 02's page cache, `fsync` and torn-write material is the direct prerequisite, and Module 06's testing and measurement chapters are what the projects will be held to.
-2. Learner review of Modules 01–06 (work through them; record weak areas in the knowledge map); promote their status to *reviewed*.
+1. **Module 08 · Databases** — 0/15 chapters: PostgreSQL's query path, physical layout, indexes, planner and `EXPLAIN`, MVCC/vacuum, isolation anomalies, locks, WAL/checkpoints/recovery, replication, pooling, modeling, partitioning and operations; then NoSQL through access patterns. Module 07 supplies physical storage, snapshot and durability vocabulary; Module 06 supplies pool sizing and experiment/testing discipline. Use real PostgreSQL experiments and named-version primary sources. Do not start it until the learner requests the next iteration.
+2. Learner review of Modules 01–07 (work through them; record weak areas in the knowledge map); promote their status to *reviewed*. Implement P2.2 before P2.3; P2.4 is recommended/optional.
 3. Add a local search plugin to the site once there is enough content to search.
 4. Decide whether the Windows-oriented learner setup in `README.md` and `projects/README.md` should be rewritten for the Linux authoring machine or keep describing the Windows one — see the iteration 6 log and `authoring/CONTEXT.md`'s environment notes. This is a learner decision, not an authoring one.
 5. Re-run Module 04's timing-sensitive benchmarks if the authoring machine is ever on stable AC power for a full session, and tighten any absolute figures. The ratios are regime-independent and were verified across both; the absolutes are labelled.
@@ -68,6 +68,14 @@ Chapter counts are the tentative counts from each module's landing page; they ch
 ## Session log
 
 Short entries; git history has the details.
+
+- **2026-10-14 · Iteration 7.** Module 07 written in full: ten chapters on storage budgets, durability protocols, WAL, indexing, B-trees, LSMs, amplification, corruption/backups, engine concurrency and encoding/compression; three guided project specifications for P2.2 WAL, P2.3 minikv and optional P2.4 COW B+ tree; and a six-part attempt-first checkpoint with solutions and rubric. Added eight runnable lab packages and scaffolded `projects/{wal,minikv,btree}` in the Go workspace. Standalone project implementations remain the learner's work. Updated the module index, roadmap/project links, knowledge-map concept structure, engineering questions, README and context map; added the 06 → 07 prerequisite for production API/error/resource/testing discipline. Learner mastery and project-completion marks were not changed.
+
+  Evidence: on Ubuntu 24.04, Linux 6.8.0-124, Ryzen 7 5800U, effective Go 1.26.6, `/tmp` on ext4/NVMe, 256 × 4 KiB writes took 313.87 ms with 256 syncs versus 6.29 ms with one batch sync. Cached read throughput is labeled as cached, not device speed. The publication model exposes missing file/directory barriers; the codec enumerates all short-tail cuts and payload bit flips; seeded Bloom filters measured 8.095%, 0.655% and 0.007% false positives at the actual allocated bit budgets; the merge-work model writes 33.48× versus 7× with explicitly different transient overlap; version pins block reclamation; and correlated row/column layouts produce different measured byte counts. These models do not claim to validate a real storage engine or hardware power-loss behavior. Timings and counts are recorded with their boundaries in the chapters.
+
+  Self-review: checked the module checklist, project guarantee/test contracts, checkpoint arithmetic, prerequisites and navigation against the authored material. Primary sources include Linux manuals/kernel docs, LevelDB's formats and pinned 1.23 skip-list contract, bbolt v1.4.3's commit path, RocksDB compaction/filter/checkpoint docs, PostgreSQL 16/18 docs and MySQL 8.4's index layout. Review tightened the incomplete-tail fault model (framing alone cannot detect arbitrary loss of acknowledged history), clarified buffered append versus durable success, required tombstone keys in filters, and cleared retired references from the lifetime model's slice backing array.
+
+  Validation: `go test -race -count=1 ./07-storage-engines/...` passed; the changed lifetime package was rerun after review; `go vet ./07-storage-engines/...` passed. A 10-second parser fuzz budget completed about 1.62 million executions without a failure. The final `npm run build` passed without warnings. Structural checks verified 14 numbered pages, all three six-question project specifications, six collapsed checkpoint solutions and 129 local links across 28 Markdown files; `git diff --check` clean. No site configuration or external Go dependencies were changed. Next authoring iteration is Module 08.
 
 - **2026-10-11 · Agent setup cleanup.** Consolidated session instructions and the module review checklist in `AGENTS.md`; removed the superseded agent guide, original planning brief and preview configuration at the learner's request. Updated remaining documentation and historical log entries to use the current guide, roadmap and style guide or neutral wording. Validation: no remaining source references to the removed guides; 62 local Markdown links and whitespace checked across seven changed documents; `npm run build` passed without warnings; `git diff --check` clean. Curriculum iteration and learner progress are unchanged; next curriculum work remains Module 07.
 
