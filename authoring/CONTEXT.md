@@ -1,6 +1,6 @@
 # Repository context map
 
-Last checked on **2026-10-14**. This is a navigation aid for future sessions, not a
+Last checked on **2026-10-23**. This is a navigation aid for future sessions, not a
 second progress tracker. Start with [AGENTS.md](../AGENTS.md); use
 [STATUS.md](STATUS.md) for live authoring status and next work.
 
@@ -141,6 +141,11 @@ storage engine or hardware power-loss survival. Tail repair assumes an intact
 durable prefix followed by interrupted append; arbitrary loss of acknowledged
 tails needs independent committed-end evidence. Tables must filter tombstone
 keys too, and view selection must pin resources before reclamation can race it.
+P2.4 separates batch sequences from root generations and bounds metadata fallback:
+corrupt dependencies of the selected valid root are errors, not implicit rollback.
+COW checkpoints need metadata for their pinned view; process-local snapshot
+handles do not survive reopen. Creation and checkpoint completion require durable
+namespace publication as well as file contents.
 
 [The Linux lab image](../projects/labs/linux/Dockerfile) supplies Go and tracing /
 network inspection tools. Module 02 uses Linux build tags, `/proc` and cgroups;

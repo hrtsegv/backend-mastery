@@ -64,7 +64,7 @@ Measured runs use Go 1.26.6 on Ubuntu 24.04, Linux 6.8.0-124, Ryzen 7 5800U. Fil
 
 - [**P2.2 — Write-ahead log**](./11-project-wal.md). Explicit durability modes, bounded group commit, conservative recovery and segment lifecycle.
 - [**P2.3 — minikv**](./12-project-minikv.md). WAL-backed atomic batches, sorted tables, multi-level compaction, snapshots and restorable checkpoints.
-- [**P2.4 — COW B+ tree**](./13-project-btree.md) (recommended, optional). Durable root publication, splits/merges, safe page reuse and a matched comparison with `minikv`.
+- [**P2.4 — COW B+ tree**](./13-project-btree.md) (recommended, optional). Durable creation and root publication, splits/merges, safe page reuse, checkpoints from pinned roots and a matched comparison with `minikv`.
 
 `projects/{wal,minikv,btree}` are learner scaffolds, not completed engines. Start P2.2 before P2.3. Each specification has guarantees, failure tests and required `DESIGN.md`/`REPORT.md` deliverables.
 

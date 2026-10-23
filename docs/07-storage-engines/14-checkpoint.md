@@ -36,7 +36,7 @@ The developers say the nil result proves the record survived because both sync a
 
 **Investigation order.** Identify where the bytes were when sync began, before looking at device latency. `b.Write` can keep the entire record in application memory; sync therefore covers earlier file writes. The later flush moves the record into the kernel's path after the barrier. Both successful calls are compatible with losing this record on power failure.
 
-**Mechanism.** **[Guaranteed — the API boundaries]** Buffer flush and file synchronization are different operations. The required dependency is complete frame write/flush before sync before durable acknowledgment. Check every result and ensure a complete frame; the actual writer must handle its injected short/no-progress writes as well.
+**Mechanism.** **[Guaranteed — the API boundaries]** [`bufio.Writer.Flush`](https://pkg.go.dev/bufio#Writer.Flush) and [`os.File.Sync`](https://pkg.go.dev/os#File.Sync) are different operations. The required dependency is complete frame write/flush before sync before durable acknowledgment. Check every result and ensure a complete frame; the actual writer must handle its injected short/no-progress writes as well.
 
 **Fix.** Flush first, then synchronize the file, then release durable waiters. If writing or syncing fails, poison the writer and reject later durable appends until explicit recovery. The failed append's outcome is uncertain; do not promise it is absent or retry the whole record blindly after a partial write. Segment creation/rotation additionally needs the namespace protocol, even though the prompt excludes that problem here.
 
@@ -90,7 +90,7 @@ What should the snapshot and a current reader see before and after a correct com
 
 **Fix.** Preserve the delete until no older value outside the replaced coverage can become visible, and preserve historical versions needed by snapshots. **[Guaranteed — project rule]** A safe conservative retention policy keeps versions newer than the oldest snapshot and the newest version at/below it, with an additional coverage proof before removing tombstones.
 
-**Test.** Write A, flush it to a deeper level, open the old snapshot, delete and flush, then force a compaction whose input coverage deliberately excludes the older value. Assert current absence and old-snapshot A both before and after reopen/maintenance where supported. Release the snapshot, compact complete older coverage and verify that removing both A and its tombstone does not resurrect anything. Reopen again to test manifest membership rather than only the in-memory view.
+**Test.** Write A, flush it to a deeper level, open the old snapshot, delete and flush, then force a compaction whose input coverage deliberately excludes the older value. While that snapshot remains open, assert current absence and old-snapshot A before and after maintenance. Release the snapshot before closing the engine; reopen and assert current absence. Then compact complete older coverage, remove A and its tombstone, and reopen again to verify that nothing resurrects. **[Guaranteed — P2.3's view contract]** The original snapshot is a process-local handle; reopening does not recreate it. A persistent historical view needs a separately specified facility, such as a restorable checkpoint.
 
 **What a weak answer misses.** “Keep tombstones for a day” is not a correctness proof for this engine. Wall-clock age says nothing about remaining older files or snapshot requirements. Treating a filter miss as stronger evidence than the manifest/coverage rules is another error.
 
@@ -101,9 +101,9 @@ What should the snapshot and a current reader see before and after a correct com
 ## Part 4 — Atomic pointers, missing pages
 
 :::warning[Attempt first]
-A COW tree has metadata slot A at generation 10 and slot B at generation 11. A reader is pinned to generation 10. Generation 11 no longer references page 31, so the allocator reuses page 31 for generation 12 before that reader finishes. Every memory access uses atomics or locks. A different proposed optimization writes and syncs generation-12 metadata before syncing the new data pages.
+A COW tree has metadata slot A at generation 10 and slot B at generation 11; both commits were acknowledged. A reader is pinned to generation 10. Generation 11 no longer references page 31, so the allocator reuses page 31 for generation 12 before that reader finishes. Every memory access uses atomics or locks. A different proposed optimization writes and syncs generation-12 metadata before syncing the new data pages.
 
-Explain why the race detector may remain silent, identify both missing protocols, and draw the safe commit and reclamation order. Is it sufficient to retain pages for current readers but ignore the older metadata slot?
+Explain why the race detector may remain silent, identify both missing protocols, and draw the safe commit and reclamation order. Is it sufficient to retain pages for current readers but ignore the older metadata slot? With correct ordering, which generations may recovery select if the machine crashes after the complete generation-12 metadata write but before its sync or acknowledgment?
 :::
 
 <details>
@@ -111,7 +111,9 @@ Explain why the race detector may remain silent, identify both missing protocols
 
 **Mechanism.** Memory synchronization cannot prevent semantic page reuse. The old reader's page ID now names different content. In addition, publishing a durable root before its new dependencies can leave recovery with valid metadata pointing at missing/torn data. These failures need no Go data race.
 
-**Fix.** Write new pages, sync those pages/file, write the inactive metadata slot, sync again, publish the in-memory root and acknowledge. Reclaim only after the design proves a page is unreachable from every root recovery may select and every active reader/checkpoint pin. The project's conservative rule retains both valid metadata roots as well as readers. Updating a freelist atomically with the root is part of the same transaction.
+**Fix.** **[Guaranteed — project invariant]** Write new pages, sync those pages/file, write the inactive metadata slot, sync again, publish the in-memory root and acknowledge. Reclaim only after the design proves a page is unreachable from every root recovery may select and every active reader/checkpoint pin. The project's conservative rule retains both valid metadata roots as well as readers. Page 31 remains protected during generation 12's construction; a later transaction may reuse it only after slot A's replacement is durable and the old reader has released its pin. Updating a freelist atomically with the root is part of the same transaction.
+
+**Recovery boundary.** Under the stated crash model, recovery may select generation 11 or 12 at the added cut: an unsynced metadata write may already have persisted. It must not return generation 10 and lose acknowledged generation-11 history. A checksum-valid generation 12 with a corrupt referenced page is an error, not permission to silently fall back to 11; see the [project's recovery contract](./13-project-btree.md#root-commit-protocol). Arbitrary later damage to previously durable metadata is outside this crash-only guarantee.
 
 **Investigation order.** Inspect root generation/identity/checksum, trace page 31's allocation and retirement history, then compare every live/recovery root's reachable set with the freelist. A nonempty reachable/free intersection is a failure before any visible read corruption occurs.
 
@@ -134,7 +136,9 @@ Design a correct physical checkpoint protocol. Explain what must be pinned, whic
 
 **Investigation order.** Identify the committed sequence and file-set version the artifact claims to represent. The job did not capture one: a directory listing and a later manifest can describe different generations. Individual checksums cannot establish consistent membership.
 
-**Fix.** Pin a coherent committed file set and sequence boundary. Flush that boundary or capture its required WAL suffix. Copy/link immutable dependencies while pins prevent deletion, and capture immutable metadata for the same set rather than racing with the live manifest. Validate identity, lengths, checksums and membership, then durably publish a complete descriptor. An interrupted artifact remains explicitly incomplete and cannot be restored as a complete checkpoint.
+**Fix.** **[Guaranteed — project checkpoint contract]** Pin a coherent committed file set and sequence boundary. Flush the selected state or retain the WAL range needed to reconstruct it, through a recorded complete-record end. Copy/link immutable dependencies while pins prevent deletion. Generate metadata for that set, or capture a complete manifest prefix describing it; bound any active WAL/manifest copy to the recorded end rather than copying a moving file through its current EOF. Recovery must stop at the declared sequence, without a partial record or later batch changing the checkpoint's contents.
+
+Validate identity, lengths, checksums and membership. Synchronize destination dependency contents and directory entries before publishing a complete descriptor, then synchronize that descriptor and its namespace publication. [File sync alone does not guarantee persistence of a directory entry](https://man7.org/linux/man-pages/man2/fsync.2.html). Keep the artifact explicitly incomplete until publication; interruption must leave either an ignored incomplete artifact or a complete, independently restorable one.
 
 **Verification.** Restore into a separate empty directory and compare ordered contents at the declared boundary with a reference view. Include interruption and a snapshot held during compaction. Do not “repair” missing dependencies by dropping entries; that can silently lose acknowledged state or reveal older values.
 
@@ -147,17 +151,21 @@ Design a correct physical checkpoint protocol. Explain what must be pinned, whic
 :::warning[Attempt first]
 An SSTable developer changes unsigned key encoding to `binary.AppendUvarint`, keeps comparing raw encoded bytes lexicographically and tests only round-trip decoding. Another developer persists a Bloom filter built with a per-process randomized hash seed but does not persist that seed.
 
-Use keys 127, 128, 255 and 256 to construct an ordering counterexample. Explain why the filter can produce false absence after restart. Then run `encodinglab` and state what its row/column byte counts prove, what its one-run timings do not prove, and which metadata costs its prefix counter excludes.
+Use keys 127, 128, 255 and 256 to construct an ordering counterexample. Explain why the filter can produce false absence after restart. Then run the following from `projects/labs/` and state what the row/column byte counts prove, what the one-run timings do not prove, and which metadata costs the prefix counter excludes. Record the printed toolchain version with your results.
+
+```bash
+go run ./07-storage-engines/encodinglab
+```
 :::
 
 <details>
 <summary>Solution</summary>
 
-**Ordering.** Encodings are `7f`, `80 01`, `ff 01` and `80 02`. Raw lexicographic order is 127, 128, 256, 255. Decoding each key successfully does not prove the persisted comparator preserves numeric order. Use an order-preserving encoding or explicitly decode during comparison; version the comparator contract.
+**Ordering.** **[Guaranteed — unsigned varint encoding]** Encodings are `7f`, `80 01`, `ff 01` and `80 02`, using [Go's base-128 encoder](https://go.dev/src/encoding/binary/varint.go). Raw lexicographic order is 127, 128, 256, 255. Decoding each key successfully does not prove the persisted comparator preserves numeric order. Use an order-preserving encoding or explicitly decode during comparison; version the comparator contract.
 
-**Filter.** Different hash positions at reopen can query bits never set by insertion, producing false negatives even for present keys. Persist a stable hash/encoding identifier and necessary seed, or use a deterministic documented hash. Test every inserted key after serialization and a fresh-process reopen, not only in the builder process.
+**Filter.** **[Guaranteed — construction/query precondition]** The no-false-negative property requires the same bit-position mapping during construction and queries. Different hash positions at reopen can query bits never set by insertion, producing false negatives even for present keys. Persist a stable hash/encoding identifier and necessary seed, or use a deterministic documented hash. Test every inserted key after serialization and a fresh-process reopen, not only in the builder process.
 
-**Experiment.** The lab's deterministic correlated values show that layout affects compressed byte count; fixed column layout can compress smaller than compact varint row layout. The single timings include setup/allocations and need repeated measurements before a performance claim. Prefix counts exclude the restart-offset array and other block/index overhead; 6,250 four-byte offsets add 25,000 bytes.
+**Experiment.** **[Implementation detail — Go 1.26.6, the module's encoding lab]** The deterministic correlated values show that layout affects compressed byte count; fixed column layout can compress smaller than compact varint row layout. The single timings include setup/allocations and need repeated measurements before a performance claim. Prefix counts exclude the restart-offset array and other block/index overhead; 6,250 four-byte offsets add 25,000 bytes. Compare the [recorded environment and measurement limits](./10-encoding-and-compression.md#measure-the-layout-experiment); exact compressed sizes are observations for the named toolchain, not a cross-version contract.
 
 **What a weak answer misses.** “Bloom filters have no false negatives” assumes a correct unchanged construction/query scheme. “Compression saves I/O” requires the read unit, cache regime and decode cost to match the workload. Round-trip tests alone cover neither ordering nor lifetime nor restart behavior.
 

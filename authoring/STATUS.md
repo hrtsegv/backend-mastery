@@ -2,7 +2,7 @@
 
 The authoring-side tracker: which modules exist, in what state, and what comes next. Update at the end of every session. The learner-side tracker is `docs/00-orientation/08-knowledge-map.md`.
 
-**Last updated:** 2026-10-14 · **Iteration:** 7 (Module 07)
+**Last updated:** 2026-10-23 · **Iteration:** 7 (Module 07)
 
 ## Status values
 
@@ -25,7 +25,7 @@ The authoring-side tracker: which modules exist, in what state, and what comes n
 | 04 | Go Runtime | draft | 12/12 | 10 measured experiments in `projects/labs/04-go-runtime` (the Go Runtime Lab) | yes | Self-review run 2026-09-19; every number measured on the authoring machine, `-race` and detector-overhead figures in the Linux container; promote to *reviewed* once the learner has worked through it |
 | 05 | Go Concurrency | draft | 12 + 2 project pages + checkpoint | P1.4 P1.5 specified; `projects/{workerpool,ratelimit}` scaffolded; 12 experiments in `projects/labs/05-go-concurrency` | yes | Self-review run 2026-09-30; timing experiments run in the Linux container (Windows `time.Now()` steps ~0.5 ms); promote to *reviewed* once the learner has worked through it |
 | 06 | Go Production Engineering | draft | 14 + project page + checkpoint | P2.1 specified; `projects/flagsvc` scaffolded; 15 experiments in `projects/labs/06-go-production` | yes | Self-review run 2026-10-03; every number measured on the Linux authoring machine (see the session log — a *different* machine from iterations 1–5); promote to *reviewed* once the learner has worked through it |
-| 07 | Storage Engines | draft | 10 + 3 project pages + checkpoint | P2.2 P2.3 P2.4 specified; `projects/{wal,minikv,btree}` scaffolded; 8 labs in `projects/labs/07-storage-engines` | yes | Self-review run 2026-10-14; real I/O/codec measurements distinguished from bounded models; promote to *reviewed* once the learner has worked through it |
+| 07 | Storage Engines | draft | 10 + 3 project pages + checkpoint | P2.2 P2.3 P2.4 specified; `projects/{wal,minikv,btree}` scaffolded; 8 labs in `projects/labs/07-storage-engines` | yes | Self-review run 2026-10-14; chapters 13–14 reviewed and corrected 2026-10-23; real I/O/codec measurements distinguished from bounded models; promote to *reviewed* once the learner has worked through it |
 | 08 | Databases | planned | 0/15 | — | no | |
 | 09 | Caching | planned | 0/9 | P1.6 P2.5 | no | |
 | 10 | Scalability & Load | planned | 0/11 | (P2.5) | no | |
@@ -68,6 +68,10 @@ Chapter counts are the tentative counts from each module's landing page; they ch
 ## Session log
 
 Short entries; git history has the details.
+
+- **2026-10-23 · Final two chapter review (maintenance).** Reviewed Module 07's P2.4 B+ tree specification and checkpoint against the authoring guide, prerequisite contracts, Linux synchronization documentation and pinned bbolt source. Clarified durable database creation, batch sequences versus root generations, uncertain commit recovery, corruption versus metadata fallback, root-slot retirement and checkpoint construction from a pinned view. Corrected the checkpoint's snapshot/reopen test and bounded mutable-file copying with dependency-before-completion persistence. Added required project test cases, claim/source links and the runnable encoding command; updated the index, concept structure, engineering questions and context pitfalls.
+
+  Validation: final `npm run build` passed without link or anchor warnings after fixing one newly introduced anchor; local Markdown links, six attempt-first/collapsed solutions, the six project questions, checkpoint arithmetic and `git diff --check` passed. Ran the encoding lab on the current Go 1.27.2 and explicitly on Go 1.26.6: the latter reproduces the recorded byte counts; newer compressed sizes differ, so historical measurements retain their toolchain labels. No implementation code changed. No further issues found in the two reviewed pages; iteration and learner progress remain unchanged. Next authoring work remains Module 08 when requested.
 
 - **2026-10-14 · Iteration 7.** Module 07 written in full: ten chapters on storage budgets, durability protocols, WAL, indexing, B-trees, LSMs, amplification, corruption/backups, engine concurrency and encoding/compression; three guided project specifications for P2.2 WAL, P2.3 minikv and optional P2.4 COW B+ tree; and a six-part attempt-first checkpoint with solutions and rubric. Added eight runnable lab packages and scaffolded `projects/{wal,minikv,btree}` in the Go workspace. Standalone project implementations remain the learner's work. Updated the module index, roadmap/project links, knowledge-map concept structure, engineering questions, README and context map; added the 06 → 07 prerequisite for production API/error/resource/testing discipline. Learner mastery and project-completion marks were not changed.
 

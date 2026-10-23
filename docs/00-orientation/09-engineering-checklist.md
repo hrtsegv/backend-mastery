@@ -9,7 +9,7 @@ Questions a strong backend engineer asks *automatically* — of a design, of a P
 
 This list grows. Each module adds the questions it teaches you to ask (marked with the module number). Add your own; the ones you add after being burned are the most valuable.
 
-**Last updated:** 2026-10-14 (Module 01–07 questions added).
+**Last updated:** 2026-10-23 (Module 01–07 questions; storage recovery/checkpoint review).
 
 ## Load and capacity
 
@@ -95,6 +95,7 @@ This list grows. Each module adds the questions it teaches you to ask (marked wi
 - Are frame lengths, offsets, decompressed sizes and arithmetic bounded before allocation or reads? Which metadata is checksummed and versioned? *(07)*
 - Can the observed incomplete tail only be an interrupted append, or could it conceal lost acknowledged history? What independent committed-end evidence exists? *(07)*
 - Are all referenced outputs and their names durable before the manifest/root that publishes them? Is recovery membership authoritative rather than a directory glob? *(07)*
+- Can recovery distinguish invalid metadata from corrupt dependencies of the selected root? Would falling back silently lose acknowledged history? *(07)*
 - Which checkpoint permits this WAL segment to disappear, and which readers/backups still need it? *(07)*
 - Are snapshot sequence, memtables, file membership and lifetime selected coherently, or is there a load-then-pin gap? *(07)*
 - Could a tombstone dropped by partial compaction reveal an older value outside its inputs? Does any live snapshot still need that value? *(07)*
@@ -104,7 +105,7 @@ This list grows. Each module adds the questions it teaches you to ask (marked wi
 - How old is the oldest snapshot, and how many bytes/pages does it prevent reclaiming? Can either recovery root still reference a supposedly free page? *(07)*
 - Is the benchmark cached or device-bound, durable or buffered, ingest-only or fully drained? Are competing engines tested at matched contracts? *(07)*
 - Does this encoding preserve the comparator's order, and does its size include indexes, restart arrays, filters and checksums? *(07)*
-- Can this checkpoint restore independently at its declared sequence, and does the backup live outside the source device's failure domain? *(07)*
+- Does this checkpoint capture matching metadata and data at a bounded sequence, persist dependencies before completion, and restore independently? Does the backup live outside the source device's failure domain? *(07)*
 
 ## Concurrency
 
