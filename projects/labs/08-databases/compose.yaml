@@ -1,0 +1,78 @@
+# Module 08 lab: a primary, a streaming replica and PgBouncer.
+# Everything listens on 127.0.0.1 only, and the password is not a secret.
+#
+#   docker compose up -d --build        start (from this directory)
+#   docker compose down -v              stop and delete all lab data
+name: bem-pg
+
+x-postgres: &postgres
+  image: postgres:18.7
+  shm_size: 512mb
+
+services:
+  primary:
+    <<: *postgres
+    environment:
+      POSTGRES_PASSWORD: lab
+      POSTGRES_DB: lab
+    ports: ["127.0.0.1:55432:5432"]
+    volumes:
+      - ./sql:/sql:ro
+      - ./initdb:/docker-entrypoint-initdb.d:ro
+      - primary:/var/lib/postgresql
+    # Defaults except where a chapter needs something visible.
+    command:
+      - postgres
+      - -cwal_level=logical
+      - -cmax_connections=300
+      - -cshared_preload_libraries=pg_stat_statements
+      - -ctrack_io_timing=on
+      - -clog_lock_waits=on
+    healthcheck:
+      test: ["CMD", "pg_isready", "-h", "127.0.0.1", "-U", "postgres", "-d", "lab"]
+      interval: 1s
+      retries: 60
+
+  replica:
+    <<: *postgres
+    user: postgres
+    environment:
+      PGPASSWORD: lab
+    ports: ["127.0.0.1:55433:5432"]
+    volumes:
+      - ./sql:/sql:ro
+      - replica:/var/lib/postgresql
+    depends_on:
+      primary: { condition: service_healthy }
+    # First start: clone the primary, create a replication slot, and write the
+    # standby configuration (-R). Later starts: just run.
+    entrypoint: ["bash", "-ec"]
+    command:
+      - |
+        if [ ! -s "$$PGDATA/PG_VERSION" ]; then
+          pg_basebackup -h primary -U replicator -D "$$PGDATA" -R -X stream -C -S replica1 --checkpoint=fast
+        fi
+        exec postgres -cmax_connections=300 -cshared_preload_libraries=pg_stat_statements
+
+  pgbouncer:
+    build: ./pgbouncer
+    ports: ["127.0.0.1:56432:6432"]
+    depends_on:
+      primary: { condition: service_healthy }
+
+  # Chapter 14 only: docker compose --profile nosql up -d --wait cassandra
+  cassandra:
+    image: cassandra:5.0
+    profiles: [nosql]
+    environment:
+      MAX_HEAP_SIZE: 1G
+      HEAP_NEWSIZE: 256M
+    healthcheck:
+      test: ["CMD-SHELL", "cqlsh -e 'SELECT now() FROM system.local'"]
+      interval: 5s
+      timeout: 10s
+      retries: 40
+
+volumes:
+  primary:
+  replica:
