@@ -12,6 +12,10 @@ The curriculum is a Docusaurus site in `docs/` plus a set of Go projects in `pro
 - **Instructions for AI sessions:** [AGENTS.md](AGENTS.md)
 - **Repository context map:** [authoring/CONTEXT.md](authoring/CONTEXT.md)
 
+## Reading the site
+
+Published at <https://hrtsegv.github.io/backend-mastery/>. Every push to `main` that changes the site redeploys it through [the deploy workflow](.github/workflows/deploy-site.yml).
+
 ## Running the site
 
 Requires Node ≥ 20 (Docusaurus 3.10). With nvm-windows: `nvm use 24.19.0`.

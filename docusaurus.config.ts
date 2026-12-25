@@ -2,7 +2,7 @@ import {themes as prismThemes} from 'prism-react-renderer';
 import type {Config} from '@docusaurus/types';
 import type * as Preset from '@docusaurus/preset-classic';
 
-// Docs-only site: the curriculum is served from `/` and there is no landing
+// Docs-only site: the curriculum is served from the site root and there is no landing
 // page, blog, or custom React pages. Keep this file boring; the interesting
 // decisions live in `docs/` and `authoring/`.
 const config: Config = {
@@ -10,9 +10,10 @@ const config: Config = {
   tagline: 'Reason about systems, not tools.',
   favicon: 'img/favicon.svg',
 
-  // Placeholder until the site is hosted somewhere (GitHub Pages, Cloudflare, ...).
-  url: 'https://backend-mastery.example',
-  baseUrl: '/',
+  // GitHub Pages project site, deployed by .github/workflows/deploy-site.yml.
+  // `baseUrl` must match the repository name.
+  url: 'https://hrtsegv.github.io',
+  baseUrl: '/backend-mastery/',
 
   // A curriculum with hundreds of cross-references must not silently rot.
   onBrokenLinks: 'throw',
