@@ -69,6 +69,8 @@ Chapter counts are the tentative counts from each module's landing page; they ch
 
 Short entries; git history has the details.
 
+- **2026-12-25 · Site published on GitHub Pages (maintenance).** The learner made the repository public and asked for the site to be reachable in a browser. It is served at <https://hrtsegv.github.io/backend-mastery/> by `.github/workflows/deploy-site.yml`, which runs on pushes to `main` that touch site files. `baseUrl` is now `/backend-mastery/`, so local URLs carry that prefix too. Validation: a clean `npm ci` and `npm run build` pass without link or anchor warnings, and `npm run typecheck` passes. Iteration, module status and learner progress are unchanged.
+
 - **2026-12-25 · Iteration 8.** Module 08 written in full: 14 chapters (query path, physical layout, indexes, planner, MVCC, isolation, locking, WAL and recovery, replication and failover, pooling, schema design, partitioning and sharding, operations, NoSQL access patterns) and a six-part checkpoint built around one incident with three causes. Added `projects/labs/08-databases`: a Docker Compose stack (PostgreSQL 18.7 primary and replica, PgBouncer 1.26.2, optional Cassandra 5.0), eight Go labs, nine SQL scripts, seven shell drills and a lab guide. pgx v5.13.0 was added to the labs module. Updated the index, knowledge-map concepts, engineering checklist, roadmap outcomes, README and context map.
 
   Decision: PostgreSQL 18 is the anchor although 19 was released on 2026-11-19. Version 18 has a year of fixes and matches the documentation that Module 07 cites. The index says so, and version-dependent claims name the version.
