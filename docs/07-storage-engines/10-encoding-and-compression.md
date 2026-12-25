@@ -9,11 +9,20 @@ Compressing a whole table makes it small, but one point lookup now inflates hund
 
 Encoding is part of the access method: it determines where values can be found, what can be compared without decoding, and which bytes must be fetched and decompressed together.
 
-## Predict first
-
+:::tip[Predict first]
 Three integer columns are an increasing identifier, a repeated tenant number and a four-valued status. Will compressing row order and column order produce the same size? Does the smallest uncompressed representation necessarily produce the smallest compressed result?
+:::
 
 ## Encode the workload, not just a value
+
+A varint stores seven bits per byte, lowest bits first. The top bit of each byte says whether another byte follows. Take 300, which is `10 0101100` in binary:
+
+```text
+low seven bits    0101100   more follows, so set the top bit   1010 1100 = ac
+remaining bits         10   last byte, top bit clear           0000 0010 = 02
+
+300 → ac 02     two bytes instead of eight
+```
 
 **[Guaranteed — unsigned base-128 varint representation]** Small integers use fewer bytes, while a `uint64` can require ten bytes rather than the fixed eight. The trade-off includes branch/decode work and random access: a byte offset cannot identify the 100th variable-width value without an index or scanning from a checkpoint. In Go, distinguish truncated input from overflow using the documented [`binary.Uvarint`](https://pkg.go.dev/encoding/binary#Uvarint) result.
 
@@ -23,7 +32,18 @@ Sorted integers can use delta encoding; sorted strings can share prefixes. Repea
 
 ## Prefix compression needs restart points
 
-For neighboring sorted keys, store shared-prefix length, suffix length and suffix bytes. To seek without decoding every earlier key, periodically emit a full restart key and keep restart offsets. Search restart keys, then decode forward within the selected interval.
+For neighboring sorted keys, store shared-prefix length, suffix length and suffix bytes. Four neighbouring keys from the lab:
+
+| Key | Shared with the previous key | New bytes | Stored |
+|---|---|---|---|
+| `tenant/0001/event/00000000` | 0 (restart point) | 26 | the whole key |
+| `tenant/0001/event/00000001` | 25 | 1 | `1` |
+| `tenant/0001/event/00000002` | 25 | 1 | `2` |
+| `tenant/0001/event/00000010` | 24 | 2 | `10` |
+
+With one byte for each length, that is 38 bytes instead of 108. The price appears when you want the fourth key alone. Its stored bytes are `10`, which mean nothing without the third key, which needs the second, which needs the first.
+
+To seek without decoding every earlier key, periodically emit a full restart key and keep restart offsets. Search restart keys, then decode forward within the selected interval.
 
 **[Approximation]** Longer intervals reduce full-key overhead while increasing work per seek and the amount of context damaged by a malformed record. The interval is a **trade-off**, not a magic constant. Prefix bytes do not include all costs: count restart-offset arrays, block headers, checksums and indexes too.
 
@@ -51,6 +71,17 @@ keys: length-prefixed=2700000 prefix-encoded=465800 restart-interval=16 (offset 
 Fixed columns compress to fewer bytes than varint rows even though their raw input is almost five times larger. Layout exposes repetition to the codec. This says nothing universal about random or already-compressed values: change the generator, keep the workload description, and rerun before recommending a layout.
 
 The prefix result excludes 6,250 restart offsets. Four-byte offsets would add 25,000 bytes, making 490,800 bytes before other metadata, rather than 465,800. Reporting only suffix bytes would overstate the saving. Add an actual seek decoder as an exercise; the present lab counts bytes, not seek cost.
+
+Why do columns compress so much better? Look at three rows in both layouts:
+
+```text
+rows:      id tenant status | id tenant status | id tenant status
+           500  0  0        | 501  0  1        | 502  0  2
+
+columns:   500 501 502 …    | 0 0 0 …          | 0 1 2 …
+```
+
+In the row layout, three kinds of value take turns, so the compressor rarely sees a long repeat. In the column layout, a thousand equal tenant numbers sit next to each other, and the status column repeats the same four values for its whole length.
 
 ## Compress blocks that match the read unit
 
@@ -80,6 +111,24 @@ Format evolution must preserve old-file readability or explicitly migrate it. Pe
 2. **Performance.** Change the lab to random tenant/status values, then repeated versus high-entropy payloads. Report bytes and several timed runs; explain which conclusion survives.
 3. **Design.** Choose block size and cache representation for 95% point hits versus long projected scans. Name the measurement that would change the choice.
 4. **Failure injection.** Feed a decoder an enormous declared output length and a tiny compressed input. Prove that memory and CPU work are bounded by your contract, not merely by trusted test data.
+
+## Common misconceptions
+
+- **"Smaller is faster."** Only if the time saved reading exceeds the time spent decoding, and data that is already in memory saves no reading.
+- **"The smallest encoding compresses best."** In the lab, varint rows started out five times smaller than fixed columns and ended up larger.
+- **"Varints are fine for keys."** They do not sort in numeric order.
+- **"Compress the whole file for the best ratio."** Then reading one record means decompressing everything before it.
+- **"Columnar is the modern choice."** It suits scans over a few fields. Fetching or updating whole rows gets more expensive.
+
+## Interview perspective
+
+"How would you store a billion events so that queries stay cheap?" A weak answer names a format. A strong answer asks which fields queries read and filter on, picks row or column layout from that, sorts so that similar values become neighbours, and sizes compressed blocks to match the typical read. A good follow-up is "what does a point lookup cost in your design?", which tests whether you noticed that the block, not the record, is the unit you read.
+
+## Solution to the prediction
+
+**No, the order matters a great deal.** The same 2,400,000 bytes compress to **305,234** as rows and **162,940** as columns, because columns put similar values next to each other.
+
+**The smallest input does not give the smallest output.** Varint rows are by far the smallest before compression, 483,488 bytes, but they compress to 195,643, which is more than the fixed columns need. The varints had already removed some of the redundancy, and the row order hid most of the rest from the compressor.
 
 ## Summary
 

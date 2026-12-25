@@ -9,9 +9,17 @@ The engine reports a checksum mismatch. An operator deletes the offending file s
 
 Checksums, recovery and backups solve different problems. This chapter makes their boundaries explicit, then asks you to test the recovery path as aggressively as the write path.
 
-## Predict first
-
+:::tip[Predict first]
 An immutable SSTable has a valid checksum, but it belongs to another database and was copied under a plausible filename. Is it safe to use? Is a directory full of individually valid SSTables a valid backup?
+:::
+
+## Why the deleted account came back
+
+The damaged file was table 52, and it held a tombstone: "account 1017 was deleted". The account's old record was still in table 31, which compaction had not reached yet. Table 31 was intact.
+
+Before the damage, a lookup found the tombstone first and answered "not found". After the operator removed table 52, the same lookup passed the gap, reached table 31, and returned the account. Nothing reported an error, because every remaining file had a valid checksum.
+
+So deleting a corrupt file does not remove only the records inside it. It also uncovers everything those records were hiding. A database with a missing file is not a smaller correct database. It is a different, wrong one.
 
 ## Integrity has several dimensions
 
@@ -60,6 +68,49 @@ Use [Module 06's testing discipline](../06-go-production/12-testing-in-go.md). R
 - No batch is partially visible, and sequence ordering obeys the chosen recovery rule.
 - Re-running recovery, including after a crash during recovery, preserves the accepted logical state.
 
+For a single-writer engine that recovers an ordered prefix, those rules fit in one function. The recovered state must equal the replay of *some* prefix of the history that includes every acknowledged operation:
+
+```go
+type op struct {
+    key   string
+    value string // empty means delete
+    acked bool   // the caller saw durable success
+}
+
+// recoverable reports whether state could be the result of a correct recovery.
+func recoverable(history []op, state map[string]string) bool {
+    mustReach := 0
+    for i, o := range history {
+        if o.acked {
+            mustReach = i + 1
+        }
+    }
+    model := map[string]string{}
+    for i := 0; i <= len(history); i++ {
+        if i >= mustReach && maps.Equal(model, state) {
+            return true
+        }
+        if i < len(history) {
+            if o := history[i]; o.value == "" {
+                delete(model, o.key)
+            } else {
+                model[o.key] = o.value
+            }
+        }
+    }
+    return false
+}
+```
+
+Try it on three operations: `a=1` (acknowledged), `b=1` (acknowledged), then delete `a`, with a crash before the reply.
+
+| Recovered state | Verdict | Why |
+|---|---|---|
+| a and b | Correct | The delete was lost. It was never acknowledged. |
+| only b | Correct | The delete survived. That is allowed too. |
+| only a | **Wrong** | The acknowledged `b=1` is gone. |
+| nothing | **Wrong** | No prefix of this history is empty and also contains `b=1`. |
+
 The oracle must reason about history, not merely compare current keys with the last acknowledged map: a later unacknowledged but recovered delete may legitimately remove an earlier acknowledged value. Persist the test's operation history outside the simulated disk so the crash does not erase its evidence.
 
 | Injection | Where | Required observation |
@@ -97,6 +148,24 @@ An online scrub can detect corruption earlier but cannot repair it without anoth
 2. **Design.** Specify backup interruption semantics at every publication step. How does a restore tool distinguish incomplete from complete artifacts?
 3. **Debugging.** An engine reopens after truncating its log at the first CRC mismatch. Its tests compare only key count. Construct a history where these checks pass despite losing acknowledged state.
 4. **Estimation.** A 600 GiB backup restores at a sustained 200 MiB/s. Compute the transfer floor, then list the missing contributors to a realistic recovery-time objective.
+
+## Common misconceptions
+
+- **"The checksum passed, so the data is right."** It means the bytes are the ones that were written. They can still be old, or belong to another database.
+- **"We have replicas, so we have backups."** A replica copies a mistaken delete within milliseconds. A backup lets you go back to before it.
+- **"A snapshot is a backup."** It is a view inside the same database, on the same disk.
+- **"The backup job succeeded."** That shows a file was written. Only a restore shows it can be used.
+- **"Removing the corrupt file gets us running again."** It does, with wrong answers.
+
+## Interview perspective
+
+"The database will not start because of a checksum error. What do you do?" A weak answer is to delete or truncate the bad file. A strong answer preserves the files first, establishes what the damaged part contained and what it might have been hiding, and then prefers restoring a backup and replaying the log over editing the live copy. If salvage is unavoidable, it is a separate procedure that reports what was lost. The usual follow-up is "how do you know your backups work?", and the only good answer describes the last restore.
+
+## Solution to the prediction
+
+**The table is not safe to use.** Its checksum proves that its bytes are intact, not that they belong here. Opening it would mix another database's records into yours, with sequence numbers that may outrank your own. Store a database identity in every file and check it on open.
+
+**A directory of valid tables is not a valid backup.** Without the manifest you cannot tell which tables were live, so an obsolete one can bring back overwritten or deleted records. The newest data may not be in any table yet, because it was still in the WAL. A backup needs the file set, the manifest that names that set, and the log from that point on.
 
 ## Summary
 

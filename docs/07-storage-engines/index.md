@@ -15,28 +15,28 @@ Storage is where the abstractions are thinnest and the physics is closest. Every
 
 ## You should be able to
 
-- Explain the latency, throughput, and parallelism characteristics of HDDs, SSDs, and NVMe, including erase blocks, the FTL, and device-level write amplification; reason about sequential vs. random I/O with numbers.
-- Separate visibility, persistence and acknowledgment; derive file/table/manifest publication order under a declared crash model, and explain why direct or asynchronous I/O does not remove it.
+- Explain the latency, throughput and parallelism of disks and NVMe SSDs with numbers: what queue depth and request size do to the same drive, and how erase blocks and the FTL add device-level write amplification.
+- Separate visibility, persistence and acknowledgment; derive file/table/manifest publication order under a declared crash model, and explain why direct or asynchronous I/O does not remove it. Say what to do when a sync fails, what a lying drive breaks, and when `mmap` is a bad fit.
 - Explain why append-only logs are the fundamental durability primitive; design a WAL with segments, framing, checksums, group commit, truncation, and recovery from torn writes.
 - Explain hash indexes (Bitcask model) and why ordered structures are needed.
-- Explain B-trees and B+ trees: pages, fanout, splits and merges, copy-on-write vs. in-place update, and their write and read amplification; explain how PostgreSQL and InnoDB use them.
+- Explain B-trees and B+ trees: slotted pages, fanout, splits and merges, copy-on-write vs. in-place update, torn-page protection, and the pages one commit writes; explain how PostgreSQL and InnoDB use them.
 - Explain LSM-trees: memtable, SSTables, Bloom filters, leveled vs. tiered compaction, the read/write/space amplification triangle; predict the I/O behavior of a given configuration under a given workload.
-- Compare B-tree and LSM for a workload with numbers, and explain the RUM conjecture.
+- Compare B-tree and LSM for a workload with numbers, find the record size at which the answer flips, and explain the RUM conjecture.
 - Distinguish checksums, snapshot views, restorable checkpoints and backups; test acknowledged-history invariants and state what process kills, codec tests and persistence models cannot establish.
-- Explain latches vs. locks inside an engine and how concurrency is handled in memtables and page caches.
+- Explain latches vs. locks inside an engine, and how pins, latches and the WAL rule keep a memtable and a buffer pool correct under concurrency.
 - Explain encoding, compression, and row vs. column layout and when each matters.
 
 ## Chapters
 
-1. [Your SSD's bandwidth is not your database's throughput](./01-storage-hierarchy.md) — queue depth, locality, physical budgets and cached-measurement limits.
-2. [Durability is an ordering protocol](./02-durability-protocols.md) — file/name dependencies, failure models and counterexamples.
+1. [Your SSD's bandwidth is not your database's throughput](./01-storage-hierarchy.md) — measured queue depth and request size, physical budgets and cached-measurement limits.
+2. [Durability is an ordering protocol](./02-durability-protocols.md) — file/name dependencies, failure models, failed syncs, lying drives and `mmap`.
 3. [The acknowledgment belongs after the log](./03-write-ahead-log.md) — framing, conservative recovery, batching, cancellation and segment lifecycle.
 4. [An index buys fewer reads with more state](./04-indexing.md) — hash directories, sparse fences, ranges and persisted comparators.
-5. [A B-tree is a page update protocol](./05-btrees.md) — fanout, splits, COW roots, WAL alternatives and reader-safe reuse.
-6. [An LSM-tree postpones work; it does not remove it](./06-lsm-trees.md) — tables, filters, versions, tombstones and compaction debt.
-7. [Choose the work you can afford to amplify](./07-amplification.md) — explicit denominators, full-lifecycle comparison and sustained capacity.
-8. [Detecting damage is not recovering data](./08-corruption-and-backups.md) — integrity, crash oracles, consistent checkpoints and restoration.
-9. [A reader needs a version and a lifetime](./09-engine-concurrency.md) — coherent view acquisition, latches, snapshots and reclamation.
+5. [A B-tree is a page update protocol](./05-btrees.md) — slotted pages, splits, torn pages, COW roots versus WAL, and what one commit really writes.
+6. [An LSM-tree postpones work; it does not remove it](./06-lsm-trees.md) — a lookup traced by hand, filters, tombstones, leveled versus tiered compaction, and debt.
+7. [Choose the work you can afford to amplify](./07-amplification.md) — explicit denominators, a worked B-tree/LSM crossover and sustained capacity.
+8. [Detecting damage is not recovering data](./08-corruption-and-backups.md) — integrity, a crash oracle in code, consistent checkpoints and restoration.
+9. [A reader needs a version and a lifetime](./09-engine-concurrency.md) — choosing and pinning a view, the buffer pool, latches, snapshots and reclamation.
 10. [Layout changes which bytes the engine must touch](./10-encoding-and-compression.md) — byte counts, restart points, bounded decoding and row/column choices.
 11. [Project P2.2: recoverable WAL](./11-project-wal.md).
 12. [Project P2.3: minikv](./12-project-minikv.md).
@@ -49,16 +49,18 @@ Run from `projects/labs/`; source and commands are in `projects/labs/07-storage-
 
 | Lab | What it establishes |
 |---|---|
+| `devlab` | Real device reads with `O_DIRECT`: the same SSD at 12,000 and 299,000 random reads/s, depending on queue depth |
 | `iolab` | Real cached reads and sync batching on disposable files; not raw-device or power-cut evidence |
 | `crashlab` | Enumerated content/name persistence counterexamples in a stated model |
 | `wallab` | Bounded framing, every short-tail cut, payload corruption and parser fuzzing |
 | `indexlab` | Candidate/comparison counts and dirty-leaf locality in a page model |
+| `bboltlab` | Pages a real copy-on-write B+ tree writes per commit: 28 KiB for one update, 0.29 KiB each in a batch of neighbours |
 | `bloomlab` | Seeded false-positive counts and no-false-negative insertion tests |
 | `amplab` | Logical merge-work counts, run overlap and a fluid debt model |
 | `versionlab` | Forced view-publication/reclamation interleaving with explicit pins |
 | `encodinglab` | Actual byte counts and illustrative codec timings on correlated data |
 
-Measured runs use Go 1.26.6 on Ubuntu 24.04, Linux 6.8.0-124, Ryzen 7 5800U. File I/O uses ext4 on `/dev/nvme0n1p2`. Model outputs are labeled separately from timings; no real power-cut experiment was performed.
+Measured runs use Go 1.26.6 on Ubuntu 24.04, Linux 6.8.0-124, Ryzen 7 5800U. File I/O uses ext4 on `/dev/nvme0n1p2`, a WDC PC SN530. `devlab` and `bboltlab` were run later on the same machine, on Linux 6.8.0-155. Model outputs are labeled separately from timings; no real power-cut experiment was performed.
 
 ## Projects
 
