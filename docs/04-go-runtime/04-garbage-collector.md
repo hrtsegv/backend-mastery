@@ -22,6 +22,8 @@ Go's GC is a **concurrent, tri-colour, mark-and-sweep** collector with a **non-m
 - **Concurrent**: marking runs *while your program runs*, on dedicated GC worker goroutines that target ~25% of `GOMAXPROCS`. This is what keeps pauses short.
 - **Non-generational**: Go does not have a young/old generation split. (Escape analysis, Chapter 3, is the compensating mechanism — many short-lived objects never reach the heap at all.)
 
+**How the marking is ordered changed in Go 1.26.** The colours describe *what* must be marked, not the order. The classic order follows pointers object by object, so the marker jumps around memory and misses cache constantly. Go 1.26 turns on the **Green Tea** collector by default. When it finds a pointer it marks the object and queues the whole *span* it lives in (an 8 KiB run of same-size objects). By the time that span is scanned, more of its objects have usually been marked, and they are scanned together. The marking rules, the write barrier, the pacer and both knobs below are unchanged; only the memory-access pattern is different, and only for objects of 16 to 512 bytes; larger ones are still marked the classic way. **[Implementation detail]** Go 1.26.6 on 64-bit: `GreenTeaGC` is on in `internal/buildcfg/exp.go`, and the header comment of `runtime/mgcmark_greenteagc.go` explains the design in a page. `GOEXPERIMENT=nogreenteagc` at build time restores the old order.
+
 Because the program mutates pointers while marking runs, the tri-colour invariant needs enforcement. That is the **write barrier**: a small piece of code the compiler emits around pointer writes during the mark phase (`runtime.gcWriteBarrier` in Chapter 1's table) which greys the objects involved so nothing reachable is missed. It is off outside marking and on during it, which is why a program's performance profile differs slightly inside a GC cycle.
 
 The **pauses** — the stop-the-world moments — are short and bounded: two of them per cycle (starting marking and terminating it), each typically tens to a few hundred microseconds. Measured across 641 cycles in `projects/labs/04-go-runtime/gclab`:
@@ -76,7 +78,7 @@ The operational guidance, which Module 02 stated from outside and this chapter c
 - Leave **`GOGC` at its default** unless measurement says otherwise; raise it when GC CPU is high and memory is available; there is also the `GOGC=off` + `GOMEMLIMIT` combination, where the limit alone paces the collector — useful for batch jobs with a known memory budget.
 - **Alert on GC CPU fraction** (`/cpu/classes/gc/total:cpu-seconds` via `runtime/metrics`). A limit that is too tight shows up here long before it shows up as an outage.
 
-One caveat the measurements make visible: all the GC CPU fractions above are low (0.4–2.3%) because the workload was single-threaded on a 16-core machine — the collector had 15 idle cores. The same program at `GOMAXPROCS=2` showed **2.3% instead of 0.9%** for identical work: the GC's cost is a share of the CPU you actually have, so a container with 2 CPUs feels GC pressure far more than a benchmark on a workstation. Measure GC cost where it will run.
+One caveat the measurements make visible: all the GC CPU fractions above are low (0.4–2.3%), for two reasons. The live heap is a hundred 1 MiB byte slices with no pointers in them, which is almost free to mark; a heap full of small linked objects costs far more. And the workload was single-threaded on a 16-core machine, so the collector had 15 idle cores. Running the same program twice on a Ryzen 7 5800U with Go 1.26.6 gave **0.4% at `GOMAXPROCS=16` and 0.8% at 2**, at the same allocation rate and the same 76 cycles a second: the GC's cost is a share of the CPU you actually have, so a container with 2 CPUs feels GC pressure far more than a benchmark on a workstation. Measure GC cost where it will run.
 
 ## Reading a `gctrace` line
 
@@ -101,7 +103,7 @@ Field by field:
 
 What to look for: the **`0%`** field climbing (GC is costing real CPU); the third heap number (**live**) growing cycle over cycle (a genuine leak, as opposed to a high allocation rate, which shows as frequent cycles with stable live heap); the **assist** figure in the CPU group being non-zero (below); and the goal tracking live × (1+GOGC/100) as expected — if it does not, `GOMEMLIMIT` is binding.
 
-In the trace above, `225->125` means the cycle started at 200 MB, reached 225 MB while marking ran (the program kept allocating), and 125 MB survived. The next goal, 204 MB, is ~1.6× that — the pacer adjusting.
+In the trace above, the cycle started at 200 MB, the heap reached 225 MB while marking ran (the program kept allocating), and 125 MB was counted as live. The 204 MB goal was set by the *previous* cycle, which had marked about 102 MB: 102 × 2 = 204. Why 125 and not 100 this time? Objects allocated while marking is in progress are born black, so the 25 MB allocated during this cycle counts as live until the next one. The next goal will be computed from 125.
 
 ## Assist: when your goroutines do the GC's work
 
@@ -154,7 +156,7 @@ Predict, then look:
 - **"GC pauses cause our latency spikes."** Pauses are ~89 µs (measured). Latency spikes from GC are usually *assist* — your goroutine doing mark work — or scheduler latency.
 - **"Raise `GOGC` to fix GC CPU."** It works, and it costs memory proportionally — which is an OOM kill if the container cannot afford it.
 - **"`GOMEMLIMIT` prevents OOM kills for free."** It prevents them by spending CPU; set too tight it makes the service GC-bound at up to ~50% of CPU.
-- **"GC cost measured on my laptop transfers to production."** GC CPU is a share of available CPU; the same workload cost 0.9% at `GOMAXPROCS=16` and 2.3% at 2.
+- **"GC cost measured on my laptop transfers to production."** GC CPU is a share of available CPU; the same workload cost 0.4% at `GOMAXPROCS=16` and 0.8% at 2.
 
 ## Interview perspective
 
@@ -170,7 +172,7 @@ GC questions separate the folklore from the measured: "how does Go's GC work?" (
 - A cycle triggers when the heap reaches `goal = live × (1 + GOGC/100)`; therefore **allocation rate determines frequency** (measured 71.8 → 152.3 cycles/s across rates at a constant live heap) while **live heap determines footprint**.
 - `GOGC` trades memory for CPU (400 → 4.4× fewer cycles for ~2× memory); `GOMEMLIMIT` trades CPU for memory (150 MiB → smallest footprint, 309 cycles/s, 2.3% GC CPU) and is capped by a ~50% GC CPU limiter rather than being allowed to spiral.
 - Read `gctrace`: cumulative GC%, the `start->end->live` triple (live is the leak signal), the goal, and the assist figure; assist — your goroutines doing mark work — is the usual cause of GC-attributed latency spikes.
-- GC cost is a share of available CPU: the same workload cost 0.9% at `GOMAXPROCS=16` and 2.3% at 2. Measure where it runs.
+- GC cost is a share of available CPU: the same workload cost 0.4% at `GOMAXPROCS=16` and 0.8% at 2. Measure where it runs.
 
 ## Further reading
 
