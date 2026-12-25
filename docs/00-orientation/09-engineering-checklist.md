@@ -100,6 +100,7 @@ This list grows. Each module adds the questions it teaches you to ask (marked wi
 - Are snapshot sequence, memtables, file membership and lifetime selected coherently, or is there a load-then-pin gap? *(07)*
 - Could a tombstone dropped by partial compaction reveal an older value outside its inputs? Does any live snapshot still need that value? *(07)*
 - Do Bloom filters include deletion keys and use the same persisted hash/encoding contract after restart? *(07)*
+- Does the reader keep enough requests in flight, and are they large enough, to use the device it is given? *(07)*
 - What are the amplification numerators and denominators? Are WAL, compaction input/output, old versions and temporary files included? *(07)*
 - Does maintenance capacity exceed work created by ingress, with foreground traffic and headroom included? What bounds debt, L0 and frozen memtables? *(07)*
 - How old is the oldest snapshot, and how many bytes/pages does it prevent reclaiming? Can either recovery root still reference a supposedly free page? *(07)*
