@@ -18,7 +18,7 @@ The anchor question of this module is: **what actually happens when a Go service
 - Trace, hop by hop, a request from `client.Do` to the handler and back — pool lookup, DNS, TCP handshake, TLS handshake, write, first byte, body, return to pool — and name every timeout that bounds each stage, including which ones are aggregates and which attribute time to a stage.
 - Explain what IP promises (best-effort, unordered, unchecked) and what follows: why a PMTUD black hole hangs large transfers while small ones work, and why NAT silently kills idle connections.
 - Explain the TCP handshake, the state machine, and the four ways a connection ends; read a capture and distinguish FIN from RST; explain why `CLOSE_WAIT` is always your own bug and `TIME_WAIT` is the closer's cost; explain why a successful `Write` proves nothing about the peer.
-- Compute throughput as `min(rwnd, cwnd)/RTT`, apply the bandwidth-delay product, read `ss -ti`'s `cwnd`/`rwnd_limited`/`retrans`, explain why 1% loss at 50 ms RTT collapses throughput ~70×, and recognize Nagle + delayed ACK costing ~40 ms per write-write-read round.
+- Compute throughput as `min(rwnd, cwnd)/RTT`, apply the bandwidth-delay product, read `ss -ti`'s `cwnd`/`rwnd_limited`/`retrans`, explain why 1% loss at 50 ms RTT collapses throughput ~100×, and recognize Nagle + delayed ACK costing ~40 ms per write-write-read round.
 - Explain what UDP omits and therefore what you must build; explain how QUIC rebuilds TCP's machinery in user space to remove transport head-of-line blocking and collapse the handshake, and when that is worth its CPU.
 - Explain DNS resolution and TTLs, why Go's `net` package does not cache (every lookup is a round trip), how the resolver is chosen, and why `ndots:5` turns one Kubernetes name into up to eight queries.
 - Explain TLS's cost in round trips and CPU, why TLS 1.3 resumption saves CPU but *not* a round trip, what a certificate proves and how verification fails (chain, expiry, hostname, `InsecureSkipVerify`), and what mTLS requires operationally.
@@ -66,7 +66,7 @@ Under `projects/labs/03-networking/`, run in WSL2 or the lab container (`project
 |---|---|---|
 | `httptrace` | 1 | fresh request 8.8 ms (TLS ~3.8 ms of it) vs. reused 4.2 ms — reuse deletes the handshake |
 | `handshake` | 3 | SYN/SYN-ACK/ACK, graceful FIN exchange both ways, and an abortive RST, under `tcpdump` |
-| `xfer` | 4 | window/RTT exactly: 64 KiB → 1.3 MB/s, 1 MiB → 20.6 MB/s at 50 ms RTT; 1% loss → 70× collapse |
+| `xfer` | 4 | window/RTT: 64 KiB → 1.3 MB/s, 128 KiB → 2.6 MB/s, autotuned 3.1 MB → 61 MB/s at 50 ms RTT; 1% loss → ~100× collapse |
 | `nagle` | 4 | 11 ms/round with `TCP_NODELAY`, 61.9 ms without — the delayed-ACK penalty |
 | `failures` | 3, 14 | refused (1 ms, errno 111), reset (errno 104), dial timeout (6 s, 5 SYN retries), post-connect timeout |
 | `dnslookup` | 6 | 104 ms cold, 3–6 ms warm, never 0 — Go does not cache; resolver decision via `GODEBUG` |
