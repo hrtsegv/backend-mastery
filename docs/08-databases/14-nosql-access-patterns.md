@@ -180,7 +180,7 @@ docker compose --profile nosql up -d --wait cassandra    # downloads 360 MB, use
 docker compose --profile nosql stop cassandra
 ```
 
-Cassandra 5.0 with one node in Docker, Ryzen 7 5800U. One node is enough to show the data model, timestamps and tombstones. It shows nothing about quorums or failures.
+Cassandra 5.0 with one node in Docker, Ryzen 7 5800U. One node is enough to show the data model, timestamps and tombstones. It shows nothing about quorums or failures. The times are single traced reads: a second run took 6 ms and 82 ms instead of 5 ms and 125 ms. The tombstone counts and the final error were the same.
 
 ## Exercises
 
