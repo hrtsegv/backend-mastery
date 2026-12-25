@@ -46,5 +46,5 @@ notes/         private notes (git-ignored)
 ## Status
 
 Orientation is reviewed; Modules 01–08 are drafted with runnable labs and checkpoints.
-Standalone projects are learner scaffolds. The next planned module is 08 · Databases.
+Standalone projects are learner scaffolds. The next planned module is 09 · Caching.
 See [authoring/STATUS.md](authoring/STATUS.md) for current status and next work.
