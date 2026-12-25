@@ -9,9 +9,9 @@ A service updates its in-memory map, returns success, then appends the change to
 
 A write-ahead log is a **production pattern** for establishing a durable history before the state it protects is made persistent or acknowledged. It does not supply transaction isolation, replication or corruption repair by itself.
 
-## Predict first
-
+:::tip[Predict first]
 Three requests join a batch. All three records are written and the sync succeeds. The process crashes after replying to only the first request. How many records may recovery replay? Can the other two callers safely retry without an operation identifier?
+:::
 
 ## State the invariants before the API
 
@@ -39,6 +39,41 @@ checksum: uint32 CRC32C over length bytes and payload
 payload: exactly length bytes, maximum 1 MiB
 ```
 
+Here is the record `beta` as it sits in the file, 12 bytes in total:
+
+```text
+04 00 00 00   99 b0 11 11   62 65 74 61
+length = 4    CRC32C        b  e  t  a
+```
+
+And here is the reader, from `projects/labs/07-storage-engines/wallab`. The order of the checks is the point:
+
+```go
+for valid < len(b) {
+    remaining := b[valid:]
+    if len(remaining) < 8 {
+        return records, valid, io.ErrUnexpectedEOF // not even a whole header
+    }
+    n := binary.LittleEndian.Uint32(remaining)
+    if n > maxPayload {
+        return records, valid, errCorrupt // refuse before trusting n for anything
+    }
+    if uint64(n)+8 > uint64(len(remaining)) {
+        return records, valid, io.ErrUnexpectedEOF // the payload was cut short
+    }
+    h := crc32.New(table)
+    h.Write(remaining[:4]) // the checksum covers the length too
+    h.Write(remaining[8 : 8+int(n)])
+    if h.Sum32() != binary.LittleEndian.Uint32(remaining[4:]) {
+        return records, valid, errCorrupt
+    }
+    valid += 8 + int(n) // only now is this record part of history
+    records++
+}
+```
+
+It returns two different errors because they mean different things. `ErrUnexpectedEOF` says the file ends in the middle of a record, which is what an interrupted append looks like. `errCorrupt` says the bytes are all there and they are wrong. `valid` is the offset just after the last record that passed every check, so it is the only safe place to resume writing.
+
 **[Implementation detail — wallab]** This format has no persistent format header, sequence or record type because the experiment isolates framing. It is not the full project's file format and is not compatible with LevelDB. In contrast, [LevelDB's documented log format](https://github.com/google/leveldb/blob/main/doc/log_format.md) has block boundaries and fragment types, giving its reader structural recovery points. A format is part of the recovery algorithm, not a serialization afterthought.
 
 Bounded length matters even when files are “trusted”: corruption can turn a small length into gigabytes. Use checked arithmetic before calculating offsets. A CRC is useful for accidental damage; it is not authentication and does not prove the record belongs to this database or sequence. Those properties need identity and ordering checks.
@@ -63,7 +98,7 @@ cut=38 records=3 valid-bytes=38 error=<nil>
 middle corruption: records=0 valid-bytes=0 error=corrupt frame
 ```
 
-**[Implementation detail — this codec experiment]** The strings `alpha`, `beta`, `gamma` occupy 13, 12 and 13 framed bytes. A truncation at byte 37 leaves two complete records. A checksum failure stops scanning even though later bytes look valid. The tests enumerate every truncated prefix and flip every payload byte in another frame; the fuzz target checks that arbitrary input cannot produce an invalid recovered offset.
+**[Implementation detail — this codec experiment]** The strings `alpha`, `beta`, `gamma` occupy 13, 12 and 13 framed bytes. So the records start at offsets 0, 13 and 25. Cutting at byte 37 leaves 12 bytes from offset 25 onwards, but that header says `length = 5`, which needs 13. The scan reports two records and `valid-bytes=25`. A checksum failure stops scanning even though later bytes look valid. The tests enumerate every truncated prefix and flip every payload byte in another frame; the fuzz target checks that arbitrary input cannot produce an invalid recovered offset.
 
 For the project, use a conservative policy:
 
@@ -104,6 +139,10 @@ sync batch=256 syncs=  1 elapsed=    6.29 ms records/s=    40686
 
 **[Implementation detail — one measured ext4 run, same machine as Chapter 1]** All trials write 256 × 4 KiB and include their final sync. They do not measure queueing or caller p99. A single batch of 256 is about 50× faster here, but its first caller would have to wait for the group to form in a real service. Measure that delay rather than quoting the throughput ratio as a free optimization.
 
+**You often do not need a timer.** While one sync is running, new requests queue up. If the writer simply takes everything that is waiting as soon as the previous sync finishes, the batch size adjusts itself to the load. **[Approximation]** Each sync above took 313.87 / 256 ≈ 1.2 ms. At 20,000 requests/s, about 25 requests arrive during each one, so batches settle around 25. A request waits on average for half of the current sync and then for its own, about 1.8 ms. At 100 requests/s almost every batch holds one request, and nobody waits for company that is not coming.
+
+A timer makes batches larger still, at a price you will work out in Exercise 3. **[Implementation detail — PostgreSQL 18]** Its [`commit_delay`](https://www.postgresql.org/docs/18/runtime-config-wal.html) is such a timer, and it defaults to zero.
+
 In Go, `bufio.Writer.Flush` and `os.File.Sync` protect different boundaries: application-buffer bytes must reach the file before the file is synced. Check both errors. A generic injected writer may return short writes; loop over the unwritten suffix, detect no progress, and never acknowledge partially written records. Do not retry a whole frame blindly after writing its prefix.
 
 Cancellation needs a defined admission point. Before admission, a cancelled caller can receive a definite rejection. After admission, the writer may complete the append even if the caller leaves. Reusing the caller's buffer after cancellation is unsafe unless the writer copied it or ownership transfer was explicit. Bound queued bytes, not only request count.
@@ -127,9 +166,22 @@ Group commit does not make a multi-record logical transaction atomic unless reco
 3. **Estimation.** At 20,000 requests/s, a 2 ms batch timer collects about how many requests if arrivals are uniform? What is the low-load latency penalty? What changes during a burst?
 4. **Design.** Separate “append accepted,” “durable,” and “reply delivered” on a timeline. Define an idempotency strategy for a retry after an uncertain outcome.
 
+## Common misconceptions
+
+- **"A WAL doubles the work, so it slows writes down."** It adds bytes but replaces many scattered durable writes with one sequential stream that many requests can share. In the table above, sharing is worth 15–50×.
+- **"Group commit weakens durability."** Nobody is told "success" before the shared sync completes. It trades a little latency, not safety. Acknowledging before the sync is a different policy.
+- **"An error means my record is not in the log."** It may well be. Only recovery can say.
+- **"Recovery should skip a bad record and keep going."** Later records may depend on the missing one. Skipping it invents a history that never happened.
+
 ## Interview perspective
 
 Be able to place acknowledgment on the timeline and explain why recovery can contain unacknowledged operations. “We use a WAL” is not an answer to when data becomes durable, which corruption is tolerated, or when old log files may be deleted.
+
+## Solution to the prediction
+
+**Recovery replays all three.** The sync succeeded, so all three records are durable. Whether a reply was delivered is not recorded in the log, and recovery cannot know.
+
+**The other two callers cannot retry blindly.** They saw a broken connection, which looks the same whether the record was lost or saved. Here it was saved, so a plain retry applies the operation twice. A retry is safe only if it carries an operation identifier that the engine can recognize as already applied.
 
 ## Summary
 
