@@ -2,7 +2,7 @@
 
 The authoring-side tracker: which modules exist, in what state, and what comes next. Update at the end of every session. The learner-side tracker is `docs/00-orientation/08-knowledge-map.md`.
 
-**Last updated:** 2026-12-25 · **Iteration:** 7 (Module 07)
+**Last updated:** 2026-12-25 · **Iteration:** 8 (Module 08)
 
 ## Status values
 
@@ -26,7 +26,7 @@ The authoring-side tracker: which modules exist, in what state, and what comes n
 | 05 | Go Concurrency | draft | 12 + 2 project pages + checkpoint | P1.4 P1.5 specified; `projects/{workerpool,ratelimit}` scaffolded; 12 experiments in `projects/labs/05-go-concurrency` | yes | Self-review run 2026-09-30; timing experiments run in the Linux container (Windows `time.Now()` steps ~0.5 ms); promote to *reviewed* once the learner has worked through it |
 | 06 | Go Production Engineering | draft | 14 + project page + checkpoint | P2.1 specified; `projects/flagsvc` scaffolded; 15 experiments in `projects/labs/06-go-production` | yes | Self-review run 2026-10-03; every number measured on the Linux authoring machine (see the session log — a *different* machine from iterations 1–5); promote to *reviewed* once the learner has worked through it |
 | 07 | Storage Engines | draft | 10 + 3 project pages + checkpoint | P2.2 P2.3 P2.4 specified; `projects/{wal,minikv,btree}` scaffolded; 10 labs in `projects/labs/07-storage-engines` | yes | Self-review run 2026-10-14; chapters 13–14 reviewed and corrected 2026-10-23; chapters 1–10 revised for teaching depth 2026-12-25; real I/O/codec measurements distinguished from bounded models; promote to *reviewed* once the learner has worked through it |
-| 08 | Databases | planned | 0/15 | — | no | |
+| 08 | Databases | draft | 14 + checkpoint | none; 8 Go labs, 9 SQL scripts and 7 shell drills in `projects/labs/08-databases` | yes | Self-review run 2026-12-25; measured on PostgreSQL 18.7 in Docker on the Linux authoring machine; promote to *reviewed* once the learner has worked through it |
 | 09 | Caching | planned | 0/9 | P1.6 P2.5 | no | |
 | 10 | Scalability & Load | planned | 0/11 | (P2.5) | no | |
 | 11 | Distributed Foundations | planned | 0/11 | P2.6 | no | |
@@ -59,8 +59,8 @@ Chapter counts are the tentative counts from each module's landing page; they ch
 
 ## Next up
 
-1. **Module 08 · Databases** — 0/15 chapters: PostgreSQL's query path, physical layout, indexes, planner and `EXPLAIN`, MVCC/vacuum, isolation anomalies, locks, WAL/checkpoints/recovery, replication, pooling, modeling, partitioning and operations; then NoSQL through access patterns. Module 07 supplies physical storage, snapshot and durability vocabulary; Module 06 supplies pool sizing and experiment/testing discipline. Use real PostgreSQL experiments and named-version primary sources. Do not start it until the learner requests the next iteration.
-2. Learner review of Modules 01–07 (work through them; record weak areas in the knowledge map); promote their status to *reviewed*. Implement P2.2 before P2.3; P2.4 is recommended/optional.
+1. **Module 09 · Caching** — 0/9 chapters plus the project pages P1.6 (in-memory cache) and P2.5 (distributed cache). Module 08 supplies the database behind the cache, stale reads and shard mapping; Module 06 supplies resilience patterns. Do not start it until the learner requests the next iteration.
+2. Learner review of Modules 01–08 (work through them; record weak areas in the knowledge map); promote their status to *reviewed*. Implement P2.2 before P2.3; P2.4 is recommended/optional.
 3. Add a local search plugin to the site once there is enough content to search.
 4. Decide whether the Windows-oriented learner setup in `README.md` and `projects/README.md` should be rewritten for the Linux authoring machine or keep describing the Windows one — see the iteration 6 log and `authoring/CONTEXT.md`'s environment notes. This is a learner decision, not an authoring one.
 5. Re-run Module 04's timing-sensitive benchmarks if the authoring machine is ever on stable AC power for a full session, and tighten any absolute figures. The ratios are regime-independent and were verified across both; the absolutes are labelled.
@@ -68,6 +68,16 @@ Chapter counts are the tentative counts from each module's landing page; they ch
 ## Session log
 
 Short entries; git history has the details.
+
+- **2026-12-25 · Iteration 8.** Module 08 written in full: 14 chapters (query path, physical layout, indexes, planner, MVCC, isolation, locking, WAL and recovery, replication and failover, pooling, schema design, partitioning and sharding, operations, NoSQL access patterns) and a six-part checkpoint built around one incident with three causes. Added `projects/labs/08-databases`: a Docker Compose stack (PostgreSQL 18.7 primary and replica, PgBouncer 1.26.2, optional Cassandra 5.0), eight Go labs, nine SQL scripts, seven shell drills and a lab guide. pgx v5.13.0 was added to the labs module. Updated the index, knowledge-map concepts, engineering checklist, roadmap outcomes, README and context map.
+
+  Decision: PostgreSQL 18 is the anchor although 19 was released on 2026-11-19. Version 18 has a year of fixes and matches the documentation that Module 07 cites. The index says so, and version-dependent claims name the version.
+
+  Findings that shaped the text: a lookup spends 22 of 301 µs in the executor; the sixth execution of a prepared statement switches to a generic plan that is four times slower; an index-only scan slows down 100× after 5% of the rows change; sequential scans alone cause most serializable failures in a small table; 781 confirmed commits are lost with `synchronous_commit = off`; an immediate replica read is stale 99.7% of the time; PgBouncer makes a saturated read test slower and leaks `SET` between clients.
+
+  Corrections during the work, before they reached a chapter: `random()` in a `WHERE` clause turned key updates into table scans (now a teaching example); the first isolation test hid violations by refilling data; the first failover drill showed no loss, because a replica with paused replay still receives the log; a memory measurement had matched its own shell. The review corrected the opening of the MVCC chapter (an idle transaction that has only read holds the horizon at repeatable read, not at read committed), a retry share, and a rule tagged as guaranteed that the documentation only calls current.
+
+  Validation: `npm run build` and `npm run typecheck` pass without link or anchor warnings; all six diagrams were rendered in a browser; with Go 1.26.6, `go vet` and `gofmt` are clean, `go test -race` passes for `shardlab`, and the seven database programs ran under the race detector without a report. All SQL scripts and shell drills ran to completion. Vendor claims were checked against PostgreSQL 18, PgBouncer, Cassandra 5.0, MySQL 8.4 and AWS documentation. Limits: primary and replica share one machine and disk, so absolute lag and throughput do not carry over, and quorum behaviour is explained but not measured, because Cassandra runs as a single node. The DynamoDB sections rest on documentation only.
 
 - **2026-12-25 · Writing review: corrections in Modules 01–06, Module 07 revised (maintenance).** The learner asked whether the written modules explain things well, and to stay on Go 1.26.6. Checked claims by rerunning labs and recomputing arithmetic, then corrected what failed.
 

@@ -1,6 +1,6 @@
 # Repository context map
 
-Last checked on **2026-10-23**. This is a navigation aid for future sessions, not a
+Last checked on **2026-12-25**. This is a navigation aid for future sessions, not a
 second progress tracker. Start with [AGENTS.md](../AGENTS.md); use
 [STATUS.md](STATUS.md) for live authoring status and next work.
 
@@ -32,7 +32,7 @@ components; it is a proposal, not an existing service.
 | New chapter, project page, or checkpoint | [Style guide](STYLE_GUIDE.md) and the matching file in [templates/](templates/) |
 | Project IDs, purpose, dependencies, definition of done | [Project catalogue](../docs/00-orientation/03-projects.md), then the project's linked module chapter |
 | Go workspace and implementation conventions | [projects/README.md](../projects/README.md), [go.work](../projects/go.work), the affected `go.mod` and project README |
-| Lab commands and required kernel/container flags | The specific chapter and lab source comments; [labs/README.md](../projects/labs/README.md) covers Modules 01–02; [Module 07 lab guide](../projects/labs/07-storage-engines/README.md) covers storage experiments |
+| Lab commands and required kernel/container flags | The specific chapter and lab source comments; [labs/README.md](../projects/labs/README.md) covers Modules 01–02; [Module 07](../projects/labs/07-storage-engines/README.md) and [Module 08](../projects/labs/08-databases/README.md) have their own lab guides |
 | Learner progress or weak areas | [Knowledge map](../docs/00-orientation/08-knowledge-map.md); authoring completion does not mean learner mastery |
 | Design questions to carry forward | [Engineering checklist](../docs/00-orientation/09-engineering-checklist.md) |
 | Capstone direction and phases | [Capstone proposal](../docs/00-orientation/05-capstone.md) |
@@ -40,8 +40,8 @@ components; it is a proposal, not an existing service.
 
 ## State at exploration
 
-Orientation is reviewed. Modules 01–07 are fully drafted with checkpoints and
-self-review notes, awaiting learner review; Modules 08–23 have landing pages
+Orientation is reviewed. Modules 01–08 are fully drafted with checkpoints and
+self-review notes, awaiting learner review; Modules 09–23 have landing pages
 only. Stage-end grand checkpoints are not yet written, apart from the defined
 graduation assessments. Use STATUS for subsequent changes.
 
@@ -54,6 +54,7 @@ graduation assessments. Use STATUS for subsequent changes.
 | [05 Go Concurrency](../docs/05-go-concurrency/index.md) | Ownership, cancellation, bounds/backpressure, pipelines, contention, deadlocks, races, time, shutdown, structured concurrency and testing. Labs: `projects/labs/05-go-concurrency/`; P1.4–P1.5 specified. |
 | [06 Go Production Engineering](../docs/06-go-production/index.md) | Package/API/error/config design, HTTP/gRPC, serialization, pools, resilience, observability, testing, dependencies and release. Labs: `projects/labs/06-go-production/`; P2.1 specified. |
 | [07 Storage Engines](../docs/07-storage-engines/index.md) | Storage budgets, durability protocols, WAL, indexes, B-trees/LSMs, amplification, recovery/backups, reader lifetime and encoding. Ten labs: `projects/labs/07-storage-engines/`; P2.2–P2.4 specified. |
+| [08 Databases](../docs/08-databases/index.md) | PostgreSQL 18 from query path to operations (layout, indexes, planner, MVCC, isolation, locks, WAL, replication, pooling, schema, partitioning), then NoSQL access patterns. Docker-based labs: `projects/labs/08-databases/`. |
 
 Standalone modules currently contain just `README.md` and `go.mod`:
 
@@ -76,25 +77,22 @@ race-clean tests, and failure injection; small chapter labs have a different bar
 ## Next curriculum entry point
 
 When asked to continue authoring, STATUS currently points to
-[08 Databases](../docs/08-databases/index.md). Its 15-entry chapter plan is
-tentative. PostgreSQL is the anchor: query execution, physical layout, indexes,
-planner, MVCC/isolation, locks, WAL/recovery, replication, pooling, modeling,
-partitioning and operations, followed by NoSQL access-pattern reasoning.
+[09 Caching](../docs/09-caching/index.md). Its 9-entry chapter plan is tentative
+and comes with two project pages, P1.6 and P2.5.
 
 Read targeted prerequisites rather than all previous modules:
 
-- [07/04 Indexing](../docs/07-storage-engines/04-indexing.md) and
-  [07/05 B-trees](../docs/07-storage-engines/05-btrees.md) for physical access paths.
-- [07/02 Durability](../docs/07-storage-engines/02-durability-protocols.md),
-  [07/03 WAL](../docs/07-storage-engines/03-write-ahead-log.md) and
-  [07/08 Recovery](../docs/07-storage-engines/08-corruption-and-backups.md) for persistence contracts.
-- [07/09 Engine concurrency](../docs/07-storage-engines/09-engine-concurrency.md)
-  for storage snapshots versus full transaction isolation.
-- [06/09 Pools](../docs/06-go-production/09-connections-and-resources.md),
-  [06/12 Testing](../docs/06-go-production/12-testing-in-go.md) and the
-  [measurement toolkit](../docs/04-go-runtime/11-measurement-toolkit.md) for database experiments.
-
-No Module 08 chapters or learner project implementations were added in iteration 7.
+- [08/01 Query path](../docs/08-databases/01-executing-a-query.md) for what a cache
+  saves, and [08/10 Pooling](../docs/08-databases/10-connection-pooling.md) for what
+  a database does when a cache disappears.
+- [08/09 Replication](../docs/08-databases/09-replication-and-failover.md) and
+  [08/11 Schema design](../docs/08-databases/11-schema-design.md) for stale reads and
+  copies as caches.
+- [08/12 Sharding](../docs/08-databases/12-partitioning-and-sharding.md) for the slot
+  and ring arithmetic that P2.5 reuses.
+- [06/10 Resilience](../docs/06-go-production/10-client-resilience.md) and
+  [05/06 Lock contention](../docs/05-go-concurrency/06-lock-scope-and-contention.md) for
+  stampedes and sharded maps.
 
 ## Verification and environment pitfalls
 
@@ -156,6 +154,17 @@ corrupt dependencies of the selected valid root are errors, not implicit rollbac
 COW checkpoints need metadata for their pinned view; process-local snapshot
 handles do not survive reopen. Creation and checkpoint completion require durable
 namespace publication as well as file contents.
+
+Module 08's labs need Docker: `compose.yaml` there starts PostgreSQL 18.7, a
+replica and PgBouncer on localhost ports 55432, 55433 and 56432, with Cassandra
+behind the `nosql` profile. Run one measurement at a time. Several SQL scripts
+print intended errors, and `isolab` contains transactions that are wrong on
+purpose. Data-race checks pass for all its Go programs, but `go test` covers only
+`shardlab`; the others are measurements that need the database. `failover.sh`
+replaces the lab's replica volume. Keep PostgreSQL claims tied to version 18, and
+rerun the scripts before changing the version. In SQL labs, a volatile function
+such as `random()` in a `WHERE` clause turns a key lookup into a table scan, and
+`VACUUM` cannot run in a multi-statement string.
 
 [The Linux lab image](../projects/labs/linux/Dockerfile) supplies Go and tracing /
 network inspection tools. Module 02 uses Linux build tags, `/proc` and cgroups;
