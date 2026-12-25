@@ -124,11 +124,11 @@ type Sharded struct {
     shards [64]struct {
         mu sync.Mutex
         m  map[string]string
-        _  [40]byte          // pad each shard toward its own cache line (Module 04, Chapter 2)
+        _  [48]byte          // 8 + 8 + 48 = 64: one cache line per shard (Module 04, Chapter 2)
     }
 }
 
-func (s *Sharded) shard(k string) *struct{ mu sync.Mutex; m map[string]string; _ [40]byte } {
+func (s *Sharded) shard(k string) *struct{ mu sync.Mutex; m map[string]string; _ [48]byte } {
     return &s.shards[maphash.String(seed, k)%uint64(len(s.shards))]
 }
 ```
