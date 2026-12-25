@@ -2,7 +2,7 @@
 
 The authoring-side tracker: which modules exist, in what state, and what comes next. Update at the end of every session. The learner-side tracker is `docs/00-orientation/08-knowledge-map.md`.
 
-**Last updated:** 2026-10-23 · **Iteration:** 7 (Module 07)
+**Last updated:** 2026-12-25 · **Iteration:** 7 (Module 07)
 
 ## Status values
 
@@ -25,7 +25,7 @@ The authoring-side tracker: which modules exist, in what state, and what comes n
 | 04 | Go Runtime | draft | 12/12 | 10 measured experiments in `projects/labs/04-go-runtime` (the Go Runtime Lab) | yes | Self-review run 2026-09-19; every number measured on the authoring machine, `-race` and detector-overhead figures in the Linux container; promote to *reviewed* once the learner has worked through it |
 | 05 | Go Concurrency | draft | 12 + 2 project pages + checkpoint | P1.4 P1.5 specified; `projects/{workerpool,ratelimit}` scaffolded; 12 experiments in `projects/labs/05-go-concurrency` | yes | Self-review run 2026-09-30; timing experiments run in the Linux container (Windows `time.Now()` steps ~0.5 ms); promote to *reviewed* once the learner has worked through it |
 | 06 | Go Production Engineering | draft | 14 + project page + checkpoint | P2.1 specified; `projects/flagsvc` scaffolded; 15 experiments in `projects/labs/06-go-production` | yes | Self-review run 2026-10-03; every number measured on the Linux authoring machine (see the session log — a *different* machine from iterations 1–5); promote to *reviewed* once the learner has worked through it |
-| 07 | Storage Engines | draft | 10 + 3 project pages + checkpoint | P2.2 P2.3 P2.4 specified; `projects/{wal,minikv,btree}` scaffolded; 8 labs in `projects/labs/07-storage-engines` | yes | Self-review run 2026-10-14; chapters 13–14 reviewed and corrected 2026-10-23; real I/O/codec measurements distinguished from bounded models; promote to *reviewed* once the learner has worked through it |
+| 07 | Storage Engines | draft | 10 + 3 project pages + checkpoint | P2.2 P2.3 P2.4 specified; `projects/{wal,minikv,btree}` scaffolded; 10 labs in `projects/labs/07-storage-engines` | yes | Self-review run 2026-10-14; chapters 13–14 reviewed and corrected 2026-10-23; chapters 1–10 revised for teaching depth 2026-12-25; real I/O/codec measurements distinguished from bounded models; promote to *reviewed* once the learner has worked through it |
 | 08 | Databases | planned | 0/15 | — | no | |
 | 09 | Caching | planned | 0/9 | P1.6 P2.5 | no | |
 | 10 | Scalability & Load | planned | 0/11 | (P2.5) | no | |
@@ -68,6 +68,14 @@ Chapter counts are the tentative counts from each module's landing page; they ch
 ## Session log
 
 Short entries; git history has the details.
+
+- **2026-12-25 · Writing review: corrections in Modules 01–06, Module 07 revised (maintenance).** The learner asked whether the written modules explain things well, and to stay on Go 1.26.6. Checked claims by rerunning labs and recomputing arithmetic, then corrected what failed.
+
+  Corrections: the peak-factor and queueing arithmetic (01); page tables counted in RSS (02); TCP window, loss and Nagle figures remeasured in the lab container, HTTP/2 window settings and CRIME's target (03); the pacer-goal explanation, GC cost at 2 versus 16 Ps, and the missing Green Tea collector (04); lock-shard padding (05); JSON array streaming, and "protobuf slower than JSON", which was benchmark order and noise (06). In chapter 6.10 the claim that hedging near the median worsens p99.9 came from 450 samples per row. `reslab` now pools 37,500 per row, where p99.9 does not move. The same chapter credited a deadline check that the lab does not contain; the retry budget keeping load under capacity is the actual cause.
+
+  Module 07: chapters 1–10 gained the sections the other modules have (solutions to the predictions, misconceptions, interview perspective), definitions before first use, hand-worked traces, and excerpts from the labs. New material covers outcomes and Module 02 promises that were not met: device behaviour with numbers, failed syncs, lying drives, `mmap`, torn pages, leveled versus tiered costs, a worked B-tree/LSM crossover, and the buffer pool. Added `devlab` (direct reads by queue depth) and `bboltlab` (pages per commit; adds bbolt v1.4.3 to the labs module). Its page counts were checked against `/proc/self/io`.
+
+  Validation: `npm run build` and `npm run typecheck` pass without link or anchor warnings; with Go 1.26.6, `go vet` and `go test -race` pass for Modules 03, 06 and 07. Project pages 11–13 and the checkpoint were not revised. Known and left alone: the unreachable code that vet reports in `heapvsrss`, and `serlab` failing under Go 1.27. Iteration and learner progress are unchanged. Next authoring work remains Module 08 when requested.
 
 - **2026-10-23 · Final two chapter review (maintenance).** Reviewed Module 07's P2.4 B+ tree specification and checkpoint against the authoring guide, prerequisite contracts, Linux synchronization documentation and pinned bbolt source. Clarified durable database creation, batch sequences versus root generations, uncertain commit recovery, corruption versus metadata fallback, root-slot retirement and checkpoint construction from a pinned view. Corrected the checkpoint's snapshot/reopen test and bounded mutable-file copying with dependency-before-completion persistence. Added required project test cases, claim/source links and the runnable encoding command; updated the index, concept structure, engineering questions and context pitfalls.
 

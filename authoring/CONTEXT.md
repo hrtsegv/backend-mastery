@@ -53,7 +53,7 @@ graduation assessments. Use STATUS for subsequent changes.
 | [04 Go Runtime](../docs/04-go-runtime/index.md) | Layout, escape, GC, scheduler, channels, synchronization, memory model, dispatch, context, measurement. Labs: `projects/labs/04-go-runtime/`. |
 | [05 Go Concurrency](../docs/05-go-concurrency/index.md) | Ownership, cancellation, bounds/backpressure, pipelines, contention, deadlocks, races, time, shutdown, structured concurrency and testing. Labs: `projects/labs/05-go-concurrency/`; P1.4–P1.5 specified. |
 | [06 Go Production Engineering](../docs/06-go-production/index.md) | Package/API/error/config design, HTTP/gRPC, serialization, pools, resilience, observability, testing, dependencies and release. Labs: `projects/labs/06-go-production/`; P2.1 specified. |
-| [07 Storage Engines](../docs/07-storage-engines/index.md) | Storage budgets, durability protocols, WAL, indexes, B-trees/LSMs, amplification, recovery/backups, reader lifetime and encoding. Eight labs: `projects/labs/07-storage-engines/`; P2.2–P2.4 specified. |
+| [07 Storage Engines](../docs/07-storage-engines/index.md) | Storage budgets, durability protocols, WAL, indexes, B-trees/LSMs, amplification, recovery/backups, reader lifetime and encoding. Ten labs: `projects/labs/07-storage-engines/`; P2.2–P2.4 specified. |
 
 Standalone modules currently contain just `README.md` and `go.mod`:
 
@@ -111,6 +111,15 @@ and should be fixed. A previous build failed because YAML descriptions contained
 an unquoted `: `, and an earlier wrapper hid the real nonzero exit code. See the
 iteration 6 log before trusting historical validation claims.
 
+The learner has chosen to stay on Go 1.26.6. If a newer Go is installed, prefix
+checks with `GOTOOLCHAIN=go1.26.6`: Go 1.27 turns `jsonv2` on by default, which
+breaks `06-go-production/serlab` for reasons unrelated to the change under test.
+
+Two measurement mistakes have reached published chapters. A tail percentile needs
+many samples beyond it (450 requests cannot support a p99.9). And with the
+`powersave` governor, whichever benchmark runs first looks slow; warm the CPU and
+interleave the candidates before claiming that one is faster.
+
 Go checks must name a module or run inside one. A blanket race run over all labs
 is expected to report teaching examples:
 
@@ -134,8 +143,9 @@ files in `06-go-production/grpclab/orderpb/` are committed intentionally. Edit
 `order.proto` and follow the generation command in `grpclab/main.go` when the
 schema changes, rather than editing generated Go files by hand.
 
-Module 07's eight labs should pass under `-race`; they are not deliberate race
-exercises. `wallab` is a bounded codec, and `crashlab`, `amplab`, `indexlab` and
+Module 07's ten labs should pass under `-race`; they are not deliberate race
+exercises. `devlab` (direct device reads) and `bboltlab` (pages per bbolt commit)
+are real measurements. `wallab` is a bounded codec, and `crashlab`, `amplab`, `indexlab` and
 `versionlab` use explicitly limited models. Their results do not validate a real
 storage engine or hardware power-loss survival. Tail repair assumes an intact
 durable prefix followed by interrupted append; arbitrary loss of acknowledged
