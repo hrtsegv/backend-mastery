@@ -144,7 +144,7 @@ Predict, then change:
 
 ## Solution to the prediction
 
-After `make` alone: **RSS grows by about 2 MiB** (page tables and bookkeeping), not 1 GiB. After touching every 4 KiB: **RSS grows by 1 GiB**, in 262,144 minor faults taking **about 0.9 seconds** (~3.4 µs each, dominated by zeroing). With 100 MiB live at default settings: **RSS ≈ 200 MB**, because `GOGC=100` lets the heap double before each collection; `GOGC=400` would make it ~500 MB.
+After `make` alone: **RSS grows by about 2 MiB** (the runtime's own metadata for the new heap; page tables are not counted in RSS), not 1 GiB. After touching every 4 KiB: **RSS grows by 1 GiB**, in 262,144 minor faults taking **about 0.9 seconds** (~3.4 µs each, dominated by zeroing). With 100 MiB live at default settings: **RSS ≈ 200 MB**, because `GOGC=100` lets the heap double before each collection; `GOGC=400` would make it ~500 MB.
 
 ## Summary
 
