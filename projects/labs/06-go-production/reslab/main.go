@@ -161,6 +161,7 @@ type breaker struct {
 	openedAt    time.Time
 	cooldown    time.Duration
 	rejected    atomic.Int64
+	rejectedOK  atomic.Int64 // rejected while the dependency was healthy
 	transitions atomic.Int64
 }
 
@@ -270,6 +271,9 @@ func doCall(ctx context.Context, d *dep, s strategy, bud *budgetLimiter, br *bre
 	}
 	for attempt := 1; ; attempt++ {
 		if br != nil && !br.allow() {
+			if !d.failing.Load() {
+				br.rejectedOK.Add(1)
+			}
 			return false // the breaker rejects without calling
 		}
 		bud.attempt()
@@ -332,48 +336,66 @@ func hedged(ctx context.Context, d *dep, delay time.Duration, r *run) result {
 // hedgingTradeoff measures hedging where it belongs: no fault, plenty of
 // headroom, and a dependency with a latency tail. The question is what each
 // hedge delay buys at the tail and what it costs in load.
+//
+// p99.9 needs a large sample: one 3s trial at 150 rps has 450 requests, so its
+// p99.9 is the second-slowest request and moves by chance. Independent
+// dependencies run side by side and their latencies are pooled.
 func hedgingTradeoff() {
 	fmt.Println()
-	fmt.Println("hedging against a healthy dependency with a 5% tail at 100ms, 150 rps:")
+	const rate, dur, replicas = 150, 25 * time.Second, 10
+	fmt.Printf("hedging against a healthy dependency with a 5%% tail at 100ms, %d rps;\n", rate)
+	fmt.Printf("%d independent %s runs pooled per row:\n", replicas, dur)
 	fmt.Printf("  %-18s %8s %8s %9s %9s\n", "hedge delay", "p50", "p99", "p99.9", "dep load")
 
-	for _, delay := range []time.Duration{0, 80 * time.Millisecond, 25 * time.Millisecond, 11 * time.Millisecond} {
-		d := newDep(0)
-		r := &run{perSecond: map[int]*[2]int64{}}
-		bud := &budgetLimiter{}
-
-		const rate, dur = 150, 3 * time.Second
-		start := time.Now()
-		tick := time.NewTicker(time.Second / rate)
-		var wg sync.WaitGroup
-		for time.Since(start) < dur {
-			<-tick.C
-			wg.Add(1)
-			go func() {
-				defer wg.Done()
-				ctx, cancel := context.WithTimeout(context.Background(), callerBudget)
-				defer cancel()
-				t0 := time.Now()
-				ok := doCall(ctx, d, strategy{attempts: 1, backoff: fixed(0), hedgeAt: delay}, bud, nil, r)
-				r.sent.Add(1)
-				r.record(0, time.Since(t0), ok)
-			}()
+	delays := []time.Duration{0, 80 * time.Millisecond, 25 * time.Millisecond, 11 * time.Millisecond}
+	runs := make([]*run, len(delays))
+	received := make([]atomic.Int64, len(delays))
+	var wg sync.WaitGroup
+	for i, delay := range delays {
+		runs[i] = &run{perSecond: map[int]*[2]int64{}}
+		for range replicas {
+			wg.Go(func() {
+				received[i].Add(hedgeRun(runs[i], delay, rate, dur))
+			})
 		}
-		wg.Wait()
-		tick.Stop()
+	}
+	wg.Wait()
 
-		label := "none"
+	for i, delay := range delays {
+		r, label := runs[i], "none"
 		if delay > 0 {
 			label = delay.String()
 		}
 		fmt.Printf("  %-18s %8s %8s %9s %8.2fx\n", label,
 			r.pct(0.5).Round(time.Millisecond), r.pct(0.99).Round(time.Millisecond),
-			r.pct(0.999).Round(time.Millisecond), float64(d.received.Load())/float64(r.sent.Load()))
+			r.pct(0.999).Round(time.Millisecond), float64(received[i].Load())/float64(r.sent.Load()))
 	}
 	fmt.Println("  A hedge just above the tail costs ~5% extra load and removes most of the tail.")
-	fmt.Println("  Hedging closer to the median triggers on far more requests, improves p99")
-	fmt.Println("  further, and makes p99.9 worse, because the extra load lands on the same")
-	fmt.Println("  dependency it is trying to out-run.")
+	fmt.Println("  Hedging closer to the median triggers on more requests and improves p99 further.")
+	fmt.Println("  p99.9 does not move: both copies are slow for 5% x 5% = 0.25% of requests,")
+	fmt.Println("  which is more than 0.1%, so a single hedge cannot reach that percentile.")
+}
+
+// hedgeRun drives one dependency at a fixed rate, records into r, and returns
+// how many calls the dependency received.
+func hedgeRun(r *run, delay time.Duration, rate int, dur time.Duration) int64 {
+	d, bud := newDep(0), &budgetLimiter{}
+	tick := time.NewTicker(time.Second / time.Duration(rate))
+	defer tick.Stop()
+	var wg sync.WaitGroup
+	for start := time.Now(); time.Since(start) < dur; {
+		<-tick.C
+		wg.Go(func() {
+			ctx, cancel := context.WithTimeout(context.Background(), callerBudget)
+			defer cancel()
+			t0 := time.Now()
+			ok := doCall(ctx, d, strategy{attempts: 1, backoff: fixed(0), hedgeAt: delay}, bud, nil, r)
+			r.sent.Add(1)
+			r.record(0, time.Since(t0), ok)
+		})
+	}
+	wg.Wait()
+	return d.received.Load()
 }
 
 // ------------------------------------------------------------------- the trial
@@ -473,7 +495,8 @@ func main() {
 			extra += fmt.Sprintf(" budget denied %d", bud.denied.Load())
 		}
 		if br != nil {
-			extra += fmt.Sprintf(" breaker rejected %d, %d transitions", br.rejected.Load(), br.transitions.Load())
+			extra += fmt.Sprintf(" breaker rejected %d (%d while healthy), %d transitions",
+				br.rejected.Load(), br.rejectedOK.Load(), br.transitions.Load())
 		}
 		fmt.Printf("%-30s %6.1f%% %7s %8s %7.2fx %8d %9s%s\n",
 			s.name, succ, r.pct(0.5).Round(time.Millisecond), r.pct(0.99).Round(time.Millisecond),
