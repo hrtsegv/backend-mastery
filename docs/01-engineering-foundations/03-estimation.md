@@ -5,7 +5,7 @@ description: Turning requirements into numbers and numbers into constraints — 
 
 # Estimation
 
-A capacity plan says the ingestion service needs 14 instances. It has three significant figures and a spreadsheet behind it. It is wrong by 8×, because the input "events per day" was divided by 86,400 to get events per second, and 80% of the events arrive in a four-hour window in one timezone. The spreadsheet was precise. The assumption was not examined.
+A capacity plan says the ingestion service needs 14 instances. It has three significant figures and a spreadsheet behind it. It is wrong by almost 5×, because the input "events per day" was divided by 86,400 to get events per second, and 80% of the events arrive in a four-hour window in one timezone. (Four hours is a sixth of the day; 0.8 ÷ 1/6 = 4.8.) The spreadsheet was precise. The assumption was not examined.
 
 Estimation is the skill of getting the order of magnitude right, knowing which assumption dominates the answer, and saying how wrong you might be. It is used in every design review, every capacity plan, every incident ("is 40k connections a lot?"), and every system-design interview. This chapter gives you the method, the constants, and enough worked examples to make it reflexive.
 
