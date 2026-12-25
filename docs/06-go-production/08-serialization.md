@@ -57,18 +57,21 @@ Note the error bars on the sub-microsecond marshal benchmarks: ±60% and ±57%. 
 
 A detail worth noticing: protobuf decoding makes **more** allocations than JSON (6,011 against 5,017) and is still 5× faster. Allocation count is not the cost model here; JSON's cost is scanning bytes, validating UTF-8, matching field names against struct tags, and converting numbers through strings. Protobuf reads a tag, learns the type and length, and copies.
 
-**2. How you call the encoder outweighs which encoder you call.** The same protobuf data, marshalled as one message with a repeated field, costs **129 µs and 1 allocation**. Marshalled as a thousand messages framed by hand: **243 µs and 1,019 allocations** — *slower than JSON*. A team that migrated to protobuf and wrote the second loop would measure a regression and conclude protobuf is slow.
+**2. How you call the encoder outweighs which encoder you call.** The same protobuf data, marshalled as one message with a repeated field, costs **129 µs and 1 allocation**. Marshalled as a thousand messages framed by hand: **243 µs and 1,019 allocations** — *no faster than JSON*. The error bars on those two rows overlap, so a second run alternated the benchmarks on a warmed-up machine: JSON took 338 µs, hand-framed protobuf 346 µs and the single batch 210 µs. A team that migrated to protobuf and wrote the second loop would measure no gain at all and conclude the format makes no difference.
 
 The generalization covers most real serialization wins: one pass and one buffer beat N passes and N buffers, in any format. `json.Encoder` writing straight to the `ResponseWriter` avoids materializing the whole response; `proto.MarshalOptions{}.MarshalAppend(buf, m)` reuses a buffer across calls; a `sync.Pool` of buffers removes the allocation entirely ([Module 04, chapter 7](../04-go-runtime/07-sync-internals.md) measured `sync.Pool` at 67× for exactly this).
 
 **3. Streaming is a memory decision, not a CPU decision.** The streaming decoder is **9% slower** than `json.Unmarshal` (1.551 ms against 1.418 ms) and makes more allocations. What it buys is in the B/op column: `ReadAll` then `Unmarshal` costs **404 KiB** against the streamed **270 KiB**, because it holds the entire document *and* the parsed result simultaneously.
 
-For an 86 KB document that difference is unremarkable. The reason it matters is that it scales with input: a 100 MB upload decoded with `io.ReadAll` costs 100 MB of heap *per concurrent request*, and 200 concurrent requests is 20 GB. This is Chapter 1's unbounded-in-flight problem wearing a different hat, and the fix is the same two lines — a `MaxBytesReader` bound and a decoder that streams:
+For an 86 KB document that difference is unremarkable. The reason it matters is that it scales with input: a 100 MB upload decoded with `io.ReadAll` costs 100 MB of heap *per concurrent request*, and 200 concurrent requests is 20 GB. This is Chapter 1's unbounded-in-flight problem wearing a different hat, and the fix is a `MaxBytesReader` bound plus a decoder that streams. For a body that is one JSON array:
 
 ```go
 dec := json.NewDecoder(http.MaxBytesReader(w, r.Body, 10<<20))
 dec.DisallowUnknownFields()
-for dec.More() {            // process as they arrive; never hold the whole document
+if _, err := dec.Token(); err != nil { // consume the opening '['
+    return err
+}
+for dec.More() {                       // process as they arrive; never hold the whole document
     var item Item
     if err := dec.Decode(&item); err != nil {
         return err
@@ -77,7 +80,12 @@ for dec.More() {            // process as they arrive; never hold the whole docu
         return err
     }
 }
+if _, err := dec.Token(); err != nil { // the closing ']': a truncated body fails here
+    return err
+}
 ```
+
+The two `Token` calls matter. Without the first, `Decode` tries to put the whole array into one `Item` and fails. For newline-delimited JSON, where the body is a sequence of separate values, drop both.
 
 **4. Parse only what you use.** A gateway that routes on one field and passes the rest through:
 
@@ -133,7 +141,7 @@ Where other formats fit, briefly and honestly. **msgpack** and **CBOR** are self
 
 ## Experiment
 
-The claims under test: *protobuf is ~3× smaller, ~1.6× faster to encode and ~5× faster to decode; a hand-written encoder beats `encoding/json`; framing a thousand messages by hand is slower than JSON; streaming costs CPU and saves memory; `RawMessage` is 1.5× cheaper; and the jsonv2 experiment speeds up v1 code.*
+The claims under test: *protobuf is ~3× smaller, ~1.6× faster to encode and ~5× faster to decode; a hand-written encoder beats `encoding/json`; framing a thousand messages by hand gives up protobuf's encoding advantage; streaming costs CPU and saves memory; `RawMessage` is 1.5× cheaper; and the jsonv2 experiment speeds up v1 code.*
 
 ```bash
 cd projects
@@ -164,7 +172,7 @@ Predict, then measure:
 ## Common misconceptions
 
 - **"JSON is slow, so switch to protobuf."** Encoding is ~1.6× apart; decoding is ~5×. If serialization is under 10% of your CPU — the common case — a migration buys a rounding error for the cost of a schema, codegen and a cross-service rollout.
-- **"Protobuf is always faster."** Measured: a thousand messages framed by hand cost 243 µs and 1,019 allocations against JSON's 203 µs and 2. How you call the encoder outweighs which encoder you call.
+- **"Protobuf is always faster."** Measured: a thousand messages framed by hand took as long to encode as JSON (346 µs against 338 µs, interleaved) with 1,019 allocations against 2. How you call the encoder outweighs which encoder you call.
 - **"Streaming is faster."** It is 9% *slower* in CPU. It exists to bound memory — 270 KiB against 404 KiB here, and the difference scales with document size.
 - **"Fewer allocations means faster."** Protobuf decoding makes 20% more allocations than JSON and is 5× faster.
 - **"`map[string]any` is a reasonable default when the schema is flexible."** 1.5× the time, 2.8× the allocations, and no compile-time checking. Prefer a narrow struct, or `RawMessage` if you truly do not care.
@@ -173,18 +181,18 @@ Predict, then measure:
 
 ## Interview perspective
 
-"How would you make this endpoint faster?" invites a format answer; the stronger move is to ask what fraction of CPU serialization is, and to do the arithmetic out loud — 5,000 requests/s at 15 µs is 7.5% of a core, so the answer is elsewhere. Knowing that decode is ~5× apart while encode is ~1.6× shows you have measured rather than read. The highest-value specific is the memory one: that `io.ReadAll` plus `Unmarshal` costs the document size per concurrent request, and that a bound plus a streaming decoder fixes it in two lines — that connects serialization to the capacity story from Chapter 1. Mentioning that `encoding/json` has a second implementation behind a build flag that roughly halves decode time is current and checkable. Weak answers propose a format migration with no measurement, or claim streaming is a performance optimization.
+"How would you make this endpoint faster?" invites a format answer; the stronger move is to ask what fraction of CPU serialization is, and to do the arithmetic out loud — 5,000 requests/s at 15 µs is 7.5% of a core, so the answer is elsewhere. Knowing that decode is ~5× apart while encode is ~1.6× shows you have measured rather than read. The highest-value specific is the memory one: that `io.ReadAll` plus `Unmarshal` costs the document size per concurrent request, and that a bound plus a streaming decoder fixes it — that connects serialization to the capacity story from Chapter 1. Mentioning that `encoding/json` has a second implementation behind a build flag that roughly halves decode time is current and checkable. Weak answers propose a format migration with no measurement, or claim streaming is a performance optimization.
 
 ## Solution to the prediction
 
 (1) **3.08×** smaller for one order (80 vs 26 bytes), 2.81× for a thousand. (2) Encode is close: **~1.6×** for the thousand (203 µs vs 129 µs), and the one-order comparison is too noisy (±60%) to quote a ratio. (3) Decode is the real gap: **5×** for the thousand (1.418 ms vs 286 µs), ~6× for one. (4) Yes — a hand-written encoder is **95 ns against `encoding/json`'s 908 ns**, which is how much of JSON's cost is reflection and name matching (the comparison is noisy at this scale, and the direction is not in doubt).
 
-(5) **No** — the streaming decoder is **9% slower** (1.551 ms vs 1.418 ms) and allocates more. Its benefit is memory: 270 KiB against `ReadAll`'s 404 KiB. (6) **No** — a thousand hand-framed protobuf messages cost **243 µs and 1,019 allocations**, slower than JSON's 203 µs and 2.
+(5) **No** — the streaming decoder is **9% slower** (1.551 ms vs 1.418 ms) and allocates more. Its benefit is memory: 270 KiB against `ReadAll`'s 404 KiB. (6) **No** — a thousand hand-framed protobuf messages encode **no faster than JSON** (346 µs against 338 µs, interleaved) and make 1,019 allocations against 2.
 
 ## Summary
 
 - Decoding is where formats differ (≈5×); encoding is close (≈1.6×). Serialization matters when it is a measurable share of CPU, and the arithmetic usually settles it in a minute.
-- How you call the encoder outweighs which encoder you call: the same protobuf data was 129 µs and 1 allocation as one batch, 243 µs and 1,019 hand-framed — slower than JSON.
+- How you call the encoder outweighs which encoder you call: the same protobuf data was 129 µs and 1 allocation as one batch, 243 µs and 1,019 hand-framed — no faster than JSON.
 - Streaming costs ~9% CPU and bounds memory; `ReadAll` plus `Unmarshal` holds the document *and* the parse, which is Chapter 1's unbounded-in-flight problem per concurrent request.
 - Parse only what you read: `RawMessage` is 1.5× cheaper than full parsing, and `map[string]any` costs 1.5× the time and 2.8× the allocations of a struct.
 - Allocation count is not a cost model: protobuf decoding allocates 20% more than JSON and is 5× faster.
