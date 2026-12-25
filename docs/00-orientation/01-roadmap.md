@@ -168,6 +168,8 @@ By the end you should be able to:
 - Explain MVCC visibility, why bloat happens, and what vacuum and wraparound are.
 - Name the anomaly a given isolation level permits and choose an isolation level from requirements.
 - Explain replication lag anomalies and design reads accordingly.
+- Explain how a failover loses data or produces two primaries, and what prevents it.
+- Size connection pools for a whole fleet, and change a large table without stopping the service.
 - Model data for a wide-column or key-value store from access patterns, and justify SQL vs. NoSQL for a case.
 
 Projects: none new (the durable job queue in 14 uses `SELECT ... FOR UPDATE SKIP LOCKED`). Source reading: PostgreSQL MVCC visibility (`HeapTupleSatisfiesMVCC`) or the lock manager; `pgx` pool. Checkpoint: slow query + lock contention + replication lag incident.

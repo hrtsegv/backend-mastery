@@ -108,6 +108,28 @@ This list grows. Each module adds the questions it teaches you to ask (marked wi
 - Does this encoding preserve the comparator's order, and does its size include indexes, restart arrays, filters and checksums? *(07)*
 - Does this checkpoint capture matching metadata and data at a bounded sequence, persist dependencies before completion, and restore independently? Does the backup live outside the source device's failure domain? *(07)*
 
+## Databases
+
+- How many queries, round trips and commits does this request need? Does the number grow with the size of a list? *(08)*
+- For each important query: how many index entries and pages are read per row returned? *(08)*
+- Where do the estimated and actual row counts first differ in this plan? Would the plan change for the largest tenant, or as a generic plan? *(08)*
+- What does this index cost each write, and does it end HOT updates for a column that changes often? *(08)*
+- Which rule must hold when two of these transactions run at the same time? Which constraint, lock or isolation level enforces it? *(08)*
+- Is every serializable or deadlock-prone transaction retried as a whole, and free of effects outside the database? *(08)*
+- What is the longest transaction that can be open here, and what is it waiting for? Can it be waiting for something outside the database? *(08)*
+- Does this migration set `lock_timeout` and retry? Which lock does it take, and does it scan or rewrite the table while holding it? *(08, 21)*
+- Is a job that can run twice safe to run twice? *(08, 14)*
+- If the connection breaks during `COMMIT`, how does the client find out what happened? *(08)*
+- How old may the data be for each read that goes to a replica, and is the lag checked before traffic is moved there? *(08, 12)*
+- On failover: how much confirmed data can be lost, and what makes the old primary unable to accept writes? *(08, 13)*
+- What is the sum of all connection pools, including a deployment, and how many active connections does the database handle well? *(08)*
+- Does any code depend on session state that a pooler in transaction mode would break? *(08)*
+- Which limit stops a forgotten replication slot from filling the primary's disk? *(08)*
+- When was a backup last restored, and how long did it take? *(07, 08)*
+- Is the partition or shard key in nearly every query? What happens when one key becomes very large or very popular? *(08, 10)*
+- Can two clocks disagree about which write came last, and does the store resolve conflicts by timestamp? *(08, 11)*
+- Which question can this data model not answer, and who will ask it? *(08)*
+
 ## Concurrency
 
 - Who starts this goroutine, who stops it, and who waits for it? *(05)*
