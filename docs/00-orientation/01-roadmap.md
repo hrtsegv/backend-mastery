@@ -179,28 +179,31 @@ Projects: none new (the durable job queue in 14 uses `SELECT ... FOR UPDATE SKIP
 Why caching exists (locality, working sets, hit-ratio economics), cache placement, cache-aside/read-through/write-through/write-back and their consistency implications, invalidation as the fundamental problem, eviction (LRU, LFU, ARC, W-TinyLFU, sampled), failure modes (stampedes, hot keys, thundering herds, negative caching, cache warming, load-bearing caches), distributed caches (Redis and Memcached internals), and when caching makes a system worse.
 
 By the end you should be able to:
-- Compute the latency and load impact of a cache from a hit ratio and explain why the last few percent of hit rate matter most.
-- Explain the race between a database write and a cache set, and the options for handling it.
+- Compute the latency and load impact of a cache from a hit ratio, and the hit ratio from request rate and TTL; explain why the last few percent matter most.
+- Explain the race between a database write and a cache set, and prevent it with leases or versions.
+- Say for each strategy when a write is finished and what a crash loses.
 - Choose an eviction policy from workload shape and explain W-TinyLFU's admission idea.
-- Design against stampedes and hot keys (single-flight, probabilistic early expiry, replication, local tiers).
-- Explain what happens when a load-bearing cache restarts cold, and design for it.
+- Design against stampedes and hot keys (single-flight, probabilistic early expiry, old values, local tiers), and explain why more shards do not help.
+- Explain why a system can stay down after a load-bearing cache restarts cold, and design for it.
+- Explain what Redis's single command thread, persistence options and failover mean for your data.
 - Argue when *not* to cache.
 
-Projects: **P1.6** in-memory cache (sharded, TTL, eviction, single-flight, memory-bounded); **P2.5** distributed cache (with consistent hashing from 10). Source reading: `singleflight`; Ristretto/otter admission; Redis eviction sampling. Checkpoint: cache stampede during deploy; hot key incident.
+Projects: [**P1.6** in-memory cache](../09-caching/10-project-in-memory-cache.md) (sharded, TTL, eviction, single-flight, memory-bounded); [**P2.5** distributed cache](../09-caching/11-project-distributed-cache.md) (membership changes are completed with 10). Source reading: `singleflight`; otter; Redis eviction sampling. Checkpoint: cache stampede during deploy; hot key incident.
 
 ### 10 · Scalability & Load — *M*
 
 Reasoning quantitatively about load: queueing theory for engineers (utilization vs. latency, the knee, variance), capacity planning, bottleneck analysis (USE, Amdahl, Universal Scalability Law), horizontal vs. vertical scaling, partitioning and sharding, consistent and rendezvous hashing, load balancing algorithms, backpressure and flow control, rate limiting and admission control, load shedding, metastable failures and retry storms.
 
 By the end you should be able to:
-- Predict how latency changes as utilization goes from 50% to 90% and explain why.
+- Predict how latency changes as utilization goes from 50% to 90%, and how variance and the number of servers change the answer.
 - Produce a capacity plan from requirements with headroom and growth, and defend it.
 - Find the bottleneck in a described system and explain why adding instances will not help.
-- Choose a shard key and explain the hot-partition and resharding consequences.
-- Explain consistent hashing with virtual nodes and bounded loads.
-- Design admission control and load shedding so a system degrades instead of collapsing.
+- Choose a shard key by the share of its hottest value, and explain the resharding consequences.
+- Explain consistent hashing with virtual nodes and bounded loads, know the alternatives, and change a group of nodes under load.
+- Design backpressure, distributed rate limits, admission control and load shedding so a system degrades instead of collapsing.
+- Calculate the hidden capacity of a system with retries, and bring it back from a metastable failure.
 
-Projects: the distributed cache (**P2.5**) is finished here. Checkpoint: capacity planning; "the system will not recover after the outage" (metastability) scenario.
+Projects: the [distributed cache](../09-caching/11-project-distributed-cache.md) (**P2.5**) is finished here. Design exercise: a distributed rate limiter at three scales. Checkpoint: capacity planning; "the system will not recover after the outage" (metastability) scenario.
 
 ---
 
@@ -213,14 +216,18 @@ Goal: design distributed systems from principles rather than copied patterns —
 What is different when there is more than one machine: partial failure, failure models, timeouts as the only failure detector, physical and logical time (Lamport, vector clocks, HLC), causality, delivery semantics and the exactly-once myth, retries and idempotency as a distributed protocol, failure detection and membership (heartbeats, phi-accrual, SWIM), partitions and split brain, CAP/PACELC as stated versus as misquoted, designing for partial failure end to end.
 
 By the end you should be able to:
+- Give a call its third result, "unknown", and carry it through code, data model and user interface.
 - Explain why you cannot distinguish a slow node from a dead one and what that forces on every design.
+- Say which uses of a clock are safe across machines, and what hybrid clocks and commit wait add.
 - Order events with Lamport and vector clocks and explain what each can and cannot tell you.
 - Explain why exactly-once delivery is impossible and what "effectively once" requires.
 - Design an idempotent operation and a deduplication window with explicit bounds.
-- Explain phi-accrual failure detection and the cost of false positives.
+- Design retries, deadlines and keys for a whole chain of services as one protocol.
+- Explain phi-accrual failure detection, SWIM and the cost of false positives.
+- Explain why heartbeats and majorities of heartbeats produce two leaders, and what votes, terms and fencing change.
 - State what CAP actually says and why PACELC is the more useful framing.
 
-Projects: **P2.6** service discovery with health checking and failure detection. Checkpoint: duplicate side effects; flapping node; clock-ordering exercise.
+Projects: [**P2.6**](../11-distributed-foundations/11-project-service-discovery.md) service discovery with health checking and failure detection. Checkpoint: duplicate side effects; a cluster whose failure detector does the damage; clock-ordering exercise; review of a leader lock.
 
 ### 12 · Replication & Consistency — *L*
 
@@ -229,12 +236,15 @@ Why replicate and what it costs; single-leader, multi-leader, leaderless topolog
 By the end you should be able to:
 - Place a system on the consistency-model map and say what a client can observe.
 - Explain why quorum reads and writes alone do not give linearizability.
+- Say which confirmed writes a failover can lose, from the way they were confirmed and the servers that it asks.
+- Name the four session guarantees and implement them with positions.
 - Explain the difference between serializability and linearizability, and what strict serializability adds.
 - Check a small history for linearizability by hand and with a checker.
-- Explain why a lease-based leader without fencing loses data, with a timeline.
+- Explain why a lease-based leader without fencing loses data, with a timeline, and when even a fencing token repeats.
+- Choose a merge rule for concurrent changes, and name the rules that no merge can keep.
 - Choose a replication strategy from durability, latency, and consistency requirements.
 
-Projects: **P3.1** replicated KV store (async → sync → quorum) with a linearizability checker. Source reading: etcd's linearizable read path; a Jepsen analysis. Checkpoint: identify anomalies from histories; failover data-loss scenario.
+Projects: [**P3.1**](../12-replication-and-consistency/12-project-replicated-kv.md) replicated KV store (asynchronous, one follower, all followers) with a linearizability checker. Source reading: etcd's linearizable read path; a Jepsen analysis. Checkpoint: classify histories; a failover that loses confirmed orders; complaints about a quorum store; review of a replica router.
 
 ### 13 · Consensus & Coordination — *XL*
 
@@ -246,23 +256,29 @@ By the end you should be able to:
 - Explain linearizable reads under Raft (ReadIndex vs. lease reads) and the clock assumption in the latter.
 - Explain why a distributed lock needs fencing tokens and design a lock service that provides them.
 - Compare 2PC, sagas, and consensus-based transactions on failure behavior.
+- Judge from the logs of several servers whether a state is normal or proves an error.
+- Design a saga with its six protections, and say which promises it can't keep.
+- Decide for a single writer between an overlap and a gap, and bound either.
 - Implement Raft and make it pass a deterministic simulation test suite.
 
-Projects: **P3.2** Raft; **P3.3** distributed lock/lease service on Raft; **P3.4** distributed scheduler. Source reading: `etcd/raft` step functions; `hashicorp/raft`. Checkpoint: Raft trace analysis; lock-with-fencing scenario.
+Projects: [**P3.2**](../13-consensus-and-coordination/13-project-raft.md) Raft, with a finished simulator; [**P3.3**](../13-consensus-and-coordination/14-project-lock-service.md) distributed lock/lease service on Raft; [**P3.4**](../13-consensus-and-coordination/15-project-scheduler.md) distributed scheduler. Source reading: `etcd/raft` step functions; `hashicorp/raft`. Checkpoint: nine states of a cluster; a lock with two owners; stuck transactions and broken sagas; review of Raft code.
 
 ### 14 · Messaging & Event-Driven Systems — *L*
 
-Why asynchronous; queues vs. streams vs. pub/sub; log-based brokers in depth (partitions, offsets, segments, retention, compaction, ISR replication, acks, idempotent producers, transactions); consumers and rebalancing; delivery guarantees end to end; retries, DLQs, poison messages; backpressure and flow control; the dual-write problem, transactional outbox, CDC; event sourcing and CQRS; event schema evolution; stream processing (state, windows, watermarks, checkpoints, reprocessing).
+Why asynchronous, and what it costs; queues vs. streams vs. pub/sub; log-based brokers in depth (segments, sparse index, batches, retention, compaction); replication in the broker (ISR, `acks`, high watermark, epochs, confirmed vs. on disk); idempotent producers, transactions and their boundary; consumers (groups, positions, keys, parallel work); rebalancing; retries, dead letters and order; lag, retention and backpressure; the dual-write problem, transactional outbox, CDC and inbox; event sourcing and CQRS; event schema evolution; stream processing (state, windows, watermarks, checkpoints, reprocessing).
 
 By the end you should be able to:
 - Explain what Kafka's "exactly-once" actually covers and what the application must still do.
+- Say what a broker's confirmation means, and which settings of topic and producer make it true.
 - Explain how partitions bound parallelism and ordering, and design keys accordingly.
+- Say in order what happens when a consumer dies in the middle of a batch.
 - Explain a consumer-group rebalance and why it is an outage in disguise.
 - Design retry, DLQ, and ordering handling without losing or reordering messages silently.
 - Explain the dual-write problem and implement the outbox pattern correctly.
+- Compute results by event time, and prove that crashes don't change them.
 - Decide between Kafka, NATS, RabbitMQ, and SQS mental models from constraints.
 
-Projects: **P2.7** durable job queue; **P3.5** event processing system. Source reading: Kafka log segments/index; NATS JetStream; a Go consumer-group implementation. Checkpoint: duplicate payments; rebalancing storm; lag incident.
+Projects: **P2.7** durable job queue; **P3.5** event processing system. Source reading: Kafka log segments/index; NATS JetStream; a Go consumer-group implementation. Checkpoint: duplicate and missing payments; rebalancing storm; a dead letter queue that destroys the order.
 
 ---
 

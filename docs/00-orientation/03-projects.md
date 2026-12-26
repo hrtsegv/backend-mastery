@@ -53,7 +53,7 @@ Small programs that force you to confront what the standard library normally hid
 | P1.3 | **Connection pool** | 03 | Bounded resources, wait queues and fairness, idle reaping, health checking, leak detection, pool sizing from Little's Law | P1.1 |
 | P1.4 | **Worker pool & pipeline** | 05 | Bounded concurrency, cancellation, error propagation, backpressure, ordered vs. unordered results, graceful shutdown | — |
 | P1.5 | **Rate limiter** | 05 | Token bucket, sliding window, leaky bucket; atomics vs. mutex under contention; burst semantics; clock injection for tests | — |
-| P1.6 | **In-memory cache** | 09 | Sharded maps, TTL, LRU/LFU/W-TinyLFU eviction, single-flight, memory bounding, GC pressure of caches | — |
+| P1.6 | [**In-memory cache**](../09-caching/10-project-in-memory-cache.md) | 09 | Sharded maps, TTL, LRU and TinyLFU, single-flight, deletion during a load, memory bounding, GC pressure of caches | — |
 | Lab | **Go Runtime Lab** (experiments, not a project) | 04 | Escape analysis, GC pacing, scheduler traces, contention profiles — each experiment is a claim plus a measurement | — |
 
 ### Level 2 — Backend infrastructure
@@ -66,9 +66,9 @@ Components that real infrastructure is made of. From here on, projects persist s
 | P2.2 | [**Write-ahead log**](../07-storage-engines/11-project-wal.md) | 07 | Segments, framing, checksums, explicit durability and bounded group commit, conservative tail recovery, checkpoint-driven reclamation | — |
 | P2.3 | [**LSM-tree KV store** (`minikv`)](../07-storage-engines/12-project-minikv.md) | 07 | Atomic batches, SSTables, Bloom filters, multi-level compaction, snapshots, range scans, measured amplification, recovery via P2.2 | P2.2 |
 | P2.4 | [**COW B+ tree**](../07-storage-engines/13-project-btree.md) (recommended, optional) | 07 | Pages, splits/merges, root publication, reader-safe reuse and matched-workload comparison with minikv | — |
-| P2.5 | **Distributed cache** | 09 + 10 | Consistent hashing with virtual nodes, client-side sharding, replication factor, hot-key mitigation, node join/leave and rebalancing | P1.6, P1.3 |
-| P2.6 | **Service discovery & failure detection** | 11 | Registry, heartbeats, phi-accrual failure detection, watch API, client-side load balancing, the false-positive cost | — |
-| P2.7 | **Durable job queue** | 14 | At-least-once delivery, visibility timeouts, retries with backoff, dead-letter queues, per-key ordering, consumer groups; one implementation on P2.2, one on PostgreSQL `SKIP LOCKED` | P2.2 |
+| P2.5 | [**Distributed cache**](../09-caching/11-project-distributed-cache.md) | 09 + 10 | Consistent hashing with virtual nodes, client-side sharding, replication factor, leases, hot-key mitigation, node join/leave and rebalancing | P1.6, P1.3 |
+| P2.6 | [**Service discovery & failure detection**](../11-distributed-foundations/11-project-service-discovery.md) | 11 | Registry, heartbeats, phi-accrual failure detection, watch API, client-side load balancing, the false-positive cost | — |
+| P2.7 | [**Durable job queue**](../14-messaging/14-project-job-queue.md) | 14 | At-least-once delivery, visibility timeouts, retries with backoff, dead-letter queues, per-key ordering, consumer groups as an extension; one implementation on P2.2, one on PostgreSQL `SKIP LOCKED` | P2.2 |
 
 ### Level 3 — Distributed systems
 
@@ -76,11 +76,11 @@ The core mechanisms of distributed systems, built and broken.
 
 | ID | Project | Module | Teaches | Builds on |
 |---|---|---|---|---|
-| P3.1 | **Replicated KV store** | 12 | Leader/follower log shipping; async → sync → quorum; replication lag; failover and lost writes; a linearizability checker that proves what each mode does and does not guarantee | P2.3, P2.6 |
-| P3.2 | **Raft** | 13 | Leader election, log replication, commit index, persistence rules, snapshots, linearizable reads (ReadIndex), pre-vote; passes a deterministic simulation suite | P3.1, P2.2 |
-| P3.3 | **Distributed lock & lease service** | 13 | Leases, sessions, fencing tokens; a demonstration of the data loss that occurs without fencing | P3.2 |
-| P3.4 | **Distributed scheduler** | 13 | Leader-elected single writer, lease-bounded execution, at-least-once with idempotent jobs, partitioned assignment, cron semantics under failure | P3.2 |
-| P3.5 | **Event processing system** | 14 | Partitioned consumers, checkpointing, idempotent sinks, windowed aggregation, rebalancing, reprocessing | P2.7 |
+| P3.1 | [**Replicated KV store**](../12-replication-and-consistency/12-project-replicated-kv.md) | 12 | Leader/follower log shipping; async → sync → quorum; replication lag; failover and lost writes; a linearizability checker that proves what each mode does and does not guarantee | P2.3, P2.6 |
+| P3.2 | [**Raft**](../13-consensus-and-coordination/13-project-raft.md) | 13 | Leader election, log replication, commit index, persistence rules, snapshots, linearizable reads (ReadIndex), pre-vote; passes a deterministic simulation suite | P3.1, P2.2 |
+| P3.3 | [**Distributed lock & lease service**](../13-consensus-and-coordination/14-project-lock-service.md) | 13 | Leases, sessions, fencing tokens; a demonstration of the data loss that occurs without fencing | P3.2 |
+| P3.4 | [**Distributed scheduler**](../13-consensus-and-coordination/15-project-scheduler.md) | 13 | Leader-elected single writer, lease-bounded execution, at-least-once with idempotent jobs, partitioned assignment, cron semantics under failure | P3.2, P3.3 |
+| P3.5 | [**Event processing system**](../14-messaging/15-project-event-processing.md) | 14 | Partitioned consumers, checkpointing, idempotent sinks, windowed aggregation, rebalancing, reprocessing | P2.7 |
 | P3.6 | **Deterministic simulation harness** | 18 | Simulated network, disk, and clock; seed-reproducible failure injection; running P3.2 and P2.3 under it | P3.2, P2.3 |
 
 ### Level 4 — Production-grade systems

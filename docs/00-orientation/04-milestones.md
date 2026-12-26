@@ -20,10 +20,10 @@ A milestone is not "I read the modules". It is a capability, demonstrated by art
 
 ## Grand checkpoints
 
-Each grand checkpoint is written when its stage is complete, so that it tests exactly what was taught. The themes are fixed now so the modules can build toward them:
+Each grand checkpoint is written when its stage is complete, so that it tests exactly what was taught. The themes are fixed now so the modules can build toward them. Those with a link are written:
 
-- **Stage 1:** *A service's p99 latency climbs over an hour after each deploy and recovers on restart. `ss` shows thousands of connections in `CLOSE_WAIT`.* Diagnose from OS and network evidence; explain the mechanism; propose the fix and the test that would have caught it.
-- **Stage 2:** *Memory grows without bound under load; CPU is 40% GC; a goroutine profile shows 80k goroutines blocked on the same channel receive.* Diagnose, explain the runtime behavior, fix, and prove the fix with a benchmark and a test. Then review a flawed PR that introduces a similar bug.
+- **[Stage 1](../03-networking/19-grand-checkpoint-stage-1.md):** *A service's p99 latency climbs over an hour after each deploy and recovers on restart. `ss` shows thousands of connections in `CLOSE_WAIT`.* Diagnose from OS and network evidence; explain the mechanism; propose the fix and the test that would have caught it.
+- **[Stage 2](../06-go-production/17-grand-checkpoint-stage-2.md):** *Memory grows without bound under load; CPU is 40% GC; a goroutine profile shows 80k goroutines blocked on the same channel receive.* Diagnose, explain the runtime behavior, fix, and prove the fix with a benchmark and a test. Then review a flawed PR that introduces a similar bug.
 - **Stage 3:** *A nightly job doubles database latency for everyone; a cache node restarts and the database falls over; a query that was fast last month is now slow.* Three sub-incidents, one investigation each, plus a capacity plan for 10× traffic.
 - **Stage 4:** *Customers report duplicate charges; a replicated store occasionally returns stale values after failover; a consumer group rebalance takes the pipeline down for four minutes.* Find the anomalies in provided histories and logs; explain what guarantee was assumed and what was actually provided; redesign.
 - **Stage 5:** *You operate a service at 100k req/s. p99 goes from 80 ms to 2 s. Nothing was deployed.* Full incident: what you look at first, in what order, and why; what the traces and profiles show; the fix; the postmortem; the tests and alerts that follow.

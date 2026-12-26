@@ -75,6 +75,7 @@ flowchart TB
   M08 --> M21
   M09 -.-> M10
   M09 --> M20
+  M08 --> M11
   M10 --> M11
   M10 --> M16
   M10 --> M17
@@ -111,10 +112,11 @@ flowchart TB
 - **13 → 14:** consumer-group coordination, partition leadership, and the ISR are coordination problems; messaging is placed after consensus for that reason.
 - **15 → 16 → 17 → 18:** see, diagnose, withstand, verify. Observability comes first because the other three consume its signals.
 - **19 → 20:** every system-design case study includes a security section; the threat-modeling vocabulary must already exist.
+- **08 ⇢ 09:** a cache is a replica without a protocol. Invalidation (09) uses commits, replica lag and the outbox from 08, and the question "can the database refill the cache?" needs 08's throughput curve.
 
 ### Safe reorderings
 
-- 09 (Caching) can be read any time after 06.
+- 09 (Caching) can be read any time after 06. It then takes a few things on trust that 08 explains: stale replicas, connection pools, and fixed hash slots.
 - 15 (Observability) can be pulled forward to right after 06 if you want instrumentation earlier; the baseline chapter in 06 is designed to make that unnecessary.
 - 19 (Security) can be read any time after 06 for the authn/authz material; the mTLS and service-identity chapters benefit from 03 and 21.
 - 08's NoSQL chapters can be read after 12 instead of before; the Dynamo-style material is deeper once quorums are understood.
@@ -166,7 +168,7 @@ These ideas are never "done" in one module. Each row is a thread you should be a
 | **Observability** — knowing what a system is doing | 01 experiment hygiene → 04 profiling tools → 06 instrumentation baseline → 15 the discipline → 16/17 diagnosis and incident use → 22 instrumenting the capstone |
 | **Failure** — what breaks, how, and what to do about it | 01 failure-first thinking → 03 network failure taxonomy → 11 partial failure, failure detection → 12 failover and split brain → 17 failure domains, chaos, incidents → 21 deploy-time failure → 23 grand checkpoints |
 | **Estimation** — reasoning with numbers | 01 numbers and estimation → 07 amplification arithmetic → 09 hit-ratio economics → 10 capacity planning → 16 tail-latency math → 20 every case study opens with scale |
-| **Reading source** — learning from real implementations | 01 method → 03 `net/http` → 04 runtime → 06 `database/sql`, `grpc-go` → 07 Pebble/bbolt → 08 PostgreSQL → 09 Redis, Ristretto → 13 etcd/raft → 14 Kafka, NATS → 23 the full index |
+| **Reading source** — learning from real implementations | 01 method → 03 `net/http` → 04 runtime → 06 `database/sql`, `grpc-go` → 07 Pebble/bbolt → 08 PostgreSQL → 09 `singleflight`, Redis, otter → 13 etcd/raft → 14 Kafka, NATS → 23 the full index |
 
 ## Maintaining this graph
 

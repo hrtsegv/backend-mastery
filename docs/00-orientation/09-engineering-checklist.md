@@ -9,7 +9,7 @@ Questions a strong backend engineer asks *automatically* — of a design, of a P
 
 This list grows. Each module adds the questions it teaches you to ask (marked with the module number). Add your own; the ones you add after being burned are the most valuable.
 
-**Last updated:** 2026-10-23 (Module 01–07 questions; storage recovery/checkpoint review).
+**Last updated:** 2026-12-25 (Module 01–09 questions, and those of the Stage 1 and 2 grand checkpoints).
 
 ## Load and capacity
 
@@ -30,6 +30,14 @@ This list grows. Each module adds the questions it teaches you to ask (marked wi
 - What bounds in-flight work here — a deadline, a semaphore, a pool size — and which of them actually engages first? *(06)*
 - Is the connection pool sized from target throughput × query latency, and does `instances × MaxOpenConns` fit under the database's limit with headroom? *(06)*
 - Does a bigger pool solve this, or does it just move the queue into the dependency? *(06)*
+- What does one request cost on each resource, and which one has the smallest ratio of servers to cost? What is the next limit after that one? *(10)*
+- Is this utilization an average over things that can't help each other (partitions, cores, seconds)? What does the busiest one show? *(10)*
+- Which 1% of the requests cause most of the work, and what keeps them from occupying all workers? *(10)*
+- Which factors are in the capacity plan (peak, event, growth, headroom, failure), who owns each one, and which combination is left out? *(10)*
+- How much can the load grow while new capacity is ordered, started and warmed up, and do the running machines cover that? *(10)*
+- What share of the load does the hottest key have, and at what total does it fill one partition? *(08, 10)*
+- Which state, timer or counter in this process would be wrong with ten instances? *(10)*
+- For each queue: throughput × allowed wait? What happens when it is full, and who watches the age of the oldest entry? *(10)*
 
 ## Latency
 
@@ -49,6 +57,8 @@ This list grows. Each module adds the questions it teaches you to ask (marked wi
 - Does every outbound call carry a deadline, and does the deadline come from the caller rather than from a constant someone picked? *(06)*
 - Is the per-attempt timeout above the dependency's measured p99, or near its median? A timeout near healthy latency converts a slowdown into a dial storm. *(06)*
 - Is latency recorded per outcome? An undifferentiated percentile improves during an outage when failing is cheaper than succeeding. *(06)*
+- How many times does one request cross between regions, one after the other? Could the computation move instead of the data? *(12)*
+- Which regions form the majority, and what is the round trip to the *nearest* one, today and when it fails? *(12)*
 
 ## Failure
 
@@ -72,7 +82,31 @@ This list grows. Each module adds the questions it teaches you to ask (marked wi
 - What multiple of normal load does our retry policy deliver to a dependency that is failing, and what bounds it fleet-wide — a budget, or only a per-request cap? *(06)*
 - Does a circuit breaker here reject requests that would have succeeded? Is this dependency's failure load-induced? *(06)*
 - When we shed load, what does our caller do with the rejection — and do they have a budget too? *(06)*
+- What is normal load × the highest number of attempts over all layers? Is it below the capacity, so that we recover from any disturbance by ourselves? *(10)*
+- Can one slow dependency occupy every worker or connection, or does each have a limit of its own? *(10)*
+- Which requests are refused first under overload, how much does a refusal cost, and is there enough time left to finish what is started? *(10)*
+- Does a server that fails quickly attract more traffic? What removes it, and what prevents all servers from being removed at once? *(10)*
+- Who can cut the traffic to 10% at the edge within a minute, and when was that last tried? *(10, 17)*
+- What do clients see while the member list is changing, and does a node forget the keys that it no longer owns? *(10, 13)*
+- What happens to this limit when the central store is gone: open, closed, or a local share? *(10)*
 - Is work abandoned when its caller goes away, or does the request context stop at the handler? *(06)*
+- Into which *state* does this operation go after a timeout, and who resolves that state if the user has left? *(11)*
+- Who else repeats this request: browser, SDK, proxy, mesh, driver? What is the ratio of attempts at the last service to user requests? *(06, 11)*
+- Is every caller's timeout longer than all attempts of its callee together, or does the remaining time travel with the request? *(11)*
+- If this timeout is wrong, do we become slow or wrong? *(11)*
+- What does a false alarm of this failure detector cost, and is the threshold chosen for that reaction? *(11)*
+- Can the observer itself have been asleep? Does it check its own pulse before it judges others? *(11)*
+- Which of these dependencies is hard, which is soft, and when was each soft one last switched off? *(11, 17)*
+- Which fallback has never run under real load? *(11, 21)*
+- What proves to the two *ends* that it worked, and which job looks for everything that got stuck in between? *(11)*
+- If the lock service fails over, can it hand out the same fencing token twice? *(12)*
+- Does the protected resource check the token on *reads* too, or is there a condition on the version? What if the holder stands still for 30 seconds? *(13)*
+- From which moment does the client count its lease, and from which moment the server? *(13)*
+- What does this lock protect: correctness, or only work that would be done twice? *(13)*
+- What happens to running leases when the leader of the lock service changes? *(13)*
+- How does a new leader prove that it has every confirmed write? *(12, 13)*
+- Before the old primary is attached again: who saves what only it has? *(12)*
+- When was a backup last restored, and who is alarmed if the newest one is three days old? *(08, 12)*
 
 ## State and consistency
 
@@ -86,6 +120,52 @@ This list grows. Each module adds the questions it teaches you to ask (marked wi
 - What filesystem is under this path (overlay, tmpfs, volume, network mount), and does `fsync` mean anything there? *(02, 08)*
 - Is this file replaced by rename, or overwritten in place while someone reads it? *(02, 08)*
 - What ordering is required, and what ordering is guaranteed? *(11, 14)*
+- Are effect and message ID stored in one step? What happens with two copies of the message at the same moment? *(11, 14)*
+- Who creates the idempotency key, at which moment, for which intention, and how long is it remembered compared with the longest way back of a message? *(11)*
+- Does any decision compare times from two machines? Could a version number replace it? *(11)*
+- Two replicas accept writes for the same record: who notices the conflict, and who merges? *(11, 12)*
+- Can two servers believe that they are the leader? Which check at the storage refuses the old one? *(11, 13)*
+- What do users on the smaller side of a partition see, per operation: a refusal, an old value with its age, or a limit? And what happens afterwards? *(11, 12)*
+- For which of the four reasons does each copy exist (availability, durability, latency, reads), and can it do what this reason requires? *(12)*
+- What happens to a commit if no replica answers: does it wait, or is it confirmed alone after a time limit? Who notices? *(12)*
+- Is W + F > N, with F = the servers that the failover *hears from*? What does it do if they don't answer? *(12)*
+- What does "synchronous" mean here: received, on disk, or visible to queries? *(12)*
+- What does a user see right after their own write, and on a second device? *(12)*
+- Does any request or job combine results from the primary and a replica, or from two replicas? *(12)*
+- Which two changes are each permitted alone and break a rule together? Who prevents or repairs it? *(12)*
+- If "the last one wins": how many changes are lost, and who counts them? *(12)*
+- Which consistency does each *operation* need, what does an old value cost there, and what does a refusal cost? *(12)*
+- Does this need agreement at all, or is a condition in one database enough? *(13)*
+- What exactly is on disk before a server answers, and has somebody switched `fsync` off? *(13)*
+- What does the client do with a write that got no answer? Does the repetition carry the same ID? *(13)*
+- What is stored in the consensus store, how large does it get, and what works without it for ten minutes? *(13)*
+- How is a dead server replaced: which command first, and is there a majority at every moment? *(13)*
+- Where is the decision of a transaction across systems written down, and who completes it if the coordinator is gone? *(13)*
+- Can an undo arrive before the request that it undoes? What does the service remember? *(13)*
+- Which step can't be undone, and is it the last one? *(13)*
+- While responsibility is handed over: are there two owners or none, and for how long? *(13)*
+- What name does a scheduled run have, and is it the same after a failover? *(13)*
+
+## Messages and events
+
+- Does somebody wait for the answer? If so, why isn't it a call? If not, who notices that it never happened? *(14)*
+- How long does it take to catch up after an outage of one hour, at the usual load? *(14)*
+- What must stay in order, and is exactly that the key? What happens to the order after a retry, in the dead letter queue, and with more partitions? *(14)*
+- Which `acks` does *each* producer use, and what is `min.insync.replicas` of the topic? What does "confirmed" mean here: in memory or on a disk? *(14)*
+- Is the position committed before or after the work, and which threads aren't finished at this moment? *(14)*
+- Where is a repetition recognized: at the place of the effect, or somewhere before it? *(14)*
+- Which effects are outside of the transaction (mails, payments, other databases)? *(14)*
+- Largest batch × slowest event: is it below the poll interval? Does a hanging handler ever lose its partition? *(14)*
+- How long does a partition stand still in a deployment, and how long after a crash? *(14)*
+- If the database is gone for a minute, does everything end up in the dead letter queue? *(14)*
+- Who looks into the dead letter queue, after how many messages does the alarm ring, and has the way back been tried? *(14)*
+- How *old* is the oldest unprocessed event, in the slowest partition, and is it rising? *(14)*
+- Is the retention longer than noticing, repairing and catching up on the longest weekend? What does a consumer do if its position no longer exists? *(14)*
+- Are the row and the event written in one transaction? Can the reader of the outbox skip a row that commits late? *(14)*
+- Which replication slot keeps the log of the database, and what is the limit? *(14)*
+- Can the oldest event that is still stored be read by the newest code, and the newest event by the oldest reader? *(14)*
+- Which clock decides about the window: that of the event or that of the arrival? What happens to an event that comes too late? *(14)*
+- How are last week's results calculated again while the live system goes on, and which effects must not happen again? *(14)*
 
 ## Storage engines
 
@@ -130,10 +210,30 @@ This list grows. Each module adds the questions it teaches you to ask (marked wi
 - Can two clocks disagree about which write came last, and does the store resolve conflicts by timestamp? *(08, 11)*
 - Which question can this data model not answer, and who will ask it? *(08)*
 
+## Caching
+
+- What is slow or overloaded without this cache, and was an index, a better query or a summary table tried first? *(08, 09)*
+- Which hit ratio do the request rate per key and the TTL allow? Is it above cache time ÷ database time? *(09)*
+- How many misses per second reach the database, and how many would if the cache were empty? Is that more than it can do? *(09)*
+- How old may this value be, who decided it, and do the TTLs of all tiers add up to less? *(09)*
+- What deletes the key after each write, does it run after the commit, and what if the deletion fails? *(09)*
+- Can a slow reader store an old value after the deletion? What refuses it: a lease, a version, or only the TTL? *(09)*
+- Does the key contain everything that changes the answer: tenant, user, language, permission, format version? *(09, 19)*
+- Can a shared cache store a personal response? Is `private` or `no-store` the default? *(09, 19)*
+- Does this release change a key prefix or format, and so empty the cache? How long can it still be rolled back? *(09, 21)*
+- Is the number of simultaneous database loads limited, and does a load finish when its caller gives up? *(05, 09)*
+- What does a request get when the cache is slow, and not down? *(06, 09)*
+- Which key is the most popular, and what share of one shard's capacity does it use? *(09, 10)*
+- Is "does not exist" cached briefly, and an error never? *(09)*
+- Is this data really a copy? If it exists only in Redis, how much may be lost, and which eviction policy applies? *(09)*
+- Which command on this Redis can run longer than the latency goal of its most sensitive client? *(09)*
+
 ## Concurrency
 
 - Who starts this goroutine, who stops it, and who waits for it? *(05)*
 - What does it hold — a lock, a pool slot, a buffer — and what happens to that if it never finishes? *(05)*
+- Is every release a `defer` directly after the acquisition: lock, slot, response body, map entry, channel to close? If not, what stays behind when the line between them panics or returns early? *(03, 05, 06)*
+- When several callers share one piece of work, whose context does it run with, and what do the others get when that caller leaves or the work panics? *(05, 06)*
 - What bounds the number of concurrent operations? *(05)*
 - Is the bound on the scarce resource, process-wide — or per request, where bounds multiply? And what happens at the bound: wait, reject, or wait with a deadline? *(05)*
 - Is every `go` statement inside a group or a component that waits for it? What is the panic policy for goroutines started from handlers, which `net/http` does not recover? *(05)*
@@ -175,6 +275,7 @@ This list grows. Each module adds the questions it teaches you to ask (marked wi
 - Are we watching saturation (run queue, PSI, throttled periods, queue depth, `CLOSE_WAIT`, open descriptors) or only utilization? *(02, 11, 15)*
 - Is there a runbook for the top three alerts? *(17, 21)*
 - Is goroutine count monitored against expected concurrency? A ratio far above it is a leak. *(04, 05)*
+- Is the number of requests in progress exported, with an alert derived from Little's Law? It finds stuck work before memory, CPU or a restart does. *(01, 06)*
 - Are `pprof` endpoints available on an internal port, and are mutex and block profiling sampled rather than off? *(04, 15)*
 - Is every metric label bounded and enumerable? Identifiers belong in logs and traces; the route template, never the path. *(06, 15)*
 - Is this error handled exactly once, at a boundary, or logged at every layer on the way up? *(06)*
