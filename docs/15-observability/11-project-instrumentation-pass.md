@@ -47,7 +47,7 @@ So the measure for this project isn't "there are metrics". It's a test: **somebo
 
 ## How could we evolve it?
 
-- Module 16 uses the metrics and profiles for the performance pass.
+- Module 16 uses the metrics and profiles for the [performance pass](../16-performance/12-project-performance-pass.md).
 - Module 17 adds error budgets as a basis for decisions, chaos experiments, and runbooks that somebody has practised with.
 - P4.1 replaces Prometheus with your own metrics database, and your projects are its first customers.
 

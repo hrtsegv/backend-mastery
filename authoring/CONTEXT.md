@@ -32,7 +32,7 @@ components; it is a proposal, not an existing service.
 | New chapter, project page, or checkpoint | [Style guide](STYLE_GUIDE.md) and the matching file in [templates/](templates/) |
 | Project IDs, purpose, dependencies, definition of done | [Project catalogue](../docs/00-orientation/03-projects.md), then the project's linked module chapter |
 | Go workspace and implementation conventions | [projects/README.md](../projects/README.md), [go.work](../projects/go.work), the affected `go.mod` and project README |
-| Lab commands and required kernel/container flags | The specific chapter and lab source comments; [labs/README.md](../projects/labs/README.md) covers Modules 01–02 and the two grand checkpoint labs; Modules 07 to 14 each have a lab guide `projects/labs/<NN-module>/README.md` |
+| Lab commands and required kernel/container flags | The specific chapter and lab source comments; [labs/README.md](../projects/labs/README.md) covers Modules 01–02 and the two grand checkpoint labs; Modules 07 to 16 each have a lab guide `projects/labs/<NN-module>/README.md` |
 | Learner progress or weak areas | [Knowledge map](../docs/00-orientation/08-knowledge-map.md); authoring completion does not mean learner mastery |
 | Design questions to carry forward | [Engineering checklist](../docs/00-orientation/09-engineering-checklist.md) |
 | Capstone direction and phases | [Capstone proposal](../docs/00-orientation/05-capstone.md) |
@@ -40,8 +40,8 @@ components; it is a proposal, not an existing service.
 
 ## State at exploration
 
-Orientation is reviewed. Modules 01–15 are fully drafted with checkpoints and
-self-review notes, awaiting learner review; Modules 16–23 have landing pages
+Orientation is reviewed. Modules 01–16 are fully drafted with checkpoints and
+self-review notes, awaiting learner review; Modules 17–23 have landing pages
 only. The grand checkpoints of [Stage 1](../docs/03-networking/19-grand-checkpoint-stage-1.md)
 and [Stage 2](../docs/06-go-production/17-grand-checkpoint-stage-2.md) are drafted; those of
 Stages 3 and 4 are due and not written, and the graduation assessments are defined.
@@ -64,6 +64,7 @@ Use STATUS for subsequent changes.
 | [13 Consensus & Coordination](../docs/13-consensus-and-coordination/index.md) | The consensus problem, Paxos, Raft (elections, safety, snapshots, members, reads), etcd in production, 2PC and Percolator, sagas, locks with fencing on writes and reads, single writers, exactly-once effects. `projects/labs/13-consensus-and-coordination/` (`etcdlab`, `locklab` and `preparelab` need its own `compose.yaml`); P3.2–P3.4 specified. |
 | [14 Messaging & Event-Driven Systems](../docs/14-messaging/index.md) | Kafka 4.4 in depth (files, ISR, idempotence and transactions, groups, rebalancing), compared with RabbitMQ, NATS and SQS; retries versus order, lag, outbox and CDC, event sourcing, schemas, event time. `projects/labs/14-messaging/` (nine of 13 labs need its own `compose.yaml`); P2.7 and P3.5 specified. |
 | [15 Observability](../docs/15-observability/index.md) | Wide events, logging that blocks, Prometheus counters and cardinality, classic and native histograms, traces and links, head and tail sampling, the OpenTelemetry SDK's silent losses, burn-rate alerts with tests, a debugging method with four incidents, flight recorder, cost. `projects/labs/15-observability/` (`countlab`, `cardlab` and `shoplab` need its own `compose.yaml`); the instrumentation pass is specified. |
+| [16 Performance Engineering](../docs/16-performance/index.md) | Shares and budgets, open and closed load tests with four tools, tail latency and hedging under load, what CPU profiles hide, garbage and `GOGC`/`GOMEMLIMIT`, the queue in front of the processor, hardware counters and memory layout, `sendfile` and compression as a calculation, round trips and row locks, false alarms of regression checks, a measured catalog of 20 optimizations. `projects/labs/16-performance/` (`rttlab` needs the database of `08-databases`; `rulelab` is the spoiler for the checkpoint); the performance pass is specified. |
 
 Standalone modules currently contain just `README.md` and `go.mod`, except `projects/raft`, which
 also has the finished test bench `raftsim` (no Raft in it):
@@ -96,9 +97,9 @@ race-clean tests, and failure injection; small chapter labs have a different bar
 ## Next curriculum entry point
 
 When asked to continue authoring, STATUS points to two things: the grand checkpoints of
-Stages 3 and 4, and [16 Performance Engineering](../docs/16-performance/index.md), whose
-12-entry chapter plan is tentative and which has no project of its own but a performance pass
-over the earlier ones.
+Stages 3 and 4, and [17 Reliability Engineering](../docs/17-reliability/index.md), whose
+11-entry chapter plan is tentative and which has no project of its own but a reliability pass
+over P2.7, P3.1 and P3.2.
 
 Read targeted prerequisites rather than all previous modules:
 
@@ -108,13 +109,13 @@ Read targeted prerequisites rather than all previous modules:
   module checkpoints of 07 to 10 (Stage 3) or 11 to 14 (Stage 4), whose incidents they must
   not repeat. Stage 4's theme includes duplicate charges and a rebalance, which the
   [Module 14 checkpoint](../docs/14-messaging/16-checkpoint.md) treats too: choose other causes.
-- For Module 16: [04/11](../docs/04-go-runtime/11-measurement-toolkit.md) (benchmarks, profiles,
-  execution trace), [01/05](../docs/01-engineering-foundations/05-latency-is-a-distribution.md)
-  (fan-out, coordinated omission), [10/03](../docs/10-scalability/03-bottleneck-analysis.md) (USE),
-  and from Module 15 [histograms](../docs/15-observability/04-histograms.md) and
-  [debugging](../docs/15-observability/09-debugging-distributed-systems.md) (flight recorder,
-  profiles with labels). Do not teach those again. The incidents of Module 15 (a gap from a lock,
-  N+1 calls, hidden retries, a slow mailer, a pool occupied by slow readers) are used up.
+- For Module 17: [06/10](../docs/06-go-production/10-client-resilience.md) (timeouts, retries and
+  breakers of one client), [10/10](../docs/10-scalability/10-admission-control.md) and
+  [10/11](../docs/10-scalability/11-metastable-failures.md) (shedding, metastable states),
+  [11/06](../docs/11-distributed-foundations/06-retries-as-a-protocol.md) (retries as a protocol), [15/08](../docs/15-observability/08-slo-alerting.md) (SLOs and burn-rate alerts)
+  and [16/03](../docs/16-performance/03-tail-latency.md) (hedging and retry budgets under load).
+  Do not teach those again. Used up as incidents: a customer's import that makes a loop explode,
+  and heavy reports next to small requests (16), and the five of Module 15.
 
 ## Verification and environment pitfalls
 
@@ -145,6 +146,13 @@ many samples beyond it (450 requests cannot support a p99.9). And with the
 interleave the candidates before claiming that one is faster. And a ratio measured on
 battery can be wrong on mains power (PostgreSQL to Redis: 3× against 1.35×), so check
 `/sys/class/power_supply/*/online` first and name the power state.
+
+On battery, the Ryzen laptop runs at half its clock for the first 7 to 8 seconds of load on
+several cores, and then doubles it. Whatever is measured second looks almost twice as fast. On
+mains power the clock is steady. Before measuring anything, run
+`go run ./16-performance/gatelab -clock` in `projects/labs` (16 s), and never run two measuring
+labs, or a lab and a site build, at the same time. Hardware counters work without changing
+system settings in a container with `--cap-add PERFMON` (the lab image contains `perf`).
 
 The Ryzen laptop also pauses *all* programs for about 23 ms every 7 to 8 seconds (seen
 on mains power while charging; cause unknown). It ruins the maximum of a run, and the

@@ -100,7 +100,7 @@ Some modules do not introduce a new project; they revisit existing ones with a n
 | Pass | Module | Applied to |
 |---|---|---|
 | [**Instrumentation pass**](../15-observability/11-project-instrumentation-pass.md) — logs, metrics, traces via OpenTelemetry | 15 | Every project from P2.1 onward |
-| **Performance pass** — profile, hypothesize, fix, measure; written report | 16 | P1.3, P1.6, P2.3, P2.7, P3.1 |
+| [**Performance pass**](../16-performance/12-project-performance-pass.md) — predict, profile, change one thing, measure; written report | 16 | P1.3, P1.6, P2.3, P2.7, P3.1 |
 | **Reliability pass** — timeouts, budgets, chaos tests, runbooks | 17 | P2.7, P3.1, P3.2 |
 | **Deployment pass** — containers, rolling upgrade, zero-downtime migration | 21 | P2.1, P3.1, capstone components |
 

@@ -354,4 +354,4 @@ Compare your written answers, not what you remember thinking.
 
 Record your results and weak areas in the [knowledge map](../00-orientation/08-knowledge-map.md), and add missed questions to the [engineering checklist](../00-orientation/09-engineering-checklist.md). Then do the [instrumentation pass](./11-project-instrumentation-pass.md) for at least two of your projects, including the exam in Milestone 6.
 
-You can now find out *where* a system loses its time. In Part B, that was enough, because the repair was obvious. Often it isn't: the place is known, the code is correct, and it's still too slow. That's where Module 16 begins.
+You can now find out *where* a system loses its time. In Part B, that was enough, because the repair was obvious. Often it isn't: the place is known, the code is correct, and it's still too slow. That's where [Module 16](../16-performance/index.md) begins.

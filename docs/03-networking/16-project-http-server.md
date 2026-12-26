@@ -154,7 +154,7 @@ Note the last case: for *requests*, no framing headers means no body (a GET). Fo
 
 ## The comparison: what `net/http` does that you do not
 
-Run both servers under the same load (a simple `oha`/`vegeta` run at a fixed rate — Module 01's lab chapter has the open-loop tooling, and Module 16 explains why open-loop matters), record throughput, p50/p99, allocations per request, and syscalls per request. Then read `net/http`'s `server.go` with the Module 01 method and a specific question: *what does it handle that I do not?*
+Run both servers under the same load (a simple `vegeta` run at a fixed rate — Module 01's lab chapter has the open-loop tooling, and [Module 16](../16-performance/02-load-testing.md) explains why open-loop matters), record throughput, p50/p99, allocations per request, and syscalls per request. Then read `net/http`'s `server.go` with the Module 01 method and a specific question: *what does it handle that I do not?*
 
 You will find, among others (each worth a line in your write-up explaining **why** it exists):
 

@@ -76,7 +76,7 @@ Three consequences for design:
 
 **The tail is a per-backend obligation.** For a 10-way fan-out to keep 99% of its responses under 200 ms, each backend needs 0.999¹⁰ ≈ 0.99 — a **p99.9** under 200 ms, not a p99. Each layer of fan-out demands roughly one more nine from the layer below.
 
-**Reduce fan-out where you can, and hedge where you cannot.** Hedged requests (send the same request to a second replica after the first has been slow for, say, the p95 delay; take whichever answers first) cut the tail dramatically at a small cost in extra load; tied requests and backup requests refine this. Module 16 covers the techniques and their costs.
+**Reduce fan-out where you can, and hedge where you cannot.** Hedged requests (send the same request to a second replica after the first has been slow for, say, the p95 delay; take whichever answers first) cut the tail dramatically at a small cost in extra load; tied requests and backup requests refine this. [Module 16](../16-performance/03-tail-latency.md) covers the techniques and their costs.
 
 **Variance at the backend is the root cause.** Every technique that reduces the *spread* of backend latency — bounding queue depth, avoiding lock contention, tuning GC, making the slow path less slow — pays off multiplied by the fan-out. A backend team that reduces its p99.9 from 450 ms to 100 ms has improved the p50 of a 100-way caller by more than any optimization the caller could make itself.
 
@@ -99,7 +99,7 @@ The same trap in time: averaging per-minute p99s over an hour does not give the 
 
 The way out is to **never store percentiles; store distributions.** Histograms with fixed buckets (Prometheus classic histograms) can be summed across instances and over time, then queried for any percentile at read time. Mergeable sketches (HDR histogram, t-digest, DDSketch) do the same with bounded error and less space. [Module 15](../15-observability/04-histograms.md) covers choosing buckets — with one caveat worth knowing now: a percentile computed from buckets is only known to lie *within* a bucket. Prometheus's `histogram_quantile` interpolates linearly inside the bucket (**[Implementation detail]**), so a p99 that falls in the 100–250 ms bucket may be reported as any value in that range; put bucket boundaries at the latencies your SLOs care about, or use native (exponential) histograms.
 
-A final trap, for later: load generators that wait for a slow response before sending the next request *under-sample the slow period* — while the server is stalled, no new requests are issued, so the stall is recorded once instead of many times. The measured percentiles are optimistic, sometimes wildly. This is **coordinated omission**, and Module 16 shows how to load-test without it.
+A final trap, for later: load generators that wait for a slow response before sending the next request *under-sample the slow period* — while the server is stalled, no new requests are issued, so the stall is recorded once instead of many times. The measured percentiles are optimistic, sometimes wildly. This is **coordinated omission**, and [Module 16](../16-performance/02-load-testing.md#the-generator-that-waits-politely) shows how to load-test without it.
 
 ## Where the tail comes from
 
@@ -109,14 +109,14 @@ The tail is not noise. It has causes, and each has a signature and a module:
 |---|---|---|
 | Queueing at high utilization | p99 rises before p50; correlates with load | This module (previous chapter); Module 10 |
 | Garbage-collection pauses | periodic p99 spikes; correlates with allocation rate | Module 04 |
-| Lock contention | p99 rises with concurrency, not load; block-profile shows it | Modules 04, 05, 16 |
+| Lock contention | p99 rises with concurrency, not load; block-profile shows it | Modules 04, 05, [16](../16-performance/06-contention-and-scheduling.md) |
 | Cache misses (in-process, distributed, database buffer) | bimodal distribution; miss rate predicts tail | Modules 08, 09 |
 | Rare code paths | bimodal; specific inputs; trace shows a different span tree | [Module 15](../15-observability/05-tracing.md) |
 | Retries and timeouts | tail at multiples of the timeout; p99 ≈ timeout | Modules 06, 17 |
 | TCP retransmission | spikes at ~200 ms or more (minimum retransmission timeouts) | Module 03 |
 | Scheduler and CPU throttling | periodic stalls under container CPU limits | Modules 02, 04 |
 | Noisy neighbours, disk stalls | one instance's tail, not the fleet's | Modules 02, 07, 17 |
-| Fan-out amplification | aggregate p50 ≈ backend p99 | This chapter; Module 16 |
+| Fan-out amplification | aggregate p50 ≈ backend p99 | This chapter; [Module 16](../16-performance/03-tail-latency.md) |
 
 When you see a tail, the first question is *which of these is it*, and the first tool is to look at the distribution's shape: bimodal points to a rare path or a miss; periodic points to GC or a scheduler; load-correlated points to queueing; concurrency-correlated points to contention; instance-specific points to hardware or neighbours.
 
@@ -180,6 +180,6 @@ Interviewers probe distributions to see whether you design for users or for dash
 
 ## Further reading
 
-- *The Tail at Scale* — Jeffrey Dean and Luiz André Barroso, Communications of the ACM (paper, 2013). The definitive short paper on fan-out amplification and the techniques that tame it (hedged and tied requests, micro-partitions, selective replication). Read it now; Module 16 revisits it.
+- *The Tail at Scale* — Jeffrey Dean and Luiz André Barroso, Communications of the ACM (paper, 2013). The definitive short paper on fan-out amplification and the techniques that tame it (hedged and tied requests, micro-partitions, selective replication). Read it now; [Module 16](../16-performance/03-tail-latency.md) revisits it.
 - *How NOT to Measure Latency* — Gil Tene (talk, various years; slides and video online). Coordinated omission, why percentile "averages" are meaningless, and the origin of HdrHistogram. Abrasive and correct.
 - *Metrics, tracing, and logging* and the histogram sections of the Prometheus documentation (docs). How classic and native histograms represent distributions and what `histogram_quantile` actually computes; needed for [Module 15](../15-observability/04-histograms.md).

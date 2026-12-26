@@ -153,7 +153,7 @@ For a Go process specifically: `kill -QUIT` dumps every goroutine's stack to std
 
 ## The deeper tools: perf and eBPF
 
-**`perf`** samples the CPU (`perf top`, `perf record -g` and a flame graph) to show where time goes in kernel and user code together; `perf stat` counts hardware events (cycles, cache misses, branch mispredictions — Module 16); `perf sched` records scheduler latency; `perf trace` traces syscalls cheaply. It needs kernel symbols and, for Go, frame pointers (on by default on amd64 and arm64).
+**`perf`** samples the CPU (`perf top`, `perf record -g` and a flame graph) to show where time goes in kernel and user code together; `perf stat` counts hardware events (cycles, cache misses, branch mispredictions — [Module 16](../16-performance/07-cache-locality.md#what-the-processor-sees)); `perf sched` records scheduler latency; `perf trace` traces syscalls cheaply. It needs kernel symbols and, for Go, frame pointers (on by default on amd64 and arm64).
 
 **eBPF** — through `bpftrace` one-liners or the BCC tool collection — attaches small programs to kernel tracepoints, kprobes, and user probes, and aggregates in the kernel with almost no overhead. Three that answer this module's questions directly:
 

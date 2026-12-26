@@ -55,7 +55,7 @@ sudo apt update && sudo apt install -y build-essential strace ltrace tcpdump ipr
 
 Install Go inside WSL2 as well (the official tarball, not the distribution package, which lags), so that the Linux side has its own toolchain. Keep a clone of this repository *inside the Linux filesystem* (for example `~/backend-mastery`) for Linux experiments: files under `/mnt/c/` go through a filesystem bridge that is slow and has different `fsync` semantics, which would corrupt every storage measurement in Module 07. Use the Windows clone for editing and the site; use the Linux clone for running.
 
-Two caveats, both **[Implementation detail]** of WSL2 at the time of writing. `perf` from `linux-tools-generic` is built for Ubuntu's kernel, not WSL2's; it may refuse to run or misreport. The usual workarounds are to invoke the binary directly from `/usr/lib/linux-tools/*/perf` or to build `perf` from the WSL2 kernel source. If it fights you, defer it: `pprof` and `strace` cover everything until Module 16, which revisits `perf`. And `bpftrace` needs a kernel with BTF; recent WSL2 kernels have it, older ones do not.
+Two caveats, both **[Implementation detail]** of WSL2 at the time of writing. `perf` from `linux-tools-generic` is built for Ubuntu's kernel, not WSL2's; it may refuse to run or misreport. The usual workarounds are to invoke the binary directly from `/usr/lib/linux-tools/*/perf` or to build `perf` from the WSL2 kernel source. If it fights you, defer it: `pprof` and `strace` cover everything until [Module 16](../16-performance/07-cache-locality.md#experiment), which revisits `perf` inside the lab container. And `bpftrace` needs a kernel with BTF; recent WSL2 kernels have it, older ones do not.
 
 On Linux or macOS natively, none of this applies: install the same packages with your package manager (macOS lacks `strace` and `perf`; `dtrace` and Instruments are the local equivalents, and Docker gives you a Linux VM when you need one).
 
@@ -78,13 +78,13 @@ Use the current major version; `17` is what this curriculum was written against.
 
 ### Load generators
 
-Two, both **open-loop** (they send at a fixed rate regardless of how the server responds — Chapter 4 explained why that matters):
+What you want is an **open-loop** generator: it sends at a fixed rate regardless of how the server responds (Chapter 4 explained why that matters). `vegeta` is one:
 
 ```bash
 go install github.com/tsenart/vegeta/v12@latest
 ```
 
-and `oha` (a Rust binary; download a release or `cargo install oha`). `vegeta attack -rate=1000/s -duration=30s` and `oha -q 1000 -z 30s` both generate a fixed arrival rate and report a latency histogram. Avoid `ab` and `wrk` for anything that matters: they are closed-loop and their percentiles are optimistic under load, for the reason described in Chapter 4.
+`vegeta attack -rate=1000/s -duration=30s` generates a fixed arrival rate and reports percentiles. `oha` (a Rust binary; download a release or `cargo install oha`) is comfortable for quick checks, but be careful: `oha -q 1000 -z 30s` limits the rate of a fixed number of connections that wait for their answers, so it is closed-loop, and you need `--latency-correction` for honest percentiles. `ab` is closed-loop without any correction. `wrk` is closed-loop too, and adds an estimate of the missing slow requests afterwards. [Module 16](../16-performance/02-load-testing.md#what-the-usual-tools-do) measures these differences against a server with a known fault.
 
 `k6` is worth installing when a test needs scripting (multi-step user flows); it supports open-loop "arrival rate" executors.
 
@@ -308,7 +308,7 @@ Keep these in `notes/` for experiments and in the project directory for projects
 
 - **"The benchmark says 3× faster, so it is 3× faster."** It is 3× faster *at what the benchmark measures*, which may be an empty loop, a warm cache, or a constant input. Check the work happened, check the spread, then check the profile to see whether the thing measured matters.
 - **"One run with a clear winner is enough."** Laptop noise alone is ±10%. Six runs and `benchstat`, or nothing.
-- **"Load testing is running `wrk` against the endpoint."** Closed-loop tools measure the tool. Open-loop, fixed-rate, with a warm-up, and percentiles from a histogram — Module 16.
+- **"Load testing is running `wrk` against the endpoint."** Closed-loop tools measure the tool. Open-loop, fixed-rate, with a warm-up, and percentiles from a histogram — [Module 16](../16-performance/02-load-testing.md).
 - **"The race detector found nothing, so there are no races."** It found none *in the interleavings that occurred*. A test with more goroutines, more iterations, and `GOMAXPROCS` varied finds more; a test with one goroutine finds none.
 - **"Measuring on my laptop is meaningless for production."** For *ratios* between two implementations on the same machine, it is usually fine. For *absolute* numbers — how many instances — it is meaningless, and you must measure on production-like hardware.
 

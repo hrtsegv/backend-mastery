@@ -15,6 +15,7 @@ This list grows. Each module adds the questions it teaches you to ask (marked wi
 
 - What is the expected load — requests/s, events/s, bytes/s — now, at 10×, at 100×? *(01, 10)*
 - What is the peak-to-average ratio, and is the system sized for the peak? *(10)*
+- Did the load test send at a fixed rate, measure from the planned start, and use realistic keys, sizes and customers? Would it have found our last incident? *(16)*
 - What is the working set, and does it fit in memory? Where? *(09)*
 - What saturates first: CPU, memory, disk I/O, network, connections, a lock, a single partition, a downstream dependency? *(10)*
 - What is the utilization target, and what happens to latency above it? *(01, 10)*
@@ -25,6 +26,8 @@ This list grows. Each module adds the questions it teaches you to ask (marked wi
 - Which code paths make blocking system calls (files, cgo, DNS), and what bounds the threads they hold? *(02)*
 - How many system calls does one request make, and is any of them per-byte, per-line, or per-item? *(02)*
 - What is the allocation *rate*, not the heap size? GC frequency follows the rate. *(04)*
+- How far is the live heap below `GOMEMLIMIT`, and who is told before the distance is gone? *(16)*
+- What is the largest buffer that goes back into this pool? Does anything that outlives its request point into a large body? *(16)*
 - Is there a memory limit the runtime knows about (`GOMEMLIMIT`), or only one the kernel knows about? *(02, 04)*
 - Does `GOMAXPROCS` match the CPU actually available to this process? *(02, 04)*
 - What bounds in-flight work here — a deadline, a semaphore, a pool size — and which of them actually engages first? *(06)*
@@ -49,10 +52,15 @@ This list grows. Each module adds the questions it teaches you to ask (marked wi
 - How many services does a request fan out to, and what does that do to the tail? *(16)*
 - What is the slowest dependency, and is it on the critical path? *(16)*
 - Where is time actually spent? Has anyone measured, or is this a guess? *(16)*
+- What does the best imaginable repair of this part bring, for latency and for CPU? Is that enough? *(16)*
+- How many messages does one request send one after the other, and what happens if each takes 1 ms longer? *(16)*
+- Is a lock, a lease or a row held while a message is on its way? What throughput does that allow? *(16)*
+- If we send requests a second time (hedging, retries), what limits the additional load when everything is slow? *(06, 16)*
 - Is this latency figure a mean, a percentile, or an average of percentiles — and from which population? *(01, 15)*
 - What per-backend percentile does the end-to-end target require, given the fan-out? *(01, 16)*
 - Is this a throughput question or a latency question? A CPU profile cannot see time spent *not running*. *(04, 16)*
 - How many runnable goroutines are there relative to `GOMAXPROCS`? Is anything CPU-bound sharing the process with the latency-sensitive path? *(04)*
+- Is `/sched/latencies:seconds` on a dashboard, and what limits the number of long calculations at the same time? *(16)*
 - Does the tail have a shelf at a suspicious constant (1 ms, a timeout value, a retry interval)? What mechanism has that constant? *(04, 03)*
 - Does every outbound call carry a deadline, and does the deadline come from the caller rather than from a constant someone picked? *(06)*
 - Is the per-attempt timeout above the dependency's measured p99, or near its median? A timeout near healthy latency converts a slowdown into a dial storm. *(06)*
@@ -263,6 +271,8 @@ This list grows. Each module adds the questions it teaches you to ask (marked wi
 - Does this change break a caller: a new struct field, a new interface method, a reordered field? Which of those does the compiler catch? *(06)*
 - Is the configuration validated before the listener opens, with every bad field reported at once? *(06)*
 - Would a reload of this configuration be observed partially by an in-flight request? *(06)*
+- Would we notice before the release that this change makes the program 20% slower? How often does that check raise a false alarm? *(16)*
+- Does a new middleware hide an optional interface (`ReadFrom`, `Flush`) of the `ResponseWriter`? *(06, 16)*
 - Is the build reproducible — `-trimpath`, a pinned toolchain — and do we know what is running without consulting a build log? *(06, 21)*
 
 ## Observability

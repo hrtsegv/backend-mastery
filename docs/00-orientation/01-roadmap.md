@@ -303,17 +303,17 @@ Projects: [instrumentation pass](../15-observability/11-project-instrumentation-
 
 ### 16 · Performance Engineering — *L*
 
-Diagnosis over blind optimization: methodology; latency distributions, tail latency, coordinated omission, tail-at-scale fan-out math, hedging; CPU profiling; memory and allocation profiling and GC pressure; contention and scheduler latency; CPU cache locality and memory layout; syscalls, I/O, zero-copy, serialization costs; network and database bottlenecks; load testing done right (open vs. closed models); performance regression testing; a measured catalog of Go optimization patterns.
+Diagnosis over blind optimization: methodology; load testing done right (open vs. closed models, coordinated omission); tail latency, fan-out math, hedging and its costs; CPU profiling and PGO; allocations, bytes and GC pressure; contention and scheduler latency; CPU cache locality and memory layout; I/O, zero-copy and compression; round trips to databases and services; performance regression testing; a measured catalog of Go optimization patterns.
 
 By the end you should be able to:
-- Run a performance investigation as a sequence of measured hypotheses and write it up with before/after numbers.
-- Explain coordinated omission and design a load test that does not suffer from it.
+- Run a performance investigation as a sequence of measured hypotheses and write it up with before/after numbers, the noise, and what did not work.
+- Explain coordinated omission, design a load test that does not suffer from it, and check the load generator itself.
 - Explain why p99 at the edge is worse than p99 of any single backend, with the fan-out formula.
 - Find and fix allocation hot spots, lock contention, and scheduler latency using the Go toolchain.
-- Explain when serialization, syscalls, or the database — not the CPU — is the bottleneck.
-- Set performance budgets and gate regressions in CI.
+- Explain when copying, compression, memory layout or round trips — not the calculation — is the bottleneck, and predict the throughput of a contended row from its round trips.
+- Set performance budgets and gate regressions in CI with a known rate of false alarms.
 
-Projects: performance pass over prior projects with written reports. Checkpoint: the p99 incident; "optimize this service" with numbers.
+Projects: [performance pass](../16-performance/12-project-performance-pass.md) over five prior projects with written reports. Checkpoint: the p99 incident without a deployment; "optimize this service", judged by the method.
 
 ### 17 · Reliability Engineering — *M*
 

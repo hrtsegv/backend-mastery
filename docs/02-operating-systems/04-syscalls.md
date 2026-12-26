@@ -73,7 +73,7 @@ Learn to read this table; it is the single most informative artifact about what 
 
 **The `total` line.** 17,626 syscalls for 1,000 kept-alive requests: **about 18 per request** for server and client together. 53,563 with a connection per request: **54 per request**. Three times the syscalls for the same work, which is a large part of why connection reuse matters (Module 03 adds the round trips).
 
-**`futex` at the top.** `futex` is the kernel primitive under every Go runtime lock, semaphore, and thread park; 6,269 calls with 823 "errors" (a timed wait that expired, or `EAGAIN` when the value changed first — not failures). It is the most frequent syscall in almost every Go trace, and it usually means *threads handing work to each other and parking when idle*. It is not, by itself, a problem; a very high count relative to work done suggests lock contention or thread churn, which Modules 04 and 16 diagnose with the block and mutex profiles.
+**`futex` at the top.** `futex` is the kernel primitive under every Go runtime lock, semaphore, and thread park; 6,269 calls with 823 "errors" (a timed wait that expired, or `EAGAIN` when the value changed first — not failures). It is the most frequent syscall in almost every Go trace, and it usually means *threads handing work to each other and parking when idle*. It is not, by itself, a problem; a very high count relative to work done suggests lock contention or thread churn, which Module 04 and [Module 16](../16-performance/06-contention-and-scheduling.md) diagnose with the block and mutex profiles.
 
 **`nanosleep`.** The `sysmon` thread's periodic wake-ups, plus the spinning-thread backoff in the scheduler. Background noise.
 
