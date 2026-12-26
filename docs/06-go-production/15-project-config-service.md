@@ -53,6 +53,8 @@ Reading about this is not enough for one specific reason: **the correctness cond
 - **SDK cold start during an outage.** 200 instances deploying while the service is down have no cached config. Everything after this depends on whether the SDK can read a last-known-good file from disk, which is a design decision you must make explicitly.
 - **Payload growth.** The whole flag set goes to every client on every change; at 50,000 flags that is a large message multiplied by the fleet (Chapter 8's measurements apply directly). Deltas and per-service subsets are the evolution.
 
+The [case study in Module 20](../20-system-design/06-feature-flags.md) designs this service for 60,000 servers. Try it yourself first.
+
 ## How could we evolve it?
 
 - **Deltas instead of full snapshots** on the watch API — version-based diffs, which needs the version history to be a real data structure (Module 07).

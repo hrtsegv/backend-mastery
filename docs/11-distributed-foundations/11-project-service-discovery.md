@@ -46,6 +46,8 @@ In this project, *you* decide who is dead. You will measure how often you are wr
 - **Fan-out.** 1,000 changes during a deployment × 10,000 watching clients = 10 million messages. Collect changes for 100 ms, and use relays ([Module 10](../10-scalability/04-horizontal-vs-vertical.md)).
 - **One observer** has one view. If its network is bad, everybody looks dead.
 
+The [case study in Module 20](../20-system-design/07-service-discovery.md) designs the registry for 100,000 instances, and shows what clients should do with a list that's wrong.
+
 ## How could we evolve it?
 
 - **P3.1** uses this registry to find its replicas.

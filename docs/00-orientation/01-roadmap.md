@@ -367,11 +367,13 @@ Projects: the [hardening pass](../19-security/14-project-hardening-pass.md) over
 
 ### 20 · System Design — *XL*
 
-The design method (requirements → scale → constraints → bottlenecks → architecture → alternatives → failure modes → consistency → scalability → observability → operational complexity → justification, then *what breaks this?* and *evolve to 10×/100×*); building blocks with numbers; case studies: URL shortener, rate limiter, feature flag service, notification system, job scheduler, distributed cache, message queue, metrics ingestion, log aggregation, payment system, chat system, file storage, API gateway, service discovery, distributed lock service, event processing, search system, ID generation, booking/inventory; a decision catalog (PostgreSQL vs. DynamoDB, Kafka vs. NATS, REST vs. gRPC, polling vs. SSE vs. WebSockets vs. streaming RPC, SQL vs. NoSQL, sync vs. async, monolith vs. microservices, strong vs. eventual, cache vs. database, queue vs. stream, Kubernetes vs. simpler, LB vs. service discovery); the interview perspective on system design.
+The design method (requirements → scale → constraints → bottlenecks → architecture → alternatives → failure modes → consistency → scalability → observability → operational complexity → justification, then *what breaks this?* and *evolve to 10×/100×*); building blocks with numbers; nineteen case studies in three parts: small data that everybody needs (URL shortener, unique IDs, rate limiter, feature flags, service discovery, lock service), more data than one machine can hold (distributed cache, message log, metrics ingestion, log aggregation, event processing, object storage, search), and systems that act on people and money (notifications, job scheduler, chat, booking, payments, API gateway); a decision catalog (PostgreSQL vs. DynamoDB, Kafka vs. NATS, REST vs. gRPC, polling vs. SSE vs. WebSockets vs. streaming RPC, SQL vs. NoSQL, sync vs. async, monolith vs. microservices, strong vs. eventual, cache vs. database, queue vs. stream, Kubernetes vs. simpler, LB vs. service discovery); the interview perspective on system design.
 
 By the end you should be able to:
 - Run the design method on an unfamiliar problem in 45 minutes, with numbers, and defend the result.
 - Identify the bottleneck and the consistency requirement of a system before proposing components.
+- Estimate with CPU time per operation whether one machine is enough, and calculate a monthly bill at three sizes.
+- Decide how much agreement a problem needs: none, roughly the same number, a copy that's a little old, or exactly one.
 - Explain, for each decision in the catalog, the constraints that flip the answer.
 - Attack your own design: name its failure modes, scaling limit, and operational cost.
 - Evolve a design across three orders of magnitude of scale.

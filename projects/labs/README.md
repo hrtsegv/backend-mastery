@@ -76,7 +76,7 @@ when the checkpoint says so. Both need Linux and no container.
 Their tests pass as they are. With `-impl flawed` (Stage 2 also has `-impl pr`) they fail on
 purpose, for example `go test ./06-go-production/grandlab/flight -impl pr`.
 
-## Modules 07 to 19
+## Modules 07 to 20
 
 These have guides of their own, with setup, commands, running times and the recorded
 environment:
@@ -94,6 +94,7 @@ environment:
 - [17 Reliability Engineering](17-reliability/README.md): simulations and small real services; one drill uses PostgreSQL in Docker. `internal/fault` is a proxy for your own chaos experiments.
 - [18 Testing & Verification](18-testing/README.md): searches with planted errors; two labs use PostgreSQL in Docker. `internal/disk` (a disk that forgets) and `internal/sched` (a scheduler for tests) are for your own projects. Much of the code is wrong on purpose.
 - [19 Security](19-security/README.md): each lab carries out its attacks itself, on this computer only; two use PostgreSQL in Docker. `reviewlab/bank.go` is flawed on purpose.
+- [20 System Design](20-system-design/README.md): simulations and calculations for the case studies; `blocklab` uses Redis, PostgreSQL and NATS in Docker. More labs follow with the other parts of the module.
 
 The simulator of Modules 10 to 14 and 17 is in `internal/sim`. `internal/pg` starts PostgreSQL for
 Modules 18 and 19.

@@ -153,6 +153,8 @@ Work in writing, 45 minutes. For each scale: the method, where the state is, how
 
 </details>
 
+What's still missing is the number itself. [Module 20](../20-system-design/05-rate-limiter.md) shows how to find it, and why three limits with the same average refuse 71, 524 or 3,659 good customers.
+
 ## What breaks this design?
 
 - **The limiter behind the expensive part.** If you check the limit after authentication, parsing and a database query, a refused request costs nearly as much as an accepted one.

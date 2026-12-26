@@ -32,7 +32,7 @@ components; it is a proposal, not an existing service.
 | New chapter, project page, or checkpoint | [Style guide](STYLE_GUIDE.md) and the matching file in [templates/](templates/) |
 | Project IDs, purpose, dependencies, definition of done | [Project catalogue](../docs/00-orientation/03-projects.md), then the project's linked module chapter |
 | Go workspace and implementation conventions | [projects/README.md](../projects/README.md), [go.work](../projects/go.work), the affected `go.mod` and project README |
-| Lab commands and required kernel/container flags | The specific chapter and lab source comments; [labs/README.md](../projects/labs/README.md) covers Modules 01–02 and the two grand checkpoint labs; Modules 07 to 19 each have a lab guide `projects/labs/<NN-module>/README.md` |
+| Lab commands and required kernel/container flags | The specific chapter and lab source comments; [labs/README.md](../projects/labs/README.md) covers Modules 01–02 and the two grand checkpoint labs; Modules 07 to 20 each have a lab guide `projects/labs/<NN-module>/README.md` |
 | Learner progress or weak areas | [Knowledge map](../docs/00-orientation/08-knowledge-map.md); authoring completion does not mean learner mastery |
 | Design questions to carry forward | [Engineering checklist](../docs/00-orientation/09-engineering-checklist.md) |
 | Capstone direction and phases | [Capstone proposal](../docs/00-orientation/05-capstone.md) |
@@ -41,8 +41,8 @@ components; it is a proposal, not an existing service.
 ## State at exploration
 
 Orientation is reviewed. Modules 01–19 are fully drafted with checkpoints and
-self-review notes, awaiting learner review; Modules 20–23 have landing pages
-only. The grand checkpoints of [Stage 1](../docs/03-networking/19-grand-checkpoint-stage-1.md)
+self-review notes, awaiting learner review; Module 20 has its first 8 of 24 chapters,
+and Modules 21–23 have landing pages only. The grand checkpoints of [Stage 1](../docs/03-networking/19-grand-checkpoint-stage-1.md)
 and [Stage 2](../docs/06-go-production/17-grand-checkpoint-stage-2.md) are drafted. The learner
 wants those of Stages 3 to 6 only after Module 23. The graduation assessments are defined.
 Use STATUS for subsequent changes.
@@ -68,6 +68,7 @@ Use STATUS for subsequent changes.
 | [17 Reliability Engineering](../docs/17-reliability/index.md) | What eight definitions of "available" see, error budgets as a decision, shared fate and startup circles, timeouts and retries over a call graph, bulkheads and the traps of a real breaker, health checks, cascades and starting from zero, backups that were restored, losing a region, chaos experiments, incidents and reports, operability review. `projects/labs/17-reliability/` (`restorelab` needs Docker; `blackoutlab` is the spoiler for the checkpoint); `internal/fault` is a TCP proxy for learners' own experiments, `internal/fleet` simulates a service behind a balancer; the reliability pass is specified. |
 | [18 Testing & Verification](../docs/18-testing/index.md) | Which suite finds which of 24 errors, hidden inputs and `synctest`, template databases and what a rollback hides, one suite for fake and original, contracts, model tests with shortening, fuzz targets behind a checksum, a scheduler for races, power failure at every write, simulation from one seed, faults and load for history checks, leaks, flaky tests and the price of repeating. `projects/labs/18-testing/` (`suitelab` and `dblab` need Docker; `mysterylab` is the spoiler for the checkpoint); P3.6 specified. |
 | [19 Security](../docs/19-security/index.md) | Threat models as an attack graph, sessions against tokens, OAuth with each defense alone and missing, mTLS and platform identity, forgotten permission checks and row-level security, order of a key change and envelopes, promises of cryptographic tools, ten kinds of injection, SSRF at the moment of connecting, differences between parsers, replay and expensive requests, whose code runs when, audit logs and base rates. `projects/labs/19-security/` (`rlslab` and `injectlab` need Docker; `reviewlab` is the spoiler for the checkpoint); the hardening pass over P2.1, P1.2 and P2.7 is specified. |
+| [20 System Design](../docs/20-system-design/index.md), part 1 of 3 | A method in twelve steps with a one-page design sheet, which questions are worth asking, building blocks with CPU time per operation, limits by contract, the bill at three sizes; case studies URL shortener, unique IDs, rate limiter, feature flags, service discovery, lock service. `projects/labs/20-system-design/` (`blocklab` needs Docker and Linux; the rest are simulations or calculations). |
 
 Standalone modules currently contain just `README.md` and `go.mod`, except `projects/raft`, which
 also has the finished test bench `raftsim` (no Raft in it):
@@ -100,22 +101,31 @@ race-clean tests, and failure injection; small chapter labs have a different bar
 
 ## Next curriculum entry point
 
-When asked to continue authoring, STATUS points to [20 System Design](../docs/20-system-design/index.md),
-whose chapter plan (24 entries, 19 of them case studies) is tentative. The
-grand checkpoints of Stages 3 to 6 come after Module 23, by the learner's decision.
+When asked to continue authoring, STATUS points to part 2 of
+[20 System Design](../docs/20-system-design/index.md). The learner agreed to write this module
+in three parts (2026-12-27), with one commit for each part. The order is fixed on the landing
+page, and links to chapters that aren't written yet must not be essential:
+
+- **Part 2, more data than one machine can hold:** 09 distributed cache, 10 message log,
+  11 metrics ingestion (the design of P4.1), 12 log aggregation, 13 event processing (3 billion
+  clicks a month come from Chapter 3), 14 object storage, 15 search.
+- **Part 3, systems that act on people and money:** 16 notifications, 17 job scheduler, 18 chat,
+  19 booking, 20 payments, 21 API gateway (the design of P4.2, from the requirements page of the
+  hardening pass), 22 decision catalog, 23 interview perspective, 24 checkpoint with timed designs.
+
+The grand checkpoints of Stages 3 to 6 come after Module 23, by the learner's decision.
 
 Read targeted prerequisites rather than all previous modules:
 
-- For Module 20: it needs numbers and trade-offs from nearly everywhere, so search rather than
-  reread. The building blocks have been measured in
-  [01/02](../docs/01-engineering-foundations/index.md) (estimates), [10](../docs/10-scalability/index.md)
-  (queues, capacity plans, partition keys), [08](../docs/08-databases/index.md) and
-  [09](../docs/09-caching/index.md) (what one database and one cache can do),
-  [12](../docs/12-replication-and-consistency/index.md) to [14](../docs/14-messaging/index.md)
-  (consistency, consensus, logs), [17](../docs/17-reliability/03-failure-domains.md) (shared fate)
-  and [19/01](../docs/19-security/01-threat-models.md) (the one-page threat model that every case
-  study needs). Link to these numbers instead of deriving them again. Case studies must not
-  repeat the shops, banks and ticket sales of the checkpoints listed below.
+- For Module 20: read [Chapter 1](../docs/20-system-design/01-the-design-method.md) (method, design
+  sheet) and one case study first; all of them have the same sections in the same order: story,
+  "Attempt first" with predictions, the hard part in one italic sentence, a lab, design with
+  rejected alternatives, promises, five failures, attackers, 10× and 100×. Each case study needs a
+  hard part of its own that no other has. Numbers for building blocks and prices are in
+  [Chapter 2](../docs/20-system-design/02-building-blocks.md); link to them and to the measurements
+  of [08](../docs/08-databases/index.md) to [14](../docs/14-messaging/index.md) instead of deriving
+  them again. Case studies must not repeat the shops, banks and ticket sales of the checkpoints
+  listed below, and the payment system must not give away the ledger of the Stage 6 grand checkpoint.
 - For the grand checkpoints, later: their themes in
   [Milestones](../docs/00-orientation/04-milestones.md), the form of the
   [Stage 2 checkpoint](../docs/06-go-production/17-grand-checkpoint-stage-2.md), and the
@@ -126,7 +136,10 @@ Read targeted prerequisites rather than all previous modules:
   and the autoscaler, and an announced release with an empty budget (17); a batcher whose old
   timer fires during `Close`, a payment provider that forgets its keys, a ticket shop, and a
   pipeline of 40 minutes (18); a bank with ten ways in, a document service with an import by URL,
-  and a leaked deployment key with a second way in (19); and those of Modules 15 and 16.
+  and a leaked deployment key with a second way in (19); parcels in a national network, an API that
+  checks addresses, Knight Capital, the serial numbers of tanks, short links that were guessed,
+  Kubernetes' lists of 5,000 addresses and Chubby's planned outages (20); and those of Modules 15
+  and 16.
 
 ## Verification and environment pitfalls
 
@@ -315,3 +328,10 @@ calls `go` by its path in `GOROOT` with `GOTOOLCHAIN=local`. A `//go:debug` line
 `package`, separated from the doc comment. Go names its heap mappings in `/proc/<pid>/maps`.
 Go 1.26.6 accepts a request with both `Content-Length` and `Transfer-Encoding`, uses the chunks,
 and keeps the connection open; Module 03 said otherwise until iteration 19.
+
+Labs that use Docker for speed measurements talk to the containers' own addresses (Linux only),
+because `docker-proxy` costs more CPU than Redis itself (`blocklab`). A result from few processor
+cores must name the clients that share them. List prices change: `billlab` keeps them in one place
+with their date, and the chapters name the month. A simulation of clients that distrust a list
+must compare it with the longest list of the last minutes; compared only with the previous second,
+a list that shrinks slowly never looks suspicious (`disclab`).

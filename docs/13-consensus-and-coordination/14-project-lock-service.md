@@ -40,6 +40,8 @@ A lock service is the smallest useful program on top of Raft, and the one with t
 - **A change of leader** extends all leases at once, and all clients connect to the new one at the same moment.
 - **One lock that everybody wants.** The service can manage thousands of locks per second. One single lock only changes hands as fast as its owners finish.
 
+The [case study in Module 20](../20-system-design/08-lock-service.md) designs the service for 90,000 processes, and calculates how long a lease should be.
+
 ## How could we evolve it?
 
 - **P3.4** uses it to elect the leader of the scheduler, and for the leases of the workers.

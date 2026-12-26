@@ -379,6 +379,30 @@ This list grows. Each module adds the questions it teaches you to ask (marked wi
 - What are we adding that we could remove? What are we building that we could buy or not need? *(23)*
 - Who operates this, and what does it cost them at 3 a.m.? *(17, 21)*
 
+## Before the first box
+
+- What's the *one* hard thing here, in one sentence? Has somebody else read that sentence? *(20)*
+- Which question would change the design, and what would we build for each answer? *(20)*
+- For each box: which number or promise put it there, and at which value would it go away? *(20)*
+- Rate × CPU time per operation: how many processors is that, half busy? Is one machine enough? *(20)*
+- What does the largest line of the bill pay for: existing, servers, or bytes? *(20)*
+- How much agreement does this need: none, roughly the same number, a copy that's a little old, or exactly one? *(20)*
+- Which limit is in a contract and can't be bought away, per key, per prefix, per address? *(20)*
+- What will we do differently at ten times the load, and what do we *not* prepare for a hundred times? *(20)*
+
+## Copies, lists and limits
+
+- How do we *know* that a change has arrived everywhere? Does every server report its version? *(20)*
+- Can a quiet connection be told apart from a dead one? *(03, 20)*
+- What does a client do with a list that's old, empty, or suddenly half as long? What if the short list is true? *(20)*
+- Does whoever uses an old address check who's answering there? *(19, 20)*
+- Can one request see two versions of the same setting? Who decides once, for all services? *(20)*
+- Can an ID be made twice after a restart, a failover, a clock that goes back, or a copied machine? *(20)*
+- What can a stranger calculate from a few of our IDs? *(20)*
+- Was this limit replayed against real traffic and run without refusing anybody? Which customers did it name? *(20)*
+- What does the holder of a lock do while it doesn't know whether it still has it? *(13, 20)*
+- When did we last switch off this very reliable service on purpose? *(17, 20)*
+
 ## Judgment
 
 - Why does this component exist? What problem does it solve? What does it assume? *(01)*
@@ -392,4 +416,4 @@ This list grows. Each module adds the questions it teaches you to ask (marked wi
 
 ---
 
-*Sections that will be added as modules are written:* system-design pre-flight (20).
+*This list grows with each module that's written.*

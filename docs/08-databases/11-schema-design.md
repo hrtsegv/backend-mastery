@@ -50,7 +50,7 @@ Reads feel it too. The latest rows are what people usually look at. With ordered
 | Can be created without the database | No | Yes | Yes |
 | Reveals | How many rows there are | When the row was created | Nothing |
 
-**[Common practice]** Use `bigint` for tables inside one database. Use UUID v7 when clients or several systems create keys. Use v4 where the creation time must not be visible, such as in public links. Never use `int` for a key that grows. It ends at 2.1 billion, and changing the type later [rewrites the table](./13-operations.md).
+**[Common practice]** Use `bigint` for tables inside one database. Use UUID v7 when clients or several systems create keys. Use v4 where the creation time must not be visible, such as in public links. Never use `int` for a key that grows. It ends at 2.1 billion, and changing the type later [rewrites the table](./13-operations.md). [Module 20](../20-system-design/04-unique-ids.md) compares eight ways to make a key when many machines do it at the same time.
 
 The key is also copied into every foreign key and every index on those. Eight additional bytes on a parent with ten children per row are 88 bytes and not 8.
 

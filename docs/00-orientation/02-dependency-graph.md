@@ -91,6 +91,7 @@ flowchart TB
   M13 --> M14
   M13 --> M18
   M14 --> M20
+  M10 -.-> M20
   M14 -.-> M15
   M15 --> M16
   M15 --> M17
@@ -127,6 +128,7 @@ flowchart TB
 - **05 ⇢ 18, 06 ⇢ 18, 12 ⇢ 18:** `synctest`, table tests, a first fuzz target (05, 06) and histories with a checker (12) are used in 18 and not explained again. Its first four chapters are readable after 06 and 08.
 - **08 ⇢ 19, 11 ⇢ 19, 17 ⇢ 19:** row-level security needs indexes and connection pools (08), signed messages build on idempotency keys (11), and the first hour after a leak uses the roles and the timeline of 17. Its chapters on tokens, injection and SSRF are readable after 06.
 - **19 → 20:** every system-design case study includes a security section; the threat-modeling vocabulary must already exist.
+- **10 ⇢ 20:** the first six case studies continue chapters of 10 (limits, subsets, trees of relays), 11 and 13 at a larger size, and link to their measurements instead of repeating them. 11 and 13 are required anyway, through 14.
 - **08 ⇢ 09:** a cache is a replica without a protocol. Invalidation (09) uses commits, replica lag and the outbox from 08, and the question "can the database refill the cache?" needs 08's throughput curve.
 
 ### Safe reorderings
