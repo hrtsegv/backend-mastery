@@ -346,10 +346,26 @@ This list grows. Each module adds the questions it teaches you to ask (marked wi
 
 ## Security
 
-- Who is the caller, how do we know, and what are they allowed to do? *(19)*
-- What untrusted input reaches this code, and what does it flow into? *(19)*
-- Can this be replayed? Can it be used to reach something internal (SSRF)? *(19)*
-- Where are the secrets, who can read them, and how are they rotated? *(19)*
+- What's worth protecting here, who starts where, and what's the cheapest way? From *whom* does this control take *which* step? *(19)*
+- Which risk have we accepted, who decided it, and when? *(19)*
+- Who is the caller, how do we know, and what are they allowed to do? On whose behalf are they asking? *(19)*
+- For whom was this token made, by whom, and for what? Who chooses the algorithm? *(19)*
+- How long does somebody whom we've blocked go on working, also on an open connection? *(19)*
+- What happens if another customer sends exactly this request, or their own with one number swapped? Which test does that? *(19)*
+- Can a new endpoint be written without a permission check, and does anybody notice? *(19)*
+- With whose rights does this worker, export or webhook run, and who has chosen the target? *(19)*
+- What untrusted input reaches this code, and what does it flow into? Which machine reads the text that we build from it? *(19)*
+- Can this address lead to the inside, also after a redirect or a second DNS answer? Is it checked at the moment of connecting? *(19)*
+- Who reads this message before us, who after us, and do they all understand the same thing? *(03, 19)*
+- What isn't under the signature although we decide on it? What happens if the message comes twice, later, or somewhere else? *(11, 19)*
+- Which request costs us the most per byte, and how many of them run at the same time? *(10, 19)*
+- What does this limit count by, and what does it cost an attacker to get a new one? *(10, 19)*
+- Where are the secrets, who can read them, and how are they rotated? Could we do it on a Tuesday afternoon without one refused request? *(19)*
+- What does this cryptographic tool promise, and what not: unread, unchanged, new, from whom? *(19)*
+- Is this version pinned by a name or by a checksum? Which foreign code runs where our secrets are? *(06, 19)*
+- Could our log say who read this customer's data yesterday, for whom, and with which key? Who can change that log? *(15, 19)*
+- Which event never happens in ordinary operation, and would we hear about it? How many false alarms does a real one cost? *(15, 19)*
+- If this key leaks tonight: who may block it without asking, and how do we find what it has created? *(17, 19)*
 - Are certificates short-lived and rotated automatically, and what happens the moment one expires? *(03, 19)*
 - Does any client set `InsecureSkipVerify`, and if so, why is that not a man-in-the-middle hole? *(03, 19)*
 - Does this value reach a log, a JSON response, or an error string? Which redaction method covers which of those paths? *(06, 19)*

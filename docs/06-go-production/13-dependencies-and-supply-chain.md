@@ -126,7 +126,7 @@ Using it well:
 - **Run it in CI and fail on reachable findings**, not on every known vulnerability in the build list. The second is how teams learn to ignore the scanner.
 - **`-mode=binary`** scans a built binary, which answers a different and sometimes better question: what did we actually ship, including for a binary whose source you no longer have.
 - **A "not affected" result is a statement about today's call graph.** Adding one call to a function you already depend on can make a dormant vulnerability live without any dependency change — so the check belongs on every build, not on dependency updates.
-- **It only knows the Go vulnerability database.** A vulnerability in a cgo library, a container base image, or a service you call is outside its scope entirely (Chapter 14 and Module 19).
+- **It only knows the Go vulnerability database.** A vulnerability in a cgo library, a container base image, or a service you call is outside its scope entirely (Chapter 14 and [Module 19](../19-security/12-supply-chain.md)).
 
 ## What breaks this design?
 

@@ -47,7 +47,7 @@ The forecast will be revised as the [Knowledge Map](./08-knowledge-map.md) revea
 
 ## 10. Security as reasoning rather than checklist
 
-*Module 19.* Threat modeling — deciding what an attacker can do from *where*, and which controls actually change that — is different from knowing the OWASP list. SSRF through a metadata endpoint, request smuggling through a proxy chain, JWT algorithm confusion, and replay of idempotency keys are all *design* flaws. Expect to find the vulnerability in a design you thought was fine.
+*[Module 19](../19-security/01-threat-models.md).* Threat modeling — deciding what an attacker can do from *where*, and which controls actually change that — is different from knowing the OWASP list. SSRF through a metadata endpoint, request smuggling through a proxy chain, JWT algorithm confusion, and replay of idempotency keys are all *design* flaws. Expect to find the vulnerability in a design you thought was fine.
 
 ## 11. Estimation under uncertainty, honestly
 

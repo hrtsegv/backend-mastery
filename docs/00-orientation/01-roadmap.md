@@ -353,16 +353,17 @@ Goal: design and operate systems at scale under real constraints — including a
 
 ### 19 · Security — *M*
 
-Security as engineering reasoning: threat modeling; authentication (sessions, JWT footguns, OAuth2/OIDC/PKCE, token lifetimes, service-to-service identity, mTLS/SPIFFE); authorization models and policy engines; transport security and certificate operations; secrets management; cryptography for engineers; input attacks (injection, SSRF, deserialization, smuggling); replay, abuse, and DoS resilience; supply-chain security; security operations.
+Security as reasoning about ways: threat models with a price for each step; sessions, JWT and OAuth/OIDC with PKCE; service identity (mTLS, SPIFFE, renewal); authorization models, row-level security and generated tests for missing checks; secrets, key changes and envelope encryption; cryptography for engineers; ten kinds of injection; SSRF; differences between parsers; replay, abuse and expensive requests; the supply chain; audit logs, alarms and the first hour after a leak.
 
 By the end you should be able to:
-- Threat-model a service: assets, trust boundaries, attacker capabilities, and the resulting controls.
-- Explain the OAuth2/OIDC flows and pick the right one, and explain the common JWT mistakes.
-- Design service-to-service authentication and authorization for a multi-service system.
-- Recognize SSRF, injection, smuggling, and replay opportunities in a design or code review.
-- Explain envelope encryption and secret rotation, and where secrets live in memory.
+- Threat-model a service on one page: what's worth protecting, who starts where, the cheapest ways, and which control takes a step away.
+- Check a token so that only the right ones get in, choose between sessions and tokens, and explain each parameter of an OAuth login.
+- Design identity and authorization for a multi-service system, and find missing permission checks with generated tests.
+- Recognize SSRF, injection, smuggling and replay opportunities in a design or code review, and test the defense by carrying out the attack.
+- Change a key without a refused request, explain envelope encryption, and say where a secret still is in memory.
+- Pin dependencies by checksum, build an audit log that answers questions, and get the first hour after a leaked key right.
 
-Projects: security hardening of the API gateway (**P4.2**). Checkpoint: threat-model a design; find the vulnerabilities in a service.
+Projects: the [hardening pass](../19-security/14-project-hardening-pass.md) over P2.1, P1.2 and P2.7; its requirements page feeds the API gateway (**P4.2**). Checkpoint: two serious flaws in a design; a code review with ten ways in; the log of a stolen key; four calculations; a promise to a customer.
 
 ### 20 · System Design — *XL*
 

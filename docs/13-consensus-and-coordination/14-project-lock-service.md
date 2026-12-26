@@ -25,7 +25,7 @@ A lock service is the smallest useful program on top of Raft, and the one with t
 - **Read-write locks, semaphores, hierarchies.** One kind of lock, done properly.
 - **A general key-value store with watches.** For waiting clients, a simple mechanism is enough.
 - **Protection of the resource.** The service can't provide it. It provides the number.
-- **Authentication.** Module 19.
+- **Authentication.** [Module 19](../19-security/04-service-identity.md).
 
 ## What assumptions are we making?
 

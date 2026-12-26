@@ -102,6 +102,9 @@ flowchart TB
   M17 --> M21
   M18 --> M22
   M03 -.-> M19
+  M08 -.-> M19
+  M11 -.-> M19
+  M17 -.-> M19
   M19 --> M20
   M19 --> M21
   M20 --> M22
@@ -122,6 +125,7 @@ flowchart TB
 - **10 ⇢ 15, 11 ⇢ 15:** the incidents of 15 are pools, queues and retries. It uses Little's Law and saturation (10) and retries with unknown outcomes (11) without explaining them again. Its first eight chapters are readable after 06.
 - **08 ⇢ 16:** the round-trip chapter of 16 is about queries and row locks, and uses batches, pipelining and hot rows from 08 without explaining them again. The rest of 16 is readable without it.
 - **05 ⇢ 18, 06 ⇢ 18, 12 ⇢ 18:** `synctest`, table tests, a first fuzz target (05, 06) and histories with a checker (12) are used in 18 and not explained again. Its first four chapters are readable after 06 and 08.
+- **08 ⇢ 19, 11 ⇢ 19, 17 ⇢ 19:** row-level security needs indexes and connection pools (08), signed messages build on idempotency keys (11), and the first hour after a leak uses the roles and the timeline of 17. Its chapters on tokens, injection and SSRF are readable after 06.
 - **19 → 20:** every system-design case study includes a security section; the threat-modeling vocabulary must already exist.
 - **08 ⇢ 09:** a cache is a replica without a protocol. Invalidation (09) uses commits, replica lag and the outbox from 08, and the question "can the database refill the cache?" needs 08's throughput curve.
 
@@ -129,7 +133,7 @@ flowchart TB
 
 - 09 (Caching) can be read any time after 06. It then takes a few things on trust that 08 explains: stale replicas, connection pools, and fixed hash slots.
 - 15 (Observability) can be pulled forward to right after 06 if you want instrumentation earlier; the baseline chapter in 06 is designed to make that unnecessary.
-- 19 (Security) can be read any time after 06 for the authn/authz material; the mTLS and service-identity chapters benefit from 03 and 21.
+- 19 (Security) can be read any time after 06 for the authn/authz material; the chapter on service identity needs 03, and the one on incidents gains from 17.
 - 08's NoSQL chapters can be read after 12 instead of before; the Dynamo-style material is deeper once quorums are understood.
 
 ## Project dependencies

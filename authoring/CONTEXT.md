@@ -32,7 +32,7 @@ components; it is a proposal, not an existing service.
 | New chapter, project page, or checkpoint | [Style guide](STYLE_GUIDE.md) and the matching file in [templates/](templates/) |
 | Project IDs, purpose, dependencies, definition of done | [Project catalogue](../docs/00-orientation/03-projects.md), then the project's linked module chapter |
 | Go workspace and implementation conventions | [projects/README.md](../projects/README.md), [go.work](../projects/go.work), the affected `go.mod` and project README |
-| Lab commands and required kernel/container flags | The specific chapter and lab source comments; [labs/README.md](../projects/labs/README.md) covers Modules 01–02 and the two grand checkpoint labs; Modules 07 to 18 each have a lab guide `projects/labs/<NN-module>/README.md` |
+| Lab commands and required kernel/container flags | The specific chapter and lab source comments; [labs/README.md](../projects/labs/README.md) covers Modules 01–02 and the two grand checkpoint labs; Modules 07 to 19 each have a lab guide `projects/labs/<NN-module>/README.md` |
 | Learner progress or weak areas | [Knowledge map](../docs/00-orientation/08-knowledge-map.md); authoring completion does not mean learner mastery |
 | Design questions to carry forward | [Engineering checklist](../docs/00-orientation/09-engineering-checklist.md) |
 | Capstone direction and phases | [Capstone proposal](../docs/00-orientation/05-capstone.md) |
@@ -40,8 +40,8 @@ components; it is a proposal, not an existing service.
 
 ## State at exploration
 
-Orientation is reviewed. Modules 01–18 are fully drafted with checkpoints and
-self-review notes, awaiting learner review; Modules 19–23 have landing pages
+Orientation is reviewed. Modules 01–19 are fully drafted with checkpoints and
+self-review notes, awaiting learner review; Modules 20–23 have landing pages
 only. The grand checkpoints of [Stage 1](../docs/03-networking/19-grand-checkpoint-stage-1.md)
 and [Stage 2](../docs/06-go-production/17-grand-checkpoint-stage-2.md) are drafted. The learner
 wants those of Stages 3 to 6 only after Module 23. The graduation assessments are defined.
@@ -67,6 +67,7 @@ Use STATUS for subsequent changes.
 | [16 Performance Engineering](../docs/16-performance/index.md) | Shares and budgets, open and closed load tests with four tools, tail latency and hedging under load, what CPU profiles hide, garbage and `GOGC`/`GOMEMLIMIT`, the queue in front of the processor, hardware counters and memory layout, `sendfile` and compression as a calculation, round trips and row locks, false alarms of regression checks, a measured catalog of 20 optimizations. `projects/labs/16-performance/` (`rttlab` needs the database of `08-databases`; `rulelab` is the spoiler for the checkpoint); the performance pass is specified. |
 | [17 Reliability Engineering](../docs/17-reliability/index.md) | What eight definitions of "available" see, error budgets as a decision, shared fate and startup circles, timeouts and retries over a call graph, bulkheads and the traps of a real breaker, health checks, cascades and starting from zero, backups that were restored, losing a region, chaos experiments, incidents and reports, operability review. `projects/labs/17-reliability/` (`restorelab` needs Docker; `blackoutlab` is the spoiler for the checkpoint); `internal/fault` is a TCP proxy for learners' own experiments, `internal/fleet` simulates a service behind a balancer; the reliability pass is specified. |
 | [18 Testing & Verification](../docs/18-testing/index.md) | Which suite finds which of 24 errors, hidden inputs and `synctest`, template databases and what a rollback hides, one suite for fake and original, contracts, model tests with shortening, fuzz targets behind a checksum, a scheduler for races, power failure at every write, simulation from one seed, faults and load for history checks, leaks, flaky tests and the price of repeating. `projects/labs/18-testing/` (`suitelab` and `dblab` need Docker; `mysterylab` is the spoiler for the checkpoint); P3.6 specified. |
+| [19 Security](../docs/19-security/index.md) | Threat models as an attack graph, sessions against tokens, OAuth with each defense alone and missing, mTLS and platform identity, forgotten permission checks and row-level security, order of a key change and envelopes, promises of cryptographic tools, ten kinds of injection, SSRF at the moment of connecting, differences between parsers, replay and expensive requests, whose code runs when, audit logs and base rates. `projects/labs/19-security/` (`rlslab` and `injectlab` need Docker; `reviewlab` is the spoiler for the checkpoint); the hardening pass over P2.1, P1.2 and P2.7 is specified. |
 
 Standalone modules currently contain just `README.md` and `go.mod`, except `projects/raft`, which
 also has the finished test bench `raftsim` (no Raft in it):
@@ -99,22 +100,22 @@ race-clean tests, and failure injection; small chapter labs have a different bar
 
 ## Next curriculum entry point
 
-When asked to continue authoring, STATUS points to [19 Security](../docs/19-security/index.md),
-whose 11-entry chapter plan is tentative and which contains the hardening pass on P4.2. The
+When asked to continue authoring, STATUS points to [20 System Design](../docs/20-system-design/index.md),
+whose chapter plan (24 entries, 19 of them case studies) is tentative. The
 grand checkpoints of Stages 3 to 6 come after Module 23, by the learner's decision.
 
 Read targeted prerequisites rather than all previous modules:
 
-- For Module 19: [03/07](../docs/03-networking/07-tls.md) (handshake, what a certificate proves,
-  rotation, mTLS), [03/08](../docs/03-networking/08-http1.md) (framing and request smuggling, only
-  the idea), [06/05](../docs/06-go-production/05-configuration-and-secrets.md) and
-  [15/02](../docs/15-observability/02-structured-logging.md) (which output paths leak a secret),
-  [06/13](../docs/06-go-production/13-dependencies-and-supply-chain.md) and
-  [06/14](../docs/06-go-production/14-build-and-release.md) (`govulncheck`, `go.sum`, reproducible
-  builds), [11/05](../docs/11-distributed-foundations/05-delivery-semantics.md) (idempotency keys),
-  [10/09](../docs/10-scalability/09-rate-limiting-at-scale.md) (rate limits across a fleet),
-  [17/08](../docs/17-reliability/08-backups.md) (who can delete the backup) and
-  [18/06](../docs/18-testing/06-fuzzing.md) (fuzzing a parser). Do not teach those again.
+- For Module 20: it needs numbers and trade-offs from nearly everywhere, so search rather than
+  reread. The building blocks have been measured in
+  [01/02](../docs/01-engineering-foundations/index.md) (estimates), [10](../docs/10-scalability/index.md)
+  (queues, capacity plans, partition keys), [08](../docs/08-databases/index.md) and
+  [09](../docs/09-caching/index.md) (what one database and one cache can do),
+  [12](../docs/12-replication-and-consistency/index.md) to [14](../docs/14-messaging/index.md)
+  (consistency, consensus, logs), [17](../docs/17-reliability/03-failure-domains.md) (shared fate)
+  and [19/01](../docs/19-security/01-threat-models.md) (the one-page threat model that every case
+  study needs). Link to these numbers instead of deriving them again. Case studies must not
+  repeat the shops, banks and ticket sales of the checkpoints listed below.
 - For the grand checkpoints, later: their themes in
   [Milestones](../docs/00-orientation/04-milestones.md), the form of the
   [Stage 2 checkpoint](../docs/06-go-production/17-grand-checkpoint-stage-2.md), and the
@@ -124,7 +125,8 @@ Read targeted prerequisites rather than all previous modules:
 - Used up as incidents: a slow database whose recovery is prevented by retries, checks, restarts
   and the autoscaler, and an announced release with an empty budget (17); a batcher whose old
   timer fires during `Close`, a payment provider that forgets its keys, a ticket shop, and a
-  pipeline of 40 minutes (18); and those of Modules 15 and 16.
+  pipeline of 40 minutes (18); a bank with ten ways in, a document service with an import by URL,
+  and a leaked deployment key with a second way in (19); and those of Modules 15 and 16.
 
 ## Verification and environment pitfalls
 
@@ -235,7 +237,7 @@ goroutine that waits for a `sync.Mutex` isn't durably blocked: if the holder sle
 A bubble isn't deterministic when two timers fire at the same moment. `go test -fuzz` with
 `-fuzztime` can end with `FAIL` and "context deadline exceeded" although it found nothing. And
 `pg_stat_activity` doesn't change within a transaction, so poll it from outside. A lab that's
-killed by `timeout` must remove its container itself (`internal/pg` handles the signals).
+killed by `timeout` must remove its container itself (`labs/internal/pg` handles the signals).
 
 Module 11's `keylab` uses Module 08's `primary` container and only touches its own schema.
 Module 12's `jepsenlab` and `forklab` use `primary` and `replica`, and change
@@ -306,3 +308,10 @@ Update this file when directories, project implementation state, verification
 conventions or durable pitfalls change. Keep current progress and the session
 history in STATUS. Keep the learner's mastery in the knowledge map. Add concise
 entry points instead of accumulating copies of chapters, logs or tool output.
+
+Labs that start other programs: `go` in a child process is the one from `PATH`, not the toolchain
+that runs the lab, and with a local `GOPROXY` it can't fetch another one. `chainlab` therefore
+calls `go` by its path in `GOROOT` with `GOTOOLCHAIN=local`. A `//go:debug` line must stand before
+`package`, separated from the doc comment. Go names its heap mappings in `/proc/<pid>/maps`.
+Go 1.26.6 accepts a request with both `Content-Length` and `Transfer-Encoding`, uses the chunks,
+and keeps the connection open; Module 03 said otherwise until iteration 19.

@@ -32,7 +32,7 @@ Reading about this is not enough for one specific reason: **the correctness cond
 
 - **Distributed consensus for the store.** One writer, one database. Replication, leader election and consistency during partition are Modules 12 and 13, and P3.1 revisits this service's store properly.
 - **A UI.** A small CLI (`cmd/flagctl`) is enough to exercise the API, and a web UI teaches nothing this module is about.
-- **Authentication and authorization beyond a shared token.** Who may change a flag is a real question with a real answer in Module 19; a token stub marks the seam.
+- **Authentication and authorization beyond a shared token.** Who may change a flag is a real question with a real answer in [Module 19](../19-security/14-project-hardening-pass.md); a token stub marks the seam.
 - **Percentage rollouts with sticky assignment across *services*.** Consistent bucketing within one service is in scope (it is a hash); coordinating the same user into the same bucket across independently deployed services is a distributed-systems problem.
 - **An audit log as a durable, queryable history.** Version numbers and a last-changed-by field are in scope; an append-only audit store is Module 07's material.
 - **Flag dependencies** (flag A only applies when flag B is on). It turns evaluation into a graph with cycles to detect, and the lesson is not in this module.
@@ -59,7 +59,7 @@ Reading about this is not enough for one specific reason: **the correctness cond
 - **A tiered fan-out** for 10,000+ clients ([Module 10](../10-scalability/04-horizontal-vs-vertical.md)), with the service becoming a publisher rather than a server.
 - **Replication and failover** for the store (Module 12), and this service's read path is a good candidate for P3.1's replicated KV.
 - **Push via a message broker** instead of watches ([Module 14](../14-messaging/02-queues-streams-pubsub.md)), which trades the connection inventory for a broker dependency.
-- **Server-side evaluation** for untrusted clients (Module 19), which moves the targeting rules behind the trust boundary.
+- **Server-side evaluation** for untrusted clients ([Module 19](../19-security/01-threat-models.md)), which moves the targeting rules behind the trust boundary.
 
 ---
 

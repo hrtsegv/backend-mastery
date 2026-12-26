@@ -12,7 +12,7 @@ import (
 	"sync/atomic"
 	"time"
 
-	"backend-mastery/labs/18-testing/internal/pg"
+	"backend-mastery/labs/internal/pg"
 
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"

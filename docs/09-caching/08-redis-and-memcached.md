@@ -142,7 +142,7 @@ If a server fails, its keys are gone, and nothing takes over. For a cache, that 
 
 Many teams store login sessions in Redis and call it a cache. Test the word: **a cache is a copy of something that exists elsewhere.** A session exists only here. If it is lost, all users are logged out. That may be acceptable. But then somebody has to decide it, and everyone's new login at the same moment is [a load of its own](./07-load-bearing-caches.md), with password hashes that are slow on purpose.
 
-If it is not acceptable, there are three options: sessions in PostgreSQL with Redis in front of them, a Redis of their own with `noeviction`, persistence and a replica, or signed tokens that need no storage and [cannot easily be revoked](../19-security/index.md).
+If it is not acceptable, there are three options: sessions in PostgreSQL with Redis in front of them, a Redis of their own with `noeviction`, persistence and a replica, or signed tokens that need no storage and [cannot easily be revoked](../19-security/02-sessions-and-tokens.md#what-does-it-cost-to-take-a-token-back).
 
 ## What breaks this design?
 

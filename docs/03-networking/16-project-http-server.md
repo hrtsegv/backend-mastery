@@ -21,7 +21,7 @@ The deeper purpose is the comparison at the end. After you have a working server
 - **Chunked encoding**: producing a body whose length you do not know in advance, which is what streaming requires.
 - **Limits as defense** (Chapter 8): maximum header size, maximum header count, maximum body size, and why each exists.
 - **The timeout set** (Chapter 8) now implemented rather than configured: `ReadHeaderTimeout`, read, write, idle.
-- **Request smuggling** (Chapter 8, Module 19) from the implementer's side: why strictness about conflicting framing is a security property.
+- **Request smuggling** (Chapter 8, [Module 19](../19-security/10-two-parsers.md)) from the implementer's side: why strictness about conflicting framing is a security property.
 - **Reading a production codebase** (Module 01's method) with a specific question: what does `net/http` handle that I do not?
 
 ## What are we deliberately NOT implementing?
@@ -37,7 +37,7 @@ The deeper purpose is the comparison at the end. After you have a working server
 - **Clients are HTTP/1.1** (we handle 1.0 by closing after the response, but do not implement 1.0's quirks).
 - **Bodies fit in memory** up to our configured limit; we do not stream request bodies to disk.
 - **One request at a time per connection** (no pipelining support beyond "read the next request after fully writing the previous response" — which is, per Chapter 8, what everyone does).
-- **The handler is trusted** and does not write invalid headers; a production server must also protect against its own handlers (header injection via unvalidated values — Module 19).
+- **The handler is trusted** and does not write invalid headers; a production server must also protect against its own handlers (header injection via unvalidated values — [Module 19](../19-security/08-data-that-becomes-code.md)).
 
 ## What would break at larger scale?
 
@@ -164,7 +164,7 @@ You will find, among others (each worth a line in your write-up explaining **why
 - `Expect: 100-continue` handling
 - Connection hijacking (for WebSocket upgrades) and why that breaks `Shutdown`'s accounting
 - HTTP/2 negotiation via ALPN (Chapter 7)
-- Strict validation of header names and values (header injection, Module 19)
+- Strict validation of header names and values (header injection, [Module 19](../19-security/08-data-that-becomes-code.md))
 - Handling of the request body the handler did not read (it must drain or close — Chapter 11's reuse rule from the server side)
 - `MaxBytesReader`, `TimeoutHandler`, and the `Server.ConnState` hook
 

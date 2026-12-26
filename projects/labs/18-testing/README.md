@@ -38,7 +38,7 @@ go test -race ./18-testing/...
   without them, every lab reports zero finds. `flakelab/flaky` is skipped by an ordinary
   `go test`; `flakelab` sets `FLAKY=1`. The checkpoint's flawed batcher needs `BATCH=flawed`.
 - `internal/disk` is a disk that forgets, `internal/logkv` a small store with eleven errors,
-  `internal/sched` a scheduler that runs one goroutine at a time, `internal/pg` starts
+  `internal/sched` a scheduler that runs one goroutine at a time, `labs/internal/pg` starts
   PostgreSQL. The first and the third are worth copying into your own projects.
 - `go test ./18-testing/proplab -bug …` and `-waiting` in `soaklab` fail, and that's their
   purpose. After a failure, `rapid` stores the case in `proplab/testdata/rapid`; `go test -fuzz`

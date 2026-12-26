@@ -46,7 +46,7 @@ The receiver must know where a body ends, because the connection is reused for t
 2. **`Transfer-Encoding: chunked`** — the body is a series of chunks, each prefixed with its size in hex and a CRLF, terminated by a zero-size chunk. This is how you stream a response whose length you do not know in advance (a large generated document, a proxied stream): write chunks as you produce them, end with `0\r\n\r\n`. Go's `net/http` uses chunked automatically when a handler writes without setting `Content-Length`.
 3. **Close-delimited** — HTTP/1.0 style: the body ends when the connection closes. This *works* but defeats keep-alive (the connection cannot be reused) and — the answer to the prediction's second half — leaves the client unable to distinguish a complete body from a truncated one, because "connection closed" is both the success signal and the failure signal. A response with neither `Content-Length` nor chunked encoding falls back to this, and a truncated download looks identical to a complete one. This is why well-behaved servers always frame explicitly.
 
-The two explicit framings are also where **request smuggling** lives (Module 19): if a proxy and a backend disagree about which header wins when *both* `Content-Length` and `Transfer-Encoding` are present, or parse chunk sizes differently, an attacker can smuggle a second request past the proxy inside the first request's body. Go's parser is strict about this (rejecting conflicting framing), which is a security property, not just pedantry.
+The two explicit framings are also where **request smuggling** lives ([Module 19](../19-security/10-two-parsers.md)): if a proxy and a backend disagree about which header wins when *both* `Content-Length` and `Transfer-Encoding` are present, or parse chunk sizes differently, an attacker can smuggle a second request past the proxy inside the first request's body. Go's parser is strict about part of this: it refuses two different `Content-Length` values, a sign in the number, and any `Transfer-Encoding` other than `chunked`. If both headers are present, it doesn't refuse the message, but uses the chunks and ignores the length, so a front end that counts by length still disagrees with it **[Implementation detail: Go 1.26.6]**. Strictness here is a security property, not just pedantry.
 
 ## Keep-alive, and why pipelining failed
 
@@ -87,7 +87,7 @@ The critical operational fact, easy to miss: `http.DefaultClient` and `http.Defa
 - **Default `MaxIdleConnsPerHost = 2`** — connection churn, handshake per request, TIME_WAIT accumulation under concurrency (measured 630 dials for 2,000 requests); raise it.
 - **A client or transport per request** — no reuse, a handshake every time, leaked connections; create once and share.
 - **Close-delimited framing** — truncation is indistinguishable from success; always frame with `Content-Length` or chunked.
-- **Framing disagreements** — conflicting `Content-Length`/`Transfer-Encoding` between a proxy and a backend is request smuggling (Module 19); Go's strict parser rejects it.
+- **Framing disagreements** — conflicting `Content-Length`/`Transfer-Encoding` between a proxy and a backend is request smuggling ([Module 19](../19-security/10-two-parsers.md)). Go rejects contradictory lengths, but accepts both headers together and uses the chunks.
 - **Keep-alive idle-timeout mismatch** — client keeps connections longer than the server, churns; Chapter 11 measures it.
 
 At scale, HTTP/1.1's one-connection-per-concurrent-request model is the pressure: a service calling an upstream at high concurrency needs a large pool of connections, each with its own socket and buffers (Module 02's per-connection cost), and the handshake cost of churn is multiplied across the fleet — the reasons HTTP/2 (Chapter 9), which multiplexes many requests over one connection, is often the better choice for internal service-to-service traffic.
@@ -137,7 +137,7 @@ An `&http.Server{Handler: h}` with no fields set has **none** of the four timeou
 - Keep-alive reuses one connection serially; pipelining (parallel requests on one connection) failed, so HTTP/1.1 concurrency is many connections — the problem HTTP/2 solves.
 - `net/http.Server` sets **no timeouts by default**; `ReadHeaderTimeout` is the essential defense against slowloris (measured firing at 1.2 s), with per-handler deadlines for the rest; `MaxHeaderBytes` is 1 MB.
 - `net/http.Transport`'s `MaxIdleConnsPerHost` defaults to **2**, causing connection churn under concurrency (measured 630 dials for 2,000 requests); raise it, share one transport, and reconcile `IdleConnTimeout` (90 s) with the server's idle timeout.
-- Framing disagreements between proxy and backend are request smuggling (Module 19); Go's strict parser rejects conflicting framing.
+- Framing disagreements between proxy and backend are request smuggling ([Module 19](../19-security/10-two-parsers.md)); being strict in one of the two programs isn't enough.
 
 ## Further reading
 
