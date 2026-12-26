@@ -61,7 +61,7 @@ A method, not a list — each tool answers a specific question, and the order na
 **3. Is anything listening, and is it accepting?** (Module 02, Chapter 3) — `ss -tlnp` on the server. `Recv-Q` at or near `Send-Q` on a LISTEN socket is a full accept queue: the application is not accepting fast enough, and clients are timing out while the service looks healthy. `nstat -az TcpExtListenOverflows TcpExtListenDrops` counts it.
 
 **4. What is the connection state distribution?** (Chapter 3) — `ss -tan state <state> | wc -l`:
-- many `CLOSE_WAIT` → **our** code is not closing (a leak — Module 02's `fdleak`)
+- many `CLOSE_WAIT` → **our** code is not closing. Split them by port first: on connections we opened it is a leak (Module 02's `fdleak`), on connections we accepted it is handlers that outlive their clients
 - many `TIME_WAIT` → we are closing first, at volume (Chapter 3's ephemeral-port arithmetic)
 - many `SYN_SENT` → we are dialing and not completing (blackhole, full accept queue, firewall)
 - `ESTABLISHED` with growing `Send-Q` → the peer is not acknowledging (half-open, stalled peer)
@@ -127,7 +127,7 @@ The signatures worth recognizing on sight, each from its chapter:
 | Large responses hang, small ones fine | PMTUD black hole (MTU + blocked ICMP) | `tracepath`; `ping -M do -s` sweep |
 | Idle connections die after N minutes | NAT/LB idle timeout | keep-alive setting; path's idle timeouts |
 | POSTs fail intermittently after quiet periods | idle-timeout mismatch race | `IdleConnTimeout` vs. LB idle timeout |
-| Thousands of `CLOSE_WAIT` | our unclosed connections | find the missing `Close()` |
+| Thousands of `CLOSE_WAIT` | the peer closed, and our side never did | `ss -tan` by local port: our listening port means that handlers outlive their clients, any other port means a missing `Close()` on a call we make |
 | Thousands of `TIME_WAIT` on the client | client closes its own connections at volume | reuse connections; let server close |
 | p99 doubled, no slow code | pool not reusing (handshake per request) | reuse rate; `MaxIdleConnsPerHost` |
 | Throughput far below the link | window-limited (BDP) | `ss -ti` `rwnd_limited`, `cwnd` |
