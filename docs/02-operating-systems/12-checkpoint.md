@@ -84,7 +84,7 @@ ss -tanp | awk '{print $1}' | sort | uniq -c:
       12 LISTEN
 ```
 
-The code that calls the pricing upstream:
+The code that calls the pricing upstream (`client` has no `Timeout`, and its dialer sets `KeepAlive: -1`, which turns TCP keep-alive off):
 
 ```go
 resp, err := client.Get(url)
@@ -106,9 +106,11 @@ The pricing upstream began returning 503 for a subset of requests two hours ago.
 
 **`CLOSE-WAIT`.** The upstream sent a 503 and closed its side of the connection (a `FIN`). Our kernel acknowledged it and moved the socket to `CLOSE-WAIT`: *the peer has closed; we have not*. The socket stays there until *we* call `close` — which we never do, because on a non-200 status the function returns before `defer resp.Body.Close()` is registered. Each 503 leaks one descriptor holding one `CLOSE-WAIT` socket; two hours of partial 503s produced 61,890. The client's transport cannot reuse these connections (the body was never read), so each request opened a new one.
 
-**The probe.** The listening socket exists and the kernel completes handshakes into its backlog regardless of the application (Chapter 5). The probe's connection was either already established (kept alive) or was accepted during one of the moments `accept` succeeded (the GC occasionally closes a leaked descriptor through its finalizer, freeing one slot). Its handler needs no new descriptor to respond. So `/healthz` returns 200 from a process that cannot accept new traffic — the health check measures the wrong thing. A readiness check should exercise what a request needs: here, at minimum, it should fail when the open-descriptor count is near the limit.
+**The probe.** The listening socket exists and the kernel completes handshakes into its backlog regardless of the application (Chapter 5). The probe's connection was either already established (kept alive) or was accepted during one of the moments `accept` succeeded (whenever some other connection closes, it frees a descriptor). Its handler needs no new descriptor to respond. So `/healthz` returns 200 from a process that cannot accept new traffic — the health check measures the wrong thing. A readiness check should exercise what a request needs: here, at minimum, it should fail when the open-descriptor count is near the limit.
 
-**Why not before.** The leak only happens on non-200 responses, which were rare, and Go's `net.Conn` finalizer closes the descriptor when the `Response` is garbage-collected (Chapter 3). Under normal conditions the GC reclaimed leaked descriptors faster than 503s produced them; the leak was invisible. The upstream's partial outage made the leak rate exceed the reclaim rate, and the limit was reached in two hours. Descriptor leaks in Go are load- and error-rate-dependent by this mechanism, which is exactly why they survive in production.
+**Why not before.** The leak only happens on non-200 responses, which were rare: a few hundred a day against a limit of 65,536, and every deploy starts again from zero. Two hours of partial outage at about 8.6 failures per second (61,890 / 7,200 s) did what months had not. The code also has nothing that would limit the damage. `client.Get` uses `context.Background()`, and the client has no `Timeout`, so nothing ever closes a leaked connection (Chapter 3 measured it: a timeout or a cancelled context does, the garbage collector does not). With a 5 s timeout, the same outage would have held about 8.6 × 5 = 43 descriptors, and nobody would have noticed the bug.
+
+Keep-alive explains why the sockets are still in the listing. With Go's default of 15 s, the kernel would probe the upstream, whose side forgets a closed connection after about a minute. The reset that comes back removes the socket from `ss`, while our descriptor stays open.
 
 **The fix.** Register the close before the status check, and drain the body so the connection can be reused:
 
@@ -125,16 +127,16 @@ if resp.StatusCode != 200 {
 return decode(resp.Body)
 ```
 
-**Metric and alert.** `process_open_fds` against `process_max_fds`, alerting at 80%; and, as a leading indicator, the count of `CLOSE-WAIT` sockets per process (from `ss` or a node exporter collector), alerting on any sustained non-trivial number. Either would have fired within minutes of the upstream's first 503s.
+**Metric and alert.** `process_open_fds` against `process_max_fds`, alerting at 80%; and, as a leading indicator, the count of `CLOSE-WAIT` sockets per process (from `ss` or a node exporter collector), alerting on any sustained non-trivial number. Either would have fired within minutes of the upstream's first 503s. With keep-alive on, the `CLOSE-WAIT` count levels off while the descriptors keep growing, so the descriptor alert is the one to rely on.
 
-**What a weak answer misses.** Raising the descriptor limit (delays the same outage). Not explaining why the health check lies. Not knowing the finalizer intermittency. Closing without draining and losing connection reuse.
+**What a weak answer misses.** Raising the descriptor limit (delays the same outage). Not explaining why the health check lies. Expecting the garbage collector to clean up. Closing without draining and losing connection reuse.
 
 </details>
 
 ## Part 4 — Slow connects after every deploy
 
 :::warning[Attempt first]
-After each deploy of a service, clients experience connect latencies of exactly 1 s or 3 s, and some connect timeouts, for about 40 seconds per new pod. The pod's readiness probe is a TCP socket probe on port 8080 and reports ready within a second of the container starting. On a freshly started pod during the window:
+After each deploy of a service, clients (on a Linux 5.15 kernel) experience connect latencies of exactly 1 s or 3 s, and some connect timeouts, for about 40 seconds per new pod. The pod's readiness probe is a TCP socket probe on port 8080 and reports ready within a second of the container starting. On a freshly started pod during the window:
 
 ```
 ss -tln:        LISTEN  4097  4096   *:8080
@@ -149,7 +151,7 @@ The service's `main` does, in order: open the listener with `net.Listen`; load a
 <details>
 <summary>Solution</summary>
 
-**The delays.** The listener exists, so the kernel completes handshakes into its accept queue — 4,096 deep, plus one. Nobody calls `accept` for 40 seconds, so the queue fills (`Recv-Q 4097 / Send-Q 4096`). Every further SYN is dropped silently (`ListenOverflows`/`ListenDrops` incrementing); the client retransmits its SYN after **1 s**, then **3 s** more, then 7 s — the exponential SYN retry schedule — until the queue drains or the client's dial timeout expires. Clients whose first SYN found a free slot connected instantly and then waited for a response that came 40 seconds later; clients whose SYN was dropped saw the 1 s / 3 s delays; clients with short dial timeouts saw timeouts.
+**The delays.** The listener exists, so the kernel completes handshakes into its accept queue — 4,096 deep, plus one. Nobody calls `accept` for 40 seconds, so the queue fills (`Recv-Q 4097 / Send-Q 4096`). Every further SYN is dropped silently (`ListenOverflows`/`ListenDrops` incrementing); the client retransmits its SYN **1 s**, **3 s** and 7 s after the first one — the exponential SYN retry schedule (since Linux 6.5 it would be 1, 2, 3, 4, 5, 7 s) — until the queue drains or the client's dial timeout expires. Clients whose first SYN found a free slot connected instantly and then waited for a response that came 40 seconds later; clients whose SYN was dropped saw the 1 s / 3 s delays; clients with short dial timeouts saw timeouts.
 
 **The probe.** A TCP socket probe succeeds when the *kernel* completes the handshake, which it does the instant the listener exists — the application is not involved (Chapter 5). The pod was marked ready while its process was 39 seconds from serving anything, and Kubernetes routed traffic to it.
 
@@ -178,7 +180,7 @@ A queue service persists messages to segment files, calls `fdatasync` after each
 
 **`O_DIRECT`.** It bypasses the page cache, not the drive's write cache. Without a following `fdatasync` (or `O_DSYNC`), a write completes in ~200 µs and sits in volatile drive memory, lost on power failure — Chapter 7 measured 216 µs vs. 1.5 ms with the flush. With the flush it costs the same as the buffered path did. `O_DIRECT` is a tool for managing your own cache, not a durability shortcut; for a queue that also *reads* recent segments, it removes the cache that makes those reads fast.
 
-**Requirements and the rewrite.** A durable queue needs a **persistent volume** (a PVC on block storage that outlives the pod), with a known `fsync` cost on that storage class (cloud volumes: 1–5 ms — so batching is mandatory), and an explicit statement of what a node loss means (single-node durability is not replication; Module 12). The index update: write the temp file, `fdatasync` it, `rename` it over the index, then **`fsync` the directory** — and on startup, recover from the segments themselves if the index is missing or stale, because no sequence of syscalls makes the index *and* the segments atomically consistent; the segments are the source of truth (Module 07 builds exactly this).
+**Requirements and the rewrite.** A durable queue needs a **persistent volume** (a PVC on block storage that outlives the pod), with a known `fsync` cost on that storage class (cloud volumes: 1–5 ms — so batching is mandatory), and an explicit statement of what a node loss means (single-node durability is not replication; [Module 12](../12-replication-and-consistency/01-why-replicate.md)). The index update: write the temp file, `fdatasync` it, `rename` it over the index, then **`fsync` the directory** — and on startup, recover from the segments themselves if the index is missing or stale, because no sequence of syscalls makes the index *and* the segments atomically consistent; the segments are the source of truth (Module 07 builds exactly this).
 
 **What a weak answer misses.** Believing `fdatasync` on an ephemeral volume means anything beyond a process crash. Accepting `O_DIRECT` as "straight to disk". Not knowing tmpfs counts against memory. Not requiring the directory fsync or a recovery path.
 
@@ -230,7 +232,7 @@ A sample with `-e trace=write -T` shows `write` calls of 30–60 bytes to descri
 |---|---|---|---|
 | Memory accounting | Raises the limit | Names GC headroom | Accounts for heap ×2, stacks, cgo; sets `GOMEMLIMIT` with a margin; names the GC-CPU failure mode |
 | CPU throttling | Blames a dependency | Identifies throttling | Does the period arithmetic; explains average vs. stall; ranks fixes with trade-offs; checks for stale `GOMAXPROCS` |
-| Descriptors | Raises `ulimit` | Finds the missing close | Explains `CLOSE-WAIT`, the lying health check, finalizer intermittency; fixes with drain; names the metric |
+| Descriptors | Raises `ulimit` | Finds the missing close | Explains `CLOSE-WAIT`, the lying health check, why no timeout made the leak permanent; fixes with drain; names the metric |
 | Listen backlog | Raises `somaxconn` | Identifies the full queue | Explains the SYN retry schedule, the kernel-answered probe, the `Listen`-before-load ordering; fixes both |
 | Durability | Trusts `fdatasync` | Knows tmpfs is not durable | Distinguishes crash/eviction/power loss; knows `O_DIRECT` needs a flush; requires a PVC, directory fsync, and recovery |
 | Reading a trace | Fixes the loudest line | Attributes each line | Attributes, ranks by gain, leaves the normal lines alone, separates count from cost |

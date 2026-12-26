@@ -86,13 +86,24 @@ open descriptors now: 8
 
 Four things to read off this.
 
-**The leak is one descriptor per request** — a connection the transport cannot return to its pool because the body was never read to completion and never closed, held open by the unreachable `Response` object.
+**The leak is one descriptor per request** — a connection the transport cannot return to its pool, because the body was never read to completion and never closed.
 
 **`net/http.Server` does not die when `accept` fails.** It logs, sleeps, and retries with exponential backoff from 5 ms to a 1 s cap (**[Implementation detail]**, `net/http/server.go`, the `tempDelay` loop). The server stays up, looks alive, and accepts nothing. Meanwhile the *kernel* keeps completing TCP handshakes into the listen backlog (Chapter 5), so clients connect successfully and then wait for a response that will never come.
 
 **The client hung until its timeout.** Request 57 failed after the 2-second `Client.Timeout` — not with a connection error but with a deadline. Without a client timeout it would have waited forever. This is the opening story's mechanism: the health check that was already connected keeps working; new connections queue; nothing crashes.
 
-**The count dropped to 8 afterwards.** The leaked `Response` objects were unreachable garbage; during the two seconds the client waited, the garbage collector ran, and Go's `net.Conn` and `os.File` objects have **finalizers that close the descriptor when the object is collected** (**[Implementation detail]**). That is why descriptor leaks are so often intermittent: under light load the GC keeps up and the leak never surfaces; under heavy load the leak outruns collection and the limit is hit. A finalizer is not a substitute for `Close`; it is the reason the bug is hard to reproduce.
+**The count dropped to 8 afterwards, and the garbage collector had no part in it.** The client's 2-second `Timeout` did that. `Client.Timeout` covers reading the body as well, so when it expired, the transport closed every connection whose body was still unread. The mode `fdleak -rescue` leaks 20 responses under three conditions and counts what stays open (Go 1.26.6, Linux 6.8):
+
+```
+                                        at once    after 5 GCs    2.5 s later
+no timeout, context.Background()             20             20             20
+Client.Timeout of 2 s                        20             20              0
+the caller cancels its context                0              0              0
+```
+
+Five forced collections closed nothing. Each connection has two goroutines in the transport, one reading and one writing, and they keep it reachable for as long as nobody finishes with the body (**[Implementation detail]**, Go 1.26, `readLoop` in `net/http/transport.go`: it waits for the body to be read or closed, for the request's context to end, or for the connection to be closed from our side). Finalizers do exist on `net.Conn` and `os.File`, and a *bare* connection or file that nothing refers to is closed by some later collection. A leaked HTTP response is not that case.
+
+So the fuse of this bug is the request's context and timeout, and that is why descriptor leaks are so often intermittent. The same missing `Close` is harmless in a handler that passes on `r.Context()`, because that context ends when the handler returns. With a client timeout it holds *leak rate × timeout* descriptors (Little's Law again): invisible at one leak per second, an outage at a thousand. With neither, for example in a background job, every leak is permanent.
 
 ## Inheritance and close-on-exec
 
@@ -129,7 +140,7 @@ Predict, then change:
 
 1. In `fdleak`, fix the leak with `io.Copy(io.Discard, resp.Body); resp.Body.Close()`. Confirm the descriptor count is flat. Then close without draining (`resp.Body.Close()` alone): what does the transport do with the connection, and how many descriptors does that cost per request? (Read the `Body` documentation in `net/http` for the answer before running.)
 2. Remove the `Timeout` from the client and run it again. How long does it hang? Add `strace -p` to the server's process: what is it doing while it waits?
-3. Set `GOGC=off` and run the original leak. Does the count ever drop? Explain with the finalizer mechanism.
+3. Run the original leak with `GOGC=off`, so that no collection ever happens. Does the count still drop at the end? Predict first, then check your explanation with `fdleak -rescue`.
 4. In a shell inside the container, run `ulimit -n 20` then start a Go HTTP server. What does the runtime raise the soft limit to, and what does `ulimit -Hn` say? Now `ulimit -Hn 20` first.
 
 ## Exercises
@@ -145,12 +156,12 @@ Predict, then change:
 - **"A descriptor is a file."** It is an index to a description of an object that may be a file, a socket, a pipe, or a kernel object with no name at all.
 - **"Two descriptors, two positions."** Only if they came from two opens. `dup`, `fork`, and passing over a Unix socket share one description and one offset.
 - **"When descriptors run out, the process crashes."** It keeps running with whatever it already holds and fails everything new — the worst kind of failure, because health checks often survive it.
-- **"The GC will close it."** It might, eventually, if the object becomes unreachable, and only after the leak has already caused damage under load. `Close` is not optional.
+- **"The GC will close it."** It will close a bare `net.Conn` or `os.File` that nothing refers to, at some later collection. It never closes the connection of a leaked HTTP response, because the transport's goroutines keep it reachable. `Close` is not optional.
 - **"1,024 is the limit."** 1,024 is a historical default from `select`'s bitmap. Go raises the soft limit to the hard limit at startup; check what the hard limit actually is in your environment.
 
 ## Interview perspective
 
-"What does `too many open files` mean and how do you debug it?" separates engineers who have operated services from those who have written them. Strong answers name the three-layer model, the per-process limit and where it comes from, the `CLOSE_WAIT` signature, the fact that the server keeps running, and the finalizer intermittency. Follow-ups: "why does the health check still pass?", "why does it only happen under load?", "how does `net/http` react?" — all answered above.
+"What does `too many open files` mean and how do you debug it?" separates engineers who have operated services from those who have written them. Strong answers name the three-layer model, the per-process limit and where it comes from, the `CLOSE_WAIT` signature, the fact that the server keeps running, and what decides whether a leak is permanent (a timeout or a cancelled context closes the connection, the garbage collector does not). Follow-ups: "why does the health check still pass?", "why does it only happen under load?", "how does `net/http` react?" — all answered above.
 
 ## Solution to the prediction
 
@@ -161,7 +172,7 @@ At rest, with no I/O and no timers yet: **three** — stdin, stdout, stderr — 
 - Descriptor → open file description (offset, flags) → inode; `dup` and `fork` share descriptions, so they share offsets.
 - Files, sockets, pipes, and anonymous kernel objects (epoll, eventfd, timerfd) are all descriptors; a Go program at rest holds the standard streams, the cgroup quota file (1.25+), and the poller's epoll and eventfd once initialized.
 - Limits: per-process `RLIMIT_NOFILE` (Go raises soft to hard), system-wide `file-max`; the 1,024 default is a `select` artifact.
-- Running out yields `EMFILE` on the next minting call; `net/http` retries `accept` with backoff and stays alive; clients queue in the backlog and hang; GC finalizers make leaks intermittent.
+- Running out yields `EMFILE` on the next minting call; `net/http` retries `accept` with backoff and stays alive; clients queue in the backlog and hang. A leaked response is closed by its timeout or its context and never by the garbage collector, which is what makes these leaks intermittent.
 - Diagnose from outside with `/proc/<pid>/fd`, `lsof`, `ss -tanp` (watch `CLOSE_WAIT`); export the open-descriptor count against the limit.
 
 ## Further reading

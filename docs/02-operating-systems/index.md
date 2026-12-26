@@ -18,7 +18,7 @@ None of these can be understood, let alone fixed, without a working model of the
 - Explain what a Go service is doing at the syscall level when it accepts a connection and serves a request, and observe it with `strace -c -f`; know that a kept-alive request costs ~18 syscalls and a fresh connection ~54, and why `futex` tops every Go trace.
 - Explain the difference between processes and threads, what a context switch costs (~2 µs on one CPU, tens of µs across CPUs in a VM, ~250 ns for a goroutine), and how the scheduler divides a CPU by weight — enough to reason about why Go multiplexes goroutines onto threads and why goroutines in blocking syscalls each cost a thread.
 - Explain virtual memory: pages, faults, the TLB, RSS vs. virtual size, why a process's RSS is roughly twice its live Go heap at `GOGC=100`, what `GOMEMLIMIT` trades for that, and why a container is killed while the heap profile looks small.
-- Explain file descriptors as the three-layer model (descriptor → open file description → inode), what a Go program holds and why, how a leak surfaces as `EMFILE` on whichever call comes next while the health check still passes, and how GC finalizers make leaks intermittent.
+- Explain file descriptors as the three-layer model (descriptor → open file description → inode), what a Go program holds and why, how a leak surfaces as `EMFILE` on whichever call comes next while the health check still passes, and what makes leaks intermittent (a timeout or a cancelled context closes the connection, the garbage collector does not).
 - Explain the listen backlog: the kernel completes handshakes without the application, a full accept queue drops SYNs silently and clients retry at 1 s / 3 s / 7 s; read `ss -tln`'s `Recv-Q`/`Send-Q`; explain `TIME_WAIT`, the 28k-ports-per-60-s arithmetic, and the options Go sets on every socket.
 - Explain `epoll` (level vs. edge triggered), how Go's netpoller registers every descriptor once with `EPOLLET` and drains until `EAGAIN`, why 5,000 idle connections cost eleven threads, and why regular files are the exception that blocks threads.
 - Explain the four buffers on the write path and what `write`, `fdatasync`, `fsync`, `O_DIRECT`, and `O_SYNC` each empty — with the measured costs (4 µs, 1.4 ms, 1.6 ms, 216 µs, 1.5 ms) — plus the directory-fsync rule and why `fsync` on tmpfs promises nothing.
@@ -31,7 +31,7 @@ None of these can be understood, let alone fixed, without a working model of the
 
 1. [Processes, threads, and the scheduler](./01-processes-threads-scheduler.md) — tasks, the weight-based scheduler (CFS/EEVDF), context-switch costs measured three ways, voluntary vs. involuntary switches, why Go multiplexes and when it cannot.
 2. [Virtual memory](./02-virtual-memory.md) — pages, faults, the TLB; reserve vs. touch vs. release measured; what RSS is made of; the Go heap vs. the kernel's view under `GOGC` and `GOMEMLIMIT`; overcommit and the OOM killer.
-3. [File descriptors and the VFS](./03-file-descriptors.md) — the three-layer model; what a Go program holds; limits; `EMFILE` from both sides of a socket; finalizers and intermittent leaks; finding leaks.
+3. [File descriptors and the VFS](./03-file-descriptors.md) — the three-layer model; what a Go program holds; limits; `EMFILE` from both sides of a socket; what closes a leaked connection and why leaks are intermittent; finding leaks.
 4. [System calls](./04-syscalls.md) — the boundary and its cost, the vDSO, Go's `entersyscall`/`exitsyscall`; reading `strace -c` of a Go server; buffering as a 27× rule; `strace` overhead.
 5. [Sockets from the kernel side](./05-sockets-from-the-kernel-side.md) — the SYN and accept queues, backlog overflow measured; what a connection costs; `TIME_WAIT` and port exhaustion; the options Go sets; refused vs. reset vs. timed out.
 6. [I/O multiplexing](./06-io-multiplexing.md) — select/poll/epoll; level vs. edge; the netpoller read from `runtime/netpoll_epoll.go`; goroutine-per-connection vs. thread-per-connection measured; files as the exception; readiness vs. completion.
@@ -56,7 +56,7 @@ All Linux-only, under `projects/labs/02-operating-systems/`, run in WSL2 or the 
 | `oom` | 2, 10 | page cache charged but reclaimed; the kill at the anon limit; Docker's default swap doubling the limit |
 | `memlimit` | 2 | Go 1.26 does not derive `GOMEMLIMIT` from `memory.max` (reports `MaxInt64`) |
 | `fds` | 3 | the descriptor table at startup, `dup` sharing an offset, `EMFILE` at a lowered limit |
-| `fdleak` | 3 | one leaked body per request; `net/http` backing off on `accept`; clients hanging; the GC closing leaks |
+| `fdleak` | 3 | one leaked body per request; `net/http` backing off on `accept`; clients hanging; what closes a leaked connection (`-rescue`) |
 | `vdso` | 4 | `time.Now()` 49 ns vs. `getpid` 138 ns |
 | `httpsrv` | 4, 6 | ~18 syscalls per kept-alive request, ~54 per fresh connection; `strace` 8–10× overhead |
 | `bufwrite` | 4 | 200k lines: 198 ms unbuffered vs. 7 ms buffered; 200,001 vs. 218 `write` calls |

@@ -25,7 +25,7 @@ When a client's SYN arrives at a listening socket, the kernel — not your progr
 
 The accept queue's length is the `backlog` argument to `listen`, capped by `net.core.somaxconn` (default 4,096 since kernel 5.4, previously 128 — **[Implementation detail]**). Go's `net.Listen` reads `/proc/sys/net/core/somaxconn` and passes that as the backlog (**[Implementation detail]**, `net/sock_linux.go`, `maxListenerBacklog`), so a Go listener's queue is as deep as the system allows.
 
-When the accept queue is full, the kernel's default behavior (`net.ipv4.tcp_abort_on_overflow=0`) is to **drop** the client's final ACK — or the SYN itself — and say nothing. The client, having heard nothing, retransmits its SYN after 1 second, then 3, then 7, doubling, six times by default (`tcp_syn_retries`), for about two minutes before giving up. From the client's point of view: a connect that takes 1 s, or 3 s, or times out. From the server's point of view: nothing in the logs, because nothing reached the application. Measured, with the system limit lowered to 8 so the effect is immediate (`docker run --sysctl net.core.somaxconn=8`) and a listener that never accepts:
+When the accept queue is full, the kernel's default behavior (`net.ipv4.tcp_abort_on_overflow=0`) is to **drop** the client's final ACK — or the SYN itself — and say nothing. The client, having heard nothing, retransmits its SYN. Up to Linux 6.4 this happens 1, 3, 7, 15 … seconds after the start, with doubling intervals. Since 6.5, the first retries come one second apart (`tcp_syn_linear_timeouts`, default 4): measured on 6.8, at 1, 2, 3, 4, 5, 7, 11 and 19 seconds (**[Implementation detail]**). From the client's point of view: a connect that takes a whole number of seconds, or times out. If only the final ACK was dropped, it is worse: `connect` has already succeeded, and the client waits on a connection that the server does not know ([Module 10](../10-scalability/04-horizontal-vs-vertical.md) measures this). From the server's point of view: nothing in the logs, because nothing reached the application. Measured, with the system limit lowered to 8 so the effect is immediate (`docker run --sysctl net.core.somaxconn=8`) and a listener that never accepts:
 
 ```
 listening on 127.0.0.1:33011 and never accepting
@@ -43,7 +43,7 @@ Nine connections succeeded against a backlog of eight (the kernel allows backlog
 
 What makes an accept loop fall behind? The loop itself is fast; what stalls it is the process — a stop-the-world GC pause (Module 04), a thread starved by a CPU quota (Chapter 10), descriptor exhaustion making `accept` fail and back off (Chapter 3), or, in a server that does work inline before returning to `Accept`, that work. Go's `net/http` accepts in a tight loop and hands each connection to a goroutine, which is the right shape; the stalls come from the runtime and the host.
 
-With a default backlog of 4,096, a burst of connections ten times that size — a thundering herd of clients reconnecting after a restart — overflows the queue no matter how fast the loop is. The queue absorbs bursts; it does not absorb sustained excess. Module 10 makes that argument for every queue.
+With a default backlog of 4,096, a burst of connections ten times that size — a thundering herd of clients reconnecting after a restart — overflows the queue no matter how fast the loop is. The queue absorbs bursts; it does not absorb sustained excess. [Module 10](../10-scalability/08-backpressure-and-flow-control.md) makes that argument for every queue.
 
 ## What a connection costs
 
@@ -147,7 +147,7 @@ Predict, then change:
 
 ## Common misconceptions
 
-- **"If my server is slow to accept, clients get an error."** They get a successful connect (the kernel completed the handshake) followed by silence, or a SYN that is dropped and retried at 1 s, 3 s, 7 s. Silence, not errors.
+- **"If my server is slow to accept, clients get an error."** They get a successful connect (the kernel completed the handshake) followed by silence, or a SYN that is dropped and retried after one or more seconds. Silence, not errors.
 - **"`tcp_fin_timeout` controls `TIME_WAIT`."** It controls `FIN_WAIT_2`. `TIME_WAIT` is a 60-second constant in Linux.
 - **"Ports run out at 65,535 connections."** Ports run out at ~28,000 *per destination per minute* for a client that closes its own connections, which is ~470 per second.
 - **"Nagle is on by default."** In C, yes. Go turns it off on every TCP connection.
@@ -164,7 +164,7 @@ With the default backlog (4,096) all twenty succeed and sit in the accept queue,
 ## Summary
 
 - The kernel completes handshakes into the listen socket's accept queue without the application; `accept` only dequeues; the queue is `somaxconn` deep (4,096 default) and Go uses that value.
-- A full accept queue drops SYNs silently; clients retry at 1, 3, 7 … seconds; `ss -tln`'s `Recv-Q`/`Send-Q` and `nstat`'s `ListenOverflows` show it.
+- A full accept queue drops SYNs silently; clients retry after 1, 3, 7 … seconds (every second at first since Linux 6.5); `ss -tln`'s `Recv-Q`/`Send-Q` and `nstat`'s `ListenOverflows` show it.
 - A connection costs a few KiB idle in the kernel and ~2 KiB per end in a Go process; buffers autotune up to megabytes under load; `ss -tmi` and `/proc/net/sockstat` account for them.
 - The closer holds `TIME_WAIT` for a fixed 60 s; 28k ephemeral ports ÷ 60 s ≈ 470 connections/s to one destination; reuse connections, or let the server close, before touching sysctls.
 - Go sets `TCP_NODELAY`, 15-second keep-alive, `SO_REUSEADDR` on listeners, and non-blocking mode on every socket.
