@@ -31,7 +31,7 @@ This is also the first project where **correctness under concurrency** is the wh
 - **Per-host pooling / multi-host routing.** One pool, one destination. Multiplexing across hosts is Chapter 13's discovery plus a map of pools; the mechanics per pool are identical.
 - **HTTP semantics.** This pools `net.Conn`s (to P1.1's server); it does not know about requests. That separation is the point.
 - **Automatic retry on a dead connection.** The pool reports the connection is bad; the *caller* decides (Chapter 11: retry safety depends on idempotency, which the pool cannot know).
-- **Adaptive sizing.** Fixed limits; adaptive concurrency limits are Module 10.
+- **Adaptive sizing.** Fixed limits; adaptive concurrency limits are [Module 10](../10-scalability/10-admission-control.md).
 - **Multiplexed connections.** One user at a time per connection. HTTP/2-style multiplexing (Chapter 9) changes the model completely — connections are shared, not exclusive — and is worth noting as an extension.
 
 ## What assumptions are we making?

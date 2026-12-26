@@ -41,13 +41,13 @@ Reading about this is not enough for one specific reason: **the correctness cond
 
 - **The flag set is small** — hundreds of flags, not millions — so an instance can hold the whole set in memory and evaluate locally. If it does not fit, the SDK becomes a cache with eviction and the failure modes change completely.
 - **Reads vastly outnumber writes.** Flags change a few times a day; they are read thousands of times a second. This justifies full replication to every client and makes write latency uninteresting.
-- **Eventual consistency is acceptable, with a bound.** A flag change may take up to N seconds to reach every instance, and N is a number you choose, measure and document. If some flag needs to be strictly consistent across the fleet, it is not a flag — it is a distributed lock (Module 13).
+- **Eventual consistency is acceptable, with a bound.** A flag change may take up to N seconds to reach every instance, and N is a number you choose, measure and document. If some flag needs to be strictly consistent across the fleet, it is not a flag — it is a distributed lock ([Module 13](../13-consensus-and-coordination/10-locks-and-leases.md)).
 - **Clients are trusted services, not browsers.** No per-user secrets in the flag payload, no public exposure; if that stops holding, the evaluation has to move server-side and the whole design changes.
 - **A stale flag is better than no flag.** This is the assumption the entire SDK design rests on, and it is worth writing down explicitly because the alternative — fail closed — is correct for some flags (a kill switch for a feature that corrupts data) and catastrophic for most.
 
 ## What would break at larger scale?
 
-- **Watch fan-out at ~10,000 clients.** Each streaming watcher is a goroutine and a connection; at 10,000 the service holds 10,000 of each, and a restart means 10,000 simultaneous reconnections (Module 03's connection storm). The fix is a tiered design — a few aggregator instances fanning out — and that is Module 10.
+- **Watch fan-out at ~10,000 clients.** Each streaming watcher is a goroutine and a connection; at 10,000 the service holds 10,000 of each, and a restart means 10,000 simultaneous reconnections (Module 03's connection storm). The fix is a tiered design — a few aggregator instances fanning out — and that is [Module 10](../10-scalability/04-horizontal-vs-vertical.md).
 - **A flag change at 200 instances arrives as a thundering herd.** Every watcher wakes and fetches at once. The bound is jitter plus a bounded fetch concurrency; measure it rather than assume it (Module 05, Chapter 6 measured the same herd in a cache).
 - **The store becomes the bottleneck at write-heavy usage** — which should not happen for flags, and does the moment someone uses the service as a key-value store for application data. The design answer is a documented size and rate limit, enforced.
 - **SDK cold start during an outage.** 200 instances deploying while the service is down have no cached config. Everything after this depends on whether the SDK can read a last-known-good file from disk, which is a design decision you must make explicitly.
@@ -56,9 +56,9 @@ Reading about this is not enough for one specific reason: **the correctness cond
 ## How could we evolve it?
 
 - **Deltas instead of full snapshots** on the watch API — version-based diffs, which needs the version history to be a real data structure (Module 07).
-- **A tiered fan-out** for 10,000+ clients (Module 10), with the service becoming a publisher rather than a server.
+- **A tiered fan-out** for 10,000+ clients ([Module 10](../10-scalability/04-horizontal-vs-vertical.md)), with the service becoming a publisher rather than a server.
 - **Replication and failover** for the store (Module 12), and this service's read path is a good candidate for P3.1's replicated KV.
-- **Push via a message broker** instead of watches (Module 14), which trades the connection inventory for a broker dependency.
+- **Push via a message broker** instead of watches ([Module 14](../14-messaging/02-queues-streams-pubsub.md)), which trades the connection inventory for a broker dependency.
 - **Server-side evaluation** for untrusted clients (Module 19), which moves the targeting rules behind the trust boundary.
 
 ---

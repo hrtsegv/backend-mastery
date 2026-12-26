@@ -46,7 +46,7 @@ The deeper point, which Module 11 will formalize: **you cannot distinguish "the 
 - Detect too slowly → callers keep sending to dead instances (errors, latency).
 - Detect too eagerly → healthy instances are evicted during a blip, their traffic lands on the survivors, and the survivors fall over — the third opening incident, and a small metastable failure (Module 01).
 
-There is no setting that avoids both; there is only a choice about which error you prefer, informed by how costly each is. Module 11 builds this properly (heartbeats, phi-accrual failure detection, the false-positive cost), and Module 13 shows what it takes to make the registry itself correct under partition. For now, the discipline is: **know your discovery window, and design callers to tolerate being wrong in both directions** — retry on connection failure to a stale address (with a budget, Module 17), and do not assume a newly-added instance gets traffic without a mechanism that makes it happen.
+There is no setting that avoids both; there is only a choice about which error you prefer, informed by how costly each is. [Module 11](../11-distributed-foundations/07-failure-detection-and-membership.md) builds this properly (heartbeats, phi-accrual failure detection, the false-positive cost), and [Module 13](../13-consensus-and-coordination/07-consensus-in-production.md) shows what it takes to make the registry itself correct under partition. For now, the discipline is: **know your discovery window, and design callers to tolerate being wrong in both directions** — retry on connection failure to a stale address (with a budget, Module 17), and do not assume a newly-added instance gets traffic without a mechanism that makes it happen.
 
 ## What breaks this design
 
@@ -107,4 +107,4 @@ With DNS-based discovery, a 30-second TTL, and clients holding long-lived pools,
 
 - *Kubernetes Services, Endpoints, and EndpointSlices* (docs). How the live set is maintained and propagated, and why Endpoints changing is not the same as traffic shifting.
 - *gRPC Load Balancing* — the gRPC design documentation (docs). The client-side resolver/balancer model, why it exists (Chapter 9's connection problem), and the trade-offs against proxy-based balancing.
-- *SWIM: Scalable Weakly-consistent Infection-style Process Group Membership Protocol* — Das, Gupta, Motivala (paper, 2002). Membership and failure detection done properly; Module 11 builds on it, and reading it now shows why the "is it dead?" question has no clean answer.
+- *SWIM: Scalable Weakly-consistent Infection-style Process Group Membership Protocol* — Das, Gupta, Motivala (paper, 2002). Membership and failure detection done properly; [Module 11](../11-distributed-foundations/07-failure-detection-and-membership.md) builds on it, and reading it now shows why the "is it dead?" question has no clean answer.

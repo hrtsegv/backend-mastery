@@ -197,7 +197,7 @@ A defensible order, with the reasoning. Yours need not match exactly; it must mo
 
 **8. Mitigate, then root-cause.** By now there is usually a leading hypothesis. If users are affected, act on it before proving it: drain the bad hosts, shed load, disable the retry storm, fail over the dependency, restart the thing that is leaking. Then use the profile, the traces, and the logs to prove the mechanism — which is what Modules 04, 15, and 16 will teach you to do.
 
-**Which modules make each step concrete.** Step 3 is Module 10 (the USE method) and Module 04 (GC, goroutines); step 4 is Modules 08 and 09; step 5 is Module 17; step 6 is Module 15; the tail mechanisms are Module 16. The *order* is what this module teaches, and it does not change.
+**Which modules make each step concrete.** Step 3 is [Module 10](../10-scalability/03-bottleneck-analysis.md) (the USE method) and Module 04 (GC, goroutines); step 4 is Modules 08 and 09; step 5 is Module 17; step 6 is Module 15; the tail mechanisms are Module 16. The *order* is what this module teaches, and it does not change.
 
 **What a weak answer looks like.** Starting with "take a CPU profile" (CPU is at 40%; the profile will show idle). Starting with "check the logs" (for what?). Guessing a cause ("probably the database") before scoping. Not mentioning traffic as a possible change. Root-causing while users wait.
 

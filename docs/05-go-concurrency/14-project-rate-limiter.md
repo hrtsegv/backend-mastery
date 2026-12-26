@@ -27,7 +27,7 @@ This project also packs three of this module's hardest lessons into small code: 
 ## What are we deliberately NOT implementing?
 
 - **Distributed limiting.** One process. A limit shared across 20 instances needs a shared store (Redis, Module 09) or per-instance budgets, and brings consistency trade-offs (Modules 11–12).
-- **Adaptive limits.** Fixed rates. Limits that follow a downstream's health are Module 10.
+- **Adaptive limits.** Fixed rates. Limits that follow a downstream's health are [Module 10](../10-scalability/10-admission-control.md).
 - **HTTP middleware beyond a thin example.** The algorithms are the project; `429` responses and `Retry-After` headers are a few lines on top.
 - **Weighted or cost-based requests** beyond `AllowN`. Pricing requests by cost is an extension.
 

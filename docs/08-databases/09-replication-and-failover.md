@@ -46,7 +46,7 @@ Three ways to deal with it:
 2. **Wait for a position.** After the write, remember `pg_current_wal_insert_lsn()`. Before reading from a replica, check that `pg_last_wal_replay_lsn()` has reached it. In the lab this gave **no** outdated answers under the same load. It is exact, and the wait is as long as the lag: here 237 ms at the median.
 3. **Accept it, and say so.** A product list may be a second old. Decide for each query, and write it down.
 
-There is a second and nastier effect. With several replicas, two requests of one user can go to two of them. The second may be *further behind* than the first, and time appears to run backward: a comment appears and disappears again. Sending each user to a fixed replica avoids that. Module 12 gives these guarantees their names.
+There is a second and nastier effect. With several replicas, two requests of one user can go to two of them. The second may be *further behind* than the first, and time appears to run backward: a comment appears and disappears again. Sending each user to a fixed replica avoids that. [Module 12](../12-replication-and-consistency/03-lag-and-session-guarantees.md) gives these guarantees their names.
 
 ## Synchronous replication
 

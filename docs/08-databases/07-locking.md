@@ -129,7 +129,7 @@ The design has limits that you should know before you choose it:
 
 - **The order is no longer strict.** Job 7 can finish before job 3. `SKIP LOCKED` deliberately shows an [inconsistent view](https://www.postgresql.org/docs/18/sql-select.html), which is right for queues and wrong for nearly everything else.
 - **The work happens inside a transaction.** If the worker crashes, the lock disappears and the job is available again. That is elegant for jobs of milliseconds. For jobs of minutes, it holds back `VACUUM` for the whole database. For those, use a **lease** instead: in a short transaction, set `state = 'running'` and `lease_until = now() + interval '5 minutes'`, and commit. Do the work without a transaction. Another process returns expired jobs.
-- **A lease means that a job can run twice.** A slow worker may still be working when its lease expires. So jobs have to be *idempotent*: running one twice must have the same effect as running it once. Module 14 and its project P2.7 build this in full.
+- **A lease means that a job can run twice.** A slow worker may still be working when its lease expires. So jobs have to be *idempotent*: running one twice must have the same effect as running it once. Module 14 and its project [P2.7](../14-messaging/14-project-job-queue.md) build this in full.
 
 ## Advisory locks
 

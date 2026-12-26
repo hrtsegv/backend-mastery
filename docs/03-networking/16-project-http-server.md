@@ -44,7 +44,7 @@ The deeper purpose is the comparison at the end. After you have a working server
 - **Per-connection goroutine with per-request allocations** — header maps allocate; at high request rates the allocation rate dominates (Module 04's GC material). `net/http` works hard to avoid this; your first version will not.
 - **No buffered reader reuse** — Module 02's Chapter 4 measured the syscall cost of unbuffered reads; a `bufio.Reader` per connection, pooled with `sync.Pool`, is what production servers do.
 - **Header parsing cost** — naive `strings.Split` per header line allocates; canonicalization (`Content-Type` vs `content-type`) done wrong is both a bug and a cost.
-- **No limit on concurrent requests** beyond P1.1's connection cap — admission control is Module 10.
+- **No limit on concurrent requests** beyond P1.1's connection cap — admission control is [Module 10](../10-scalability/10-admission-control.md).
 
 ## How could we evolve it?
 

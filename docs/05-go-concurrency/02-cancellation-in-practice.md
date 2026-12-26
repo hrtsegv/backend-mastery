@@ -162,7 +162,7 @@ Cooperative cancellation is the right design for Go, and its costs are real:
 - **It is only as good as its weakest link.** One `Mutex.Lock`, one `time.Sleep`, one non-context database call, and the chain below it is deaf. There is no compiler check. `contextcheck`-style linters catch some of it; review catches the rest, or doesn't.
 - **Some operations are not cancellable on some platforms at all.** Regular-file I/O, blocking syscalls, and — on Windows — pipes. The best you can do is stop waiting.
 - **Cancellation has a latency, and it is the slowest listener's.** A function that must wait for its workers inherits their worst-case response time to cancellation.
-- **Cancelled work can leave state behind.** A cancelled write may have half-happened. Cancellation is not a transaction rollback; anything with side effects needs to be idempotent or compensated (Module 14 and Module 17 come back to this).
+- **Cancelled work can leave state behind.** A cancelled write may have half-happened. Cancellation is not a transaction rollback; anything with side effects needs to be idempotent or compensated ([Module 14](../14-messaging/06-consumers.md) and Module 17 come back to this).
 - **The cleanup path needs its own budget.** Code that cleans up with the cancelled context fails immediately; code that cleans up with `context.Background()` can block forever. `WithoutCancel` plus a timeout is the answer, and it has to be written deliberately every time.
 
 ## Experiment

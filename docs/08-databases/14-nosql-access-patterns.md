@@ -102,7 +102,7 @@ flowchart LR
 
 If **W + R > N**, each read asks at least one replica that has the latest successful write. With three copies, two and two are common, and one machine may fail without anybody noticing. With W = R = 1, requests are faster and survive more failures, and you may read old data.
 
-That rule is weaker than it sounds. It says nothing about two writes at the same time, and nothing about a write that reached one replica and then failed: it was reported as an error, and it may still show up later. Module 12 continues from here.
+That rule is weaker than it sounds. It says nothing about two writes at the same time, and nothing about a write that reached one replica and then failed: it was reported as an error, and it may still show up later. [Module 12](../12-replication-and-consistency/07-quorums.md) continues from here.
 
 ### The largest timestamp wins
 
@@ -168,7 +168,7 @@ Moving in the other direction, because the questions changed, is much harder tha
 
 - **A new question.** "Which customers bought the product that we are recalling?" No table has this as its key. The answer is a scan of everything, or a new copy that has to be filled first. Plan early for an export into an analytics system.
 - **A key becomes popular.** One customer, one channel, one day. Split hot keys, for example `CHANNEL#go#0` to `#9`, and read all parts.
-- **Copies drift apart.** Every additional table is another write that can fail. Drive them from one stream of changes instead of from application code (Module 14).
+- **Copies drift apart.** Every additional table is another write that can fail. Drive them from one stream of changes instead of from application code ([Module 14](../14-messaging/10-outbox-and-cdc.md)).
 - **Schema changes.** Old documents stay as they are. Your code has to read *all* versions that were ever written, or you migrate them step by step.
 
 ## Experiment

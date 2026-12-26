@@ -180,7 +180,7 @@ SELECT $1, now(), $2 FROM lease WHERE lease.generation = $2
 ON CONFLICT (invoice_id) DO NOTHING;
 ```
 
-If the insert affects zero rows and the invoice was not already sent, the runner has been fenced out and must stop. For side effects *outside* the database — the email provider — fencing only works if the destination checks the token, which it will not; there, you are back to idempotency keys and a stated acceptance of the race. Module 13 revisits fencing when the coordinator is a consensus system and the stakes are higher.
+If the insert affects zero rows and the invoice was not already sent, the runner has been fenced out and must stop. For side effects *outside* the database — the email provider — fencing only works if the destination checks the token, which it will not; there, you are back to idempotency keys and a stated acceptance of the race. [Module 13](../13-consensus-and-coordination/10-locks-and-leases.md) revisits fencing when the coordinator is a consensus system and the stakes are higher.
 
 **Failure 4c — the database is down.** Nobody can claim; the job does not run; it runs when the database returns. The database was already the service's single point of failure; the job has not added a new one. This is a feature of using the thing you already depend on as the coordinator — and a reason to be suspicious of a design that adds Redis or ZooKeeper *only* for this job, because it adds a failure domain for a problem the existing one could solve.
 
@@ -210,7 +210,7 @@ The derivation above is one instance of a general procedure. For any sequence of
 
 Every cell must contain either "harmless", "acceptable because …", or a mechanism. A cell you cannot fill is a bug you have not met yet.
 
-Apply the same table to a familiar flow — *user signs up: create account, send welcome email, add to CRM* — and the "fails after" column immediately exposes the dual-write problem (account created, CRM call lost, retry creates a duplicate CRM contact) that Module 14 resolves with the transactional outbox. The method finds the problem before the mechanism is known; that is the point of learning it first.
+Apply the same table to a familiar flow — *user signs up: create account, send welcome email, add to CRM* — and the "fails after" column immediately exposes the dual-write problem (account created, CRM call lost, retry creates a duplicate CRM contact) that [Module 14](../14-messaging/10-outbox-and-cdc.md) resolves with the transactional outbox. The method finds the problem before the mechanism is known; that is the point of learning it first.
 
 ## The questions, for this design
 
@@ -234,7 +234,7 @@ This experiment needs PostgreSQL in Docker; the lab chapter shows the setup. Bui
 1. **Design.** Build the failure table for *charge the customer's card, then send a receipt, then mark the order paid*. Identify the step at which a crash produces a charged customer with an unpaid order, and design the flow so every cell is filled.
 2. **Debugging.** A colleague's job claim is `UPDATE jobs SET last_run = now() WHERE name = $1 AND last_run < now() - interval '59 minutes'`, retried up to three times on any error. Explain precisely how it produces an hour with zero runs, and how it produces two runs in one hour.
 3. **Design.** Three jobs: a one-time data migration that must run *at most once, ever*; a temp-file cleanup that must run *at least once* a day; the invoice job that must run *exactly once* per invoice. For each, state which of the mechanisms in this chapter are necessary, which are optional, and which are impossible.
-4. **Implementation.** Implement `runLeased` against PostgreSQL as a runnable program and perform the experiment above. Keep it; it becomes part of the durable job queue in Module 14.
+4. **Implementation.** Implement `runLeased` against PostgreSQL as a runnable program and perform the experiment above. Keep it; it becomes part of the [durable job queue](../14-messaging/14-project-job-queue.md) in Module 14.
 5. **Estimation.** Two hundred instances each attempt the claim at the top of every hour, plus renewals every 3 seconds from the holder. Estimate the database load. Then estimate it for 5,000 jobs with the same pattern. At which point does the design need to change, and to what?
 
 ## Common misconceptions

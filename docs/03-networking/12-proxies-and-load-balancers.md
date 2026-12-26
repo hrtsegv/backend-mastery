@@ -163,5 +163,5 @@ With client 30 s, LB 10 s, handler 20 s: the client receives a **504 at 10 s** f
 ## Further reading
 
 - *Envoy documentation: architecture overview and HTTP connection management* (docs). The most thorough description of what a modern L7 proxy actually does per request — routing, retries, timeouts, circuit breaking — and the vocabulary the industry now uses.
-- *Load Balancing at Google with Maglev* — Eisenbud et al., NSDI (paper, 2016). How L4 balancing works at scale, including consistent hashing for connection affinity (a bridge to Module 10).
+- *Load Balancing at Google with Maglev* — Eisenbud et al., NSDI (paper, 2016). How L4 balancing works at scale, including consistent hashing for connection affinity (a bridge to [Module 10](../10-scalability/06-consistent-hashing.md)).
 - *Kubernetes: Pod termination and readiness probes* (docs). The exact ordering of readiness, `preStop`, `SIGTERM`, and grace period — the mechanism behind the draining sequence, revisited in Module 21.

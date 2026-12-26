@@ -29,7 +29,7 @@ Building a TCP server directly on `net.Conn` makes it visible. The happy path is
 - **TLS.** Chapter 7's mechanics matter, but wrapping a listener in `tls.Listener` is a two-line change that teaches little at this stage. P1.2 and the capstone add it.
 - **HTTP.** That is P1.2 (Chapter 16), deliberately built *on top of* this one.
 - **A protocol with request IDs, multiplexing, or streaming.** One request-response at a time per connection; multiplexing is Chapter 9's subject and the capstone's problem.
-- **Backpressure beyond a connection cap.** No per-connection rate limiting or flow control; Module 10 builds those properly.
+- **Backpressure beyond a connection cap.** No per-connection rate limiting or flow control; [Module 10](../10-scalability/08-backpressure-and-flow-control.md) builds those properly.
 - **Zero-copy or `io_uring`.** Module 02 named them; optimizing here would obscure the semantics.
 
 ## What assumptions are we making?

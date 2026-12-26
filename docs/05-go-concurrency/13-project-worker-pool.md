@@ -26,9 +26,9 @@ Reading about bounded concurrency is not enough, because the hard parts are not 
 
 ## What are we deliberately NOT implementing?
 
-- **Durability.** Queued jobs live in memory and are lost when the process dies. That is Module 14's durable job queue (P2.7); here, the pool's job is to *report* what it abandons.
-- **Priorities and fairness across tenants.** One FIFO queue. Weighted fair queuing is a Module 10 extension.
-- **Adaptive concurrency.** The worker count is fixed at construction. Adjusting it from observed latency (Module 10) is an extension.
+- **Durability.** Queued jobs live in memory and are lost when the process dies. That is Module 14's durable job queue ([P2.7](../14-messaging/14-project-job-queue.md)); here, the pool's job is to *report* what it abandons.
+- **Priorities and fairness across tenants.** One FIFO queue. Weighted fair queuing is a [Module 10](../10-scalability/10-admission-control.md) extension.
+- **Adaptive concurrency.** The worker count is fixed at construction. Adjusting it from observed latency ([Module 10](../10-scalability/10-admission-control.md)) is an extension.
 - **Retries.** A failed job is reported, not retried. Retry policy belongs to the caller (Module 17).
 - **Distribution.** One process. Distributing work across machines is Modules 13–14.
 
@@ -49,7 +49,7 @@ Reading about bounded concurrency is not enough, because the hard parts are not 
 
 - Per-worker queues with work stealing (Module 04's scheduler, applied to your own code).
 - Adaptive worker count from latency (Module 10's concurrency limits).
-- A durable backend for the queue (P2.7, Module 14).
+- A durable backend for the queue ([P2.7](../14-messaging/14-project-job-queue.md), Module 14).
 - Instrumentation — queue depth, wait time, run time, rejections — once Module 15 is reached.
 - Per-key ordering by partitioning (Chapter 4), so ordered pipelines need no reorder window.
 

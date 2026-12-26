@@ -81,7 +81,7 @@ for r := range reqs {        // the owner goroutine; m is confined to it
 So when is it right? When the owner's **work per request is large** compared to 600 ns, or when the ownership itself buys something a lock cannot:
 
 - **The owner does I/O or blocking work** as part of the state transition — a connection manager, a writer that owns a file. A mutex held across I/O is Chapter 6's main problem; an owner goroutine that does the I/O while others merely enqueue is its solution.
-- **The state machine is complex and its transitions must be serialized with timers and external events** — a Raft node (Module 13), a session manager with timeouts. A `select` loop over requests, timers, and shutdown is far clearer than the same logic spread across locked methods.
+- **The state machine is complex and its transitions must be serialized with timers and external events** — a Raft node ([Module 13](../13-consensus-and-coordination/13-project-raft.md)), a session manager with timeouts. A `select` loop over requests, timers, and shutdown is far clearer than the same logic spread across locked methods.
 - **Callers should not wait**: fire-and-forget updates (no reply channel) turn the actor into a queue with a single consumer, which is Chapter 4's pipeline with one stage.
 
 The opening story's first review got this backwards: it chose the actor for a map lookup, the one case where it is guaranteed to lose. "Share memory by communicating" is a Go proverb about *design* — it recommends ownership transfer (step 3) over locking. It does not say that serving shared state through a goroutine is faster than a mutex. It is not.

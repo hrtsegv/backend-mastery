@@ -140,7 +140,7 @@ If the shard key is missing, every shard has to be asked. This is **scatter-gath
 | 8 | 7.8% |
 | 64 | **47.2%** |
 
-What used to be a rare outlier becomes the normal case. The arithmetic is 1 − 0.99ⁿ, and [Module 10](../10-scalability/index.md) returns to it. More shards make these queries worse and not better.
+What used to be a rare outlier becomes the normal case. The arithmetic is 1 − 0.99ⁿ, and [Module 10](../10-scalability/05-partitioning-and-sharding.md) returns to it. More shards make these queries worse and not better.
 
 Transactions over several shards are harder still. *Two-phase commit* (2PC) asks each shard to prepare, and then tells all of them to commit. If the coordinator fails in between, the shards are left with open transactions that hold locks and [block `VACUUM`](./05-mvcc.md). Most systems avoid it. They choose the shard key so that such transactions are rare, and split the rest into steps that can each be undone.
 
@@ -150,7 +150,7 @@ Transactions over several shards are harder still. *Two-phase commit* (2PC) asks
 |---|---|---|
 | Citus | An extension that distributes PostgreSQL tables | Best if everything has the tenant as its key. Other queries go to all shards |
 | Vitess | A sharding layer in front of MySQL | Moves shards while running. Restricts some SQL |
-| Spanner, CockroachDB, YugabyteDB | Distributed SQL databases | Divide data into ranges by themselves, with transactions across them. Each commit pays network round trips for agreement (Module 13) |
+| Spanner, CockroachDB, YugabyteDB | Distributed SQL databases | Divide data into ranges by themselves, with transactions across them. Each commit pays network round trips for agreement ([Module 13](../13-consensus-and-coordination/08-distributed-transactions.md)) |
 
 They take over the mechanics: routing, moving, balancing. **They do not take over the choice of the key.** A distributed database with a poor key does a scatter-gather for every query, as you would have done yourself.
 

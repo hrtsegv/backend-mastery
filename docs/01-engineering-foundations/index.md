@@ -50,7 +50,7 @@ Runnable from `projects/labs`:
 - `01-foundations/labcheck` — the benchmark, `benchstat`, and profile walkthrough (Chapter 9).
 - `01-foundations/racy` — a deliberate data race for the race detector (Chapter 9).
 
-No project. The lease runner from Chapter 6 is an implementation exercise that is reused in the durable job queue (Module 14).
+No project. The lease runner from Chapter 6 is an implementation exercise that is reused in the durable job queue ([Module 14](../14-messaging/14-project-job-queue.md)).
 
 ## Source expedition
 

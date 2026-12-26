@@ -180,7 +180,7 @@ Chapter 11 tightens the component-lifecycle part of this with `errgroup`; the or
 ## What breaks this design
 
 - **Background goroutines started by handlers** are invisible to `Shutdown`. Either they are owned by a component that is stopped in order (the worker here), or they are lost at exit.
-- **Work that is in memory is lost when the budget runs out, whatever you do.** A graceful shutdown bounds loss; only durability (a queue that survives the process, Module 14) removes it. An in-memory job queue with a backlog is a data-loss risk on every deploy.
+- **Work that is in memory is lost when the budget runs out, whatever you do.** A graceful shutdown bounds loss; only durability (a queue that survives the process, [Module 14](../14-messaging/14-project-job-queue.md)) removes it. An in-memory job queue with a backlog is a data-loss risk on every deploy.
 - **Clients must retry.** Requests refused after the listener closes, and connections closed mid-keep-alive (Module 03's POST race), are normal during shutdown. Idempotent requests retry safely; non-idempotent ones need idempotency keys (Module 17).
 - **The orchestrator's clock and yours are not the same clock.** The grace period starts when the orchestrator sends the signal, which may be after the pod stopped receiving traffic and before your process noticed. Leave margin.
 - **Shutdown code runs once per deploy and is rarely tested.** It is the most under-tested code in most services. Test it: send the signal under load in an integration test and assert on lost requests and jobs, as this lab does.

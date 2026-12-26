@@ -110,7 +110,7 @@ DNS fails in ways that masquerade as other problems:
 
 ## What breaks this design
 
-DNS's own "what breaks this" is mostly the tension every cache has (Module 09) and every replicated, eventually-consistent system has (Module 12): TTL trades freshness against load; caching trades staleness against latency; and the whole thing is on the critical path of every request while being easy to treat as infrastructure that "just works". At scale the query volume is the pressure — a cluster's DNS load grows with pods × dependencies × request rate ÷ cache hit rate, and the `ndots` multiplier and Go's non-caching both push that number up. The design evolves toward node-local caches, application caches, and service-discovery systems (Chapter 13) that re-resolve actively and balance across the resolved set rather than pinning to one answer.
+DNS's own "what breaks this" is mostly the tension every cache has (Module 09) and every replicated, eventually-consistent system has ([Module 12](../12-replication-and-consistency/04-consistency-models.md)): TTL trades freshness against load; caching trades staleness against latency; and the whole thing is on the critical path of every request while being easy to treat as infrastructure that "just works". At scale the query volume is the pressure — a cluster's DNS load grows with pods × dependencies × request rate ÷ cache hit rate, and the `ndots` multiplier and Go's non-caching both push that number up. The design evolves toward node-local caches, application caches, and service-discovery systems (Chapter 13) that re-resolve actively and balance across the resolved set rather than pinning to one answer.
 
 ## Experiment
 

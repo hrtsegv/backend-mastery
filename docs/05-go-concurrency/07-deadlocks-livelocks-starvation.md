@@ -117,7 +117,7 @@ jittered 0-40 ms   all 50 admitted after     88ms,   145 attempts (2.9 per clien
 
 With a fixed retry interval, the clients stay in lockstep: every 20 ms all remaining clients arrive in the same slot and one gets through. It takes **902 ms and 23 attempts per client** to admit 50 requests the server could have admitted in 50 ms. Randomize the retry delay and the same 50 clients get through in **88 ms with 2.9 attempts each — 10× faster, with 8× less load on the struggling server**.
 
-That is why **jitter is not optional** on any retry, reconnect, or periodic task that many instances run: the external event (an outage, a deploy, a cron schedule) synchronizes them, and only randomness desynchronizes them. It is also why Raft uses randomized election timeouts (Module 13) — without them, candidates split the vote in lockstep forever. Module 17 develops retries fully (exponential backoff, retry budgets); the rule for now is: **never retry on a fixed interval.**
+That is why **jitter is not optional** on any retry, reconnect, or periodic task that many instances run: the external event (an outage, a deploy, a cron schedule) synchronizes them, and only randomness desynchronizes them. It is also why Raft uses randomized election timeouts ([Module 13](../13-consensus-and-coordination/03-raft-elections-and-replication.md)) — without them, candidates split the vote in lockstep forever. Module 17 develops retries fully (exponential backoff, retry budgets); the rule for now is: **never retry on a fixed interval.**
 
 ## Starvation: can a writer starve on `RWMutex`?
 

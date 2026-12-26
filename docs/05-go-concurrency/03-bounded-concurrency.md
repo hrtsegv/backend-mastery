@@ -97,7 +97,7 @@ In a bounded version the producer **blocks** when the bound is reached. That is 
 And blocking is only one option. Once the bound exists, you get to *decide* what happens at it:
 
 - **Wait** — `errgroup.Go`, a blocking semaphore send. Backpressure.
-- **Reject** — `errgroup.TryGo` returns `false`; a semaphore in a `select` with `default`. Return 429 or 503 immediately, which is cheaper for everyone than a timeout (Module 10 turns this into load shedding).
+- **Reject** — `errgroup.TryGo` returns `false`; a semaphore in a `select` with `default`. Return 429 or 503 immediately, which is cheaper for everyone than a timeout ([Module 10](../10-scalability/10-admission-control.md) turns this into load shedding).
 - **Wait with a deadline** — `semaphore.Weighted.Acquire(ctx, n)`; give up when the caller's budget runs out (Chapter 2).
 
 The unbounded version has none of these options, because it has no place where "full" is defined.
@@ -188,7 +188,7 @@ Not every `go` statement needs a bound. It is fine when the count is **bounded b
 - **A bound that is too low** leaves capacity idle, linearly (the sweep at *W* = 5 ran at 11% of capacity). A bound that is too high wastes memory without adding throughput. Both are fixable only by knowing the downstream's capacity — which changes when someone resizes the pool, so derive the bound from the same configuration, not from a separate constant.
 - **Blocking backpressure into a caller that cannot block.** An HTTP handler that blocks for 30 s on a full semaphore holds a connection and a goroutine the whole time. Beyond a short wait, rejecting is kinder than waiting — which means pairing the bound with a deadline (`Acquire(ctx)`) or `TryGo`.
 - **Head-of-line blocking inside the bound.** A FIFO bound with mixed fast and slow items lets slow ones occupy every slot. Separate pools per class of work (bulkheads, Module 17) is the answer.
-- **The downstream's capacity is not a constant.** When it degrades, a fixed bound keeps pushing *W* concurrent calls into a slower service, and latency climbs. Adaptive concurrency limits — which adjust *W* from observed latency, TCP-congestion-control style — are the Module 10 answer.
+- **The downstream's capacity is not a constant.** When it degrades, a fixed bound keeps pushing *W* concurrent calls into a slower service, and latency climbs. Adaptive concurrency limits — which adjust *W* from observed latency, TCP-congestion-control style — are the [Module 10](../10-scalability/10-admission-control.md) answer.
 
 ## Experiment
 

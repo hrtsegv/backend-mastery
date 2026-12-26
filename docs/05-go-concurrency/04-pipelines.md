@@ -128,7 +128,7 @@ The rule: **ordering costs either unbounded memory or throughput, in proportion 
 - **Errors that flow only downstream** strand producers. Every send must be cancellable, and the group must cancel on first error.
 - **Deep buffers** turn backpressure into latency and hide the bottleneck; they also make shutdown slow (Chapter 10), because every buffered item must be drained or deliberately dropped.
 - **Ordered fan-out** pays for tail latency in memory or throughput. Partitioning by key is usually the correct escape.
-- **A pipeline has no natural place for retries.** A stage that retries a failed item blocks its whole lane; a stage that re-enqueues upstream can deadlock with backpressure. Retries belong inside a stage, bounded, or in a separate dead-letter path (Module 14).
+- **A pipeline has no natural place for retries.** A stage that retries a failed item blocks its whole lane; a stage that re-enqueues upstream can deadlock with backpressure. Retries belong inside a stage, bounded, or in a separate dead-letter path ([Module 14](../14-messaging/08-retries-and-dead-letters.md)).
 - **Panics.** A panic in any stage crashes the process; `errgroup` does not recover it (Chapter 11).
 
 ## Experiment
