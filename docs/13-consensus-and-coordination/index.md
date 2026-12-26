@@ -5,7 +5,7 @@ description: Agreement under failure — the consensus problem, Paxos, Raft in d
 
 # 13 · Consensus & Coordination
 
-<span class="status status--planned">planned</span> · Stage 4 · Size XL · Prerequisites: [07](../07-storage-engines/index.md), [12](../12-replication-and-consistency/index.md)
+<span class="status status--draft">draft</span> · Stage 4 · Size XL · Prerequisites: [07](../07-storage-engines/index.md), [11](../11-distributed-foundations/index.md), [12](../12-replication-and-consistency/index.md)
 
 ## Why this module exists
 
@@ -27,35 +27,73 @@ Consensus is the mechanism that makes coordination *safe*: one leader, one order
 - Design coordinator and single-writer patterns (lease-bounded work assignment) and explain their failure modes.
 - Explain exactly-once *effects* with consensus available, and the transactional outbox as the bridge to messaging.
 
-## Planned chapters
+## Chapters
 
-1. **The consensus problem** — agreement, validity, termination; safety vs. liveness; FLP in practice; why 2PC is not consensus; the split-brain timeline from Module 12 resolved.
-2. **Paxos, conceptually** — single-decree roles, the two phases, why it is safe, Multi-Paxos, why it is hard to implement from the paper.
-3. **Raft I: elections and replication** — terms, election, heartbeats, log replication, commit index, the interactions on the paper's figure 2 line by line.
-4. **Raft II: safety** — leader completeness, log matching, the "commit only current-term entries" rule and its counterexample, persistence rules (what must be on disk before a reply).
-5. **Raft III: the rest of the owl** — snapshots and compaction, membership changes (joint consensus vs. single-server), pre-vote and check-quorum, client sessions and idempotent commands, linearizable reads (ReadIndex, lease reads and the clock assumption).
-6. **Consensus in production** — etcd, ZooKeeper, Consul: APIs, guarantees, what to store, performance and its limits; multi-Raft and range-based systems.
-7. **Distributed transactions** — 2PC and coordinator failure, 3PC, Percolator, Spanner and TrueTime, Calvin/deterministic; atomic commit vs. consensus; latency arithmetic.
-8. **Sagas** — long-running transactions, compensations, orchestration vs. choreography, isolation loss and the invariants sagas cannot keep.
-9. **Distributed locks and leases** — fencing tokens, lease semantics and clock assumptions, Redlock critique, lock-service design, the data-loss demonstration without fencing.
-10. **Coordinators and single writers** — lease-bounded assignment, schedulers, partition ownership; failure and handover.
-11. **Exactly-once effects** — with consensus available: idempotent commands, sessions, and the transactional outbox (bridge to Module 14).
-12. **Checkpoint.**
+1. [Eight ways to agree, and none of them works](./01-the-consensus-problem.md) — agreement, validity, termination, FLP, and why two-phase commit is another problem.
+2. [Paxos: close the past, then ask about it](./02-paxos.md) — two phases, one sentence that everybody gets wrong, and what is missing between the paper and a system.
+3. [One leader, one log, 1.2 seconds without either](./03-raft-elections-and-replication.md) — terms, votes and a log, followed message by message.
+4. [Three of five servers have it, and it still disappears](./04-raft-safety.md) — nine rules, and the shortest way into trouble without each one.
+5. [Replacing one server creates two majorities](./05-raft-snapshots-and-membership.md) — cutting off the log, changing the members, and a lost majority.
+6. [The leader answers from memory, and it isn't the leader any more](./06-raft-clients-and-reads.md) — six ways to read, leases, and what a client has to do.
+7. [Three small servers that nobody may overload](./07-consensus-in-production.md) — etcd, ZooKeeper, Consul, their limits, and thousands of small groups.
+8. [The coordinator is gone, and row 1 stays locked](./08-distributed-transactions.md) — two-phase commit on a real PostgreSQL, Percolator, Spanner, Calvin.
+9. [Undo is a new transaction, not a rollback](./09-sagas.md) — six protections, the undo that comes too early, and the order of the steps.
+10. [Two clients hold the lock, and both are right](./10-locks-and-leases.md) — fencing on writes *and* reads, Redlock, and building a lock service.
+11. [Two owners, or nobody at all](./11-coordinators-and-single-writers.md) — leases, handover, epochs, and a cron job that survives.
+12. [Executed once, although it was sent four times](./12-exactly-once-effects.md) — sessions, the outbox, and every moment of a crash.
+13. [Project P3.2: Raft](./13-project-raft.md)
+14. [Project P3.3: Lock and lease service](./14-project-lock-service.md)
+15. [Project P3.4: Scheduler](./15-project-scheduler.md)
+16. [Checkpoint](./16-checkpoint.md) — nine states of a cluster, two owners of a lock, a cleanup, a review of Raft code, six decisions, and a rubric.
+
+This is the largest module of the curriculum. A good place for a longer break is after Chapter 7. Chapters 1 to 7 are about agreement itself, and 8 to 12 about what is built on it.
+
+## Experiments
+
+Most labs are simulations, calculations or complete searches. Commands and running times are in `projects/labs/13-consensus-and-coordination/README.md`.
+
+| Experiment | What it shows |
+|---|---|
+| `decidelab` | Eight protocols in all orders of events: four decide twice, four get stuck |
+| `paxoslab` | Paxos without one of its rules, and proposers that block each other |
+| `raftlab` | Every message of an election, and the length of an outage |
+| `safetylab` | The shortest way into trouble for nine missing rules. Chance never finds one of them |
+| `memberlab` | Two majorities without a common server |
+| `readlab` | Six ways to read, their costs, and the old values they return |
+| `etcdlab` | A real etcd: 1.6 ms for a write, 1.2 to 1.4 s without a leader after a crash |
+| `preparelab` | Real PostgreSQL: a prepared transaction holds its locks across a restart |
+| `commitlab` | Percolator without one of its rules, and the round trips of five designs |
+| `sagalab` | Without one of six protections, 3 to 49 ways to end wrongly |
+| `redlocklab` | Tokens on writes only: 369 lost updates. On reads too: none |
+| `locklab` | A real etcd: 100 clients that wait for one lock, 4,518 or 498 requests |
+| `ownerlab` | Two owners or none: four ways to assign 60 shards |
+| `effectlab` | A repeated command in a replicated state machine, and an effect outside of it |
+
+A model shows a mechanism. It doesn't predict your system. `etcdlab`, `preparelab` and `locklab` are measured, with Go 1.26.6, etcd 3.7.5 and PostgreSQL 18.7 on Ubuntu 24.04, Linux 6.8.0-155, a Ryzen 7 5800U **on battery**, with all servers on one computer and one disk.
 
 ## Projects
 
-- **P3.2 — Raft.** Elections, log replication, persistence with the WAL from P2.2, snapshots, ReadIndex reads, pre-vote; `minikv` as the state machine; passes a deterministic simulation suite (built fully in Module 18; an initial harness is provided here) including the classic safety counterexamples.
-- **P3.3 — Distributed lock & lease service** on Raft: sessions, leases, fencing tokens; a demonstration with a fake storage service that shows the lost update without fencing and its prevention with it.
-- **P3.4 — Distributed scheduler**: leader-elected single writer, lease-bounded execution, at-least-once with idempotent jobs, partitioned assignment across workers, cron semantics under failover; chaos-tested.
+- [**P3.2 — Raft**](./13-project-raft.md): elections with pre-vote, replication, persistence with the WAL from P2.2, snapshots, ReadIndex, and `minikv` as the state machine. A finished simulator with six levels tests it. Code: `projects/raft/`.
+- [**P3.3 — Lock and lease service**](./14-project-lock-service.md) on that Raft, with a demonstration that loses updates and one that doesn't. Code: `projects/lockd/`.
+- [**P3.4 — Distributed scheduler**](./15-project-scheduler.md): one leader, many workers, cron schedules, and a chaos test that counts. Code: `projects/scheduler/`.
 
 ## Source expedition
 
-`etcd/raft` — `raft.go`'s step functions (`stepLeader`, `stepFollower`, `stepCandidate`) and the persistence contract in its `Ready` API; `hashicorp/raft` for a contrasting design. Question: "where does this implementation enforce that a commit is only advanced for current-term entries?"
+In [etcd-io/raft](https://github.com/etcd-io/raft), version 3.7.0, read `raft.go` from `Step` on, with `stepLeader`, `stepCandidate` and `stepFollower`, and the comment on `Ready` in `node.go`. One question: **where does this implementation enforce that a leader only commits entries of its own term by counting?**
+
+1. Follow `maybeCommit` from the answer of a follower to the place where the term is compared. Which of the two files contains the rule? (`log.go` is the other one.)
+2. In which order must the user of the library handle the parts of a `Ready`? What happens if the messages go out first?
+3. How does `stepFollower` treat a message from a leader with an old term, and where has this already been decided?
+4. What does a new leader append first, and what for?
+
+Then the same question in [hashicorp/raft](https://github.com/hashicorp/raft): in `commitment.go`, find `startIndex`. It enforces the same rule in a completely different way. Which one would you find more easily in a review?
+
+Write half a page. Do this *after* your own version of P3.2 has passed level `replication`, not before.
 
 ## Interview perspective
 
-At strong systems companies, consensus questions are "why do you need it", "what does Raft guarantee and under what failure model", "how do you read linearizably", "why is a Redis lock unsafe". Strong answers construct the counterexample; weak answers say "Raft handles that".
+At companies that build systems, the questions are "why do you need consensus", "what does Raft guarantee, and against which failures", "how do you read without getting old values", and "why is a lock in Redis not safe". Strong candidates construct the counterexample. Weak ones say "Raft handles that". Four drawings carry most conversations: the copied entry that still disappears, the leader that has been replaced and still answers, the two clients with one lock, and the undo that arrives before the request.
 
 ## Checkpoint
 
-Theme: analyze Raft traces from several nodes and determine which of the shown states are safe and which indicate a bug in the implementation; then a lock-service incident where two clients both held "the" lock — reconstruct the timeline and fix the design.
+[Two owners and a missing month](./16-checkpoint.md): nine states of a cluster to judge, a lock with two owners and 1,310 missing payouts, five stuck transactions and three broken sagas, the review of 70 lines of Raft, and six decisions for a car-sharing company.
