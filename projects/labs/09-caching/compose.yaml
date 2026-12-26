@@ -1,0 +1,36 @@
+# Module 09 lab: Redis, Memcached and a PostgreSQL behind them.
+# Everything listens on 127.0.0.1 only. The password is not a secret.
+#
+#   docker compose up -d --wait         start (from this directory)
+#   eval "$(./addr.sh)"                 on Linux: talk to the containers directly
+#   docker compose down -v              stop and delete everything
+name: bem-cache
+
+services:
+  redis:
+    image: redis:8.12.2
+    # A pure cache: no snapshots, no append-only file. redis.sh changes that in
+    # containers of its own.
+    command: redis-server --save "" --appendonly no
+    ports: ["127.0.0.1:56379:6379"]
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 1s
+      retries: 30
+
+  memcached:
+    image: memcached:1.6.47
+    command: memcached -m 1024 -t 4
+    ports: ["127.0.0.1:51211:11211"]
+
+  db:
+    image: postgres:18.7
+    environment:
+      POSTGRES_PASSWORD: lab
+      POSTGRES_DB: lab
+    ports: ["127.0.0.1:55439:5432"]
+    shm_size: 256mb
+    healthcheck:
+      test: ["CMD", "pg_isready", "-h", "127.0.0.1", "-U", "postgres", "-d", "lab"]
+      interval: 1s
+      retries: 60
