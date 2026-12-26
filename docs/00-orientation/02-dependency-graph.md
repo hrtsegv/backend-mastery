@@ -66,10 +66,12 @@ flowchart TB
   M06 --> M15
   M06 -.-> M09
   M06 --> M19
+  M06 -.-> M17
   M06 -.-> M21
   M07 --> M08
   M08 -.-> M09
   M08 -.-> M16
+  M08 -.-> M17
   M07 --> M13
   M07 --> M14
   M08 --> M12
@@ -165,13 +167,13 @@ These ideas are never "done" in one module. Each row is a thread you should be a
 | Thread | Path through the curriculum |
 |---|---|
 | **The write path** — how a byte becomes durable and replicated | 02 page cache & `fsync` → 07 WAL, group commit, torn writes → 08 PostgreSQL WAL & checkpoints → 12 replicating the log → 13 the Raft log and its persistence rules → 14 Kafka's segment log and ISR → 22 the capstone's storage layer |
-| **Retries and idempotency** — what happens when an operation is attempted twice | 01 failure-first thinking → 06 client retries, budgets, idempotency keys → 11 delivery semantics, exactly-once myth, dedup windows → 13 outbox and exactly-once *effects* → 14 idempotent consumers → 17 retry amplification and budgets |
+| **Retries and idempotency** — what happens when an operation is attempted twice | 01 failure-first thinking → 06 client retries, budgets, idempotency keys → 11 delivery semantics, exactly-once myth, dedup windows → 13 outbox and exactly-once *effects* → 14 idempotent consumers → 17 retries over a whole call graph |
 | **Time** — clocks, timeouts, ordering | 02 clocks and timers in the OS → 05 timers, tickers, clock injection → 11 physical vs. logical time, Lamport, vector clocks, HLC → 13 leases and their clock assumptions → 14 watermarks and event time → 17 timeouts and deadline propagation |
-| **Queueing** — where work waits and what that costs | 01 Little's Law → 05 bounded channels and backpressure → 10 queueing theory, admission control, metastability → 14 consumer lag, flow control → 16 latency under load, coordinated omission → 17 cascading failure |
+| **Queueing** — where work waits and what that costs | 01 Little's Law → 05 bounded channels and backpressure → 10 queueing theory, admission control, metastability → 14 consumer lag, flow control → 16 latency under load, coordinated omission → 17 cascades, short queues, starting from zero |
 | **Consistency** — what a reader is allowed to observe | 08 isolation levels and anomalies → 09 cache/database consistency → 12 consistency models, linearizability → 13 linearizable operations via consensus → 14 ordering and event-time consistency → 20 consistency sections in every case study |
 | **Concurrency** — sharing state correctly and cheaply | 02 threads, context switches → 04 scheduler, memory model, `sync` internals → 05 patterns, contention, shutdown → 07 latches inside engines → 08 locks and MVCC → 16 contention profiling → 18 concurrency testing |
 | **Observability** — knowing what a system is doing | 01 experiment hygiene → 04 profiling tools → 06 instrumentation baseline → 15 the discipline → 16/17 diagnosis and incident use → 22 instrumenting the capstone |
-| **Failure** — what breaks, how, and what to do about it | 01 failure-first thinking → 03 network failure taxonomy → 11 partial failure, failure detection → 12 failover and split brain → 17 failure domains, chaos, incidents → 21 deploy-time failure → 23 grand checkpoints |
+| **Failure** — what breaks, how, and what to do about it | 01 failure-first thinking → 03 network failure taxonomy → 11 partial failure, failure detection → 12 failover and split brain → 17 failure domains, cascades, restores, chaos experiments, incidents → 21 deploy-time failure → 23 grand checkpoints |
 | **Estimation** — reasoning with numbers | 01 numbers and estimation → 07 amplification arithmetic → 09 hit-ratio economics → 10 capacity planning → 16 tail-latency math → 20 every case study opens with scale |
 | **Reading source** — learning from real implementations | 01 method → 03 `net/http` → 04 runtime → 06 `database/sql`, `grpc-go` → 07 Pebble/bbolt → 08 PostgreSQL → 09 `singleflight`, Redis, otter → 13 etcd/raft → 14 Kafka, NATS → 23 the full index |
 

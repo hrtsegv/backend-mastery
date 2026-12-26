@@ -1,0 +1,29 @@
+# What each part needs. a|b: one of them is enough. ~a: soft. ^a: only to start.
+# This is the design document of the shop, plus the lines that weren't in it (marked).
+
+shop:          gateway-1|gateway-2, dns
+gateway-1:     zone-1, certificate, orders-1|orders-2
+gateway-2:     zone-2, certificate, orders-1|orders-2
+orders-1:      zone-1, db-1|db-2, login, ^config, ~reviews
+orders-2:      zone-2, db-1|db-2, login, ^config, ~reviews
+db-1:          zone-1, keys, ^config
+db-2:          zone-2, keys, ^config
+login:         sessions-1|sessions-2, ^config
+sessions-1:    zone-1
+sessions-2:    zone-2
+reviews:       zone-1
+
+# Not in the document:
+keys:          login               # the key service checks who's asking
+config:        registry            # comes as a container image
+registry:      keys, dns           # its storage is encrypted
+certificate:   dns                 # is renewed by an automatic job every 60 days
+status-page:   login, dns          # the editor needs a login
+alerts:        gateway-1|gateway-2 # are sent through the same gateway as everything else
+deploy:        registry, login
+backup:        keys, zone-1
+
+# The provider
+zone-1:        account
+zone-2:        account
+dns:           account

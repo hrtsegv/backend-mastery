@@ -317,17 +317,18 @@ Projects: [performance pass](../16-performance/12-project-performance-pass.md) o
 
 ### 17 · Reliability Engineering — *M*
 
-Reliability as a measurable property: SLIs/SLOs/SLAs, error budgets, availability math; failure domains and correlated failure; timeouts, retries, budgets, deadline propagation; circuit breakers, bulkheads, load shedding, graceful degradation; health checks (and how they take down production); cascading failures and metastability; backups, restore testing, DR (RPO/RTO); chaos engineering; incident response and blameless postmortems; the operability review.
+Reliability as a measurable property: what an indicator sees and what it doesn't, error budgets as a decision, SLAs; failure domains, shared fate and circles at startup; timeouts and retries over a whole call graph; bulkheads, circuit breakers and what may be missing; health checks (and how they take down production); cascading failures and starting again from zero; backups that have been restored, repairs without data loss; losing a region; chaos experiments; incidents and blameless postmortems; the operability review.
 
 By the end you should be able to:
-- Define SLIs and SLOs for a service and derive an error-budget policy.
-- Compute availability of serial and parallel dependency chains.
-- Explain retry amplification with numbers and design retry budgets.
-- Design health checks that do not cause cascading failure.
-- Run a chaos experiment with a hypothesis and a bounded blast radius.
+- Define SLIs and SLOs for a service, name what they don't see, and write an error-budget policy that doesn't make things worse.
+- Find what fails together in a design, and calculate what another copy is worth.
+- Calculate the longest wait and the largest number of calls of a call chain, and repair it from the user inwards.
+- Design health checks, limits and breakers that do not cause cascading failure, and get a system out of one.
+- Prove that a backup can be restored, and choose a strategy for the loss of a region by its costs.
+- Run a chaos experiment with a hypothesis, a bounded blast radius and an abort condition.
 - Run an incident and write a postmortem that produces real action items.
 
-Projects: reliability hardening + chaos tests on the replicated KV and job queue. Checkpoint: cascading failure scenario; error-budget policy decision.
+Projects: [reliability pass](../17-reliability/13-project-reliability-pass.md) over the job queue, the replicated KV store and Raft: promises, limits, experiments with predictions, runbooks, a proven restore. Checkpoint: an incident that doesn't end by itself; a decision about a release with an empty error budget.
 
 ### 18 · Testing & Verification — *L*
 

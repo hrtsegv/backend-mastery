@@ -358,4 +358,4 @@ Compare your written answers, not what you remember thinking.
 
 Record your results and weak areas in the [knowledge map](../00-orientation/08-knowledge-map.md), and add missed questions to the [engineering checklist](../00-orientation/09-engineering-checklist.md). Then start the [performance pass](./12-project-performance-pass.md), with the project that you know best.
 
-You can now say why a system is slow, and what a repair will bring. In Part B, nobody had made a mistake on that day. A customer had used a function exactly as intended, and the system had no answer to it. How to build systems that remain standing when something like that happens, and how to decide how much of it is worth paying for: that's what Module 17 is about.
+You can now say why a system is slow, and what a repair will bring. In Part B, nobody had made a mistake on that day. A customer had used a function exactly as intended, and the system had no answer to it. How to build systems that remain standing when something like that happens, and how to decide how much of it is worth paying for: that's what [Module 17](../17-reliability/index.md) is about.

@@ -46,7 +46,7 @@ Here you put the pieces of the module together: an elected leader, leases, epoch
 
 - [Module 14](../14-messaging/02-queues-streams-pubsub.md) shows when a log should replace the queue in the database.
 - Module 15 ([instrumentation pass](../15-observability/11-project-instrumentation-pass.md)) adds traces from the schedule to the effect.
-- In Module 17, the chaos test becomes a regular exercise.
+- In [Module 17](../17-reliability/10-chaos-experiments.md), the chaos test becomes a regular exercise.
 
 ---
 

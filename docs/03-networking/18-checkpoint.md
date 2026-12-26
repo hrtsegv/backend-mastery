@@ -119,7 +119,7 @@ A payments service calls a partner API through a cloud load balancer. About 0.4%
 
 **(3) Both fixes.**
 - **Configuration**: set `IdleConnTimeout` **below the shortest idle timeout on the path** — here 30–45 s against the LB's 60 s. Then the *client* always closes first and never holds an entry the LB has killed, which eliminates both the churn and the race. (Also audit for other idle timeouts on the path: the backend's `IdleTimeout`, a NAT (Chapter 2), a sidecar.)
-- **Application**: make the POST **idempotent** — an idempotency key the partner honours (or your own dedupe on their response), so a retry is safe. Then you can retry it yourself with a budget (Module 17) instead of failing the payment.
+- **Application**: make the POST **idempotent** — an idempotency key the partner honours (or your own dedupe on their response), so a retry is safe. Then you can retry it yourself with a budget ([Module 6](../06-go-production/10-client-resilience.md)) instead of failing the payment.
 
 Both are needed because configuration shrinks the window but cannot close it: connections can die at any moment for other reasons (LB restart, network event, Chapter 3's half-open), and a payment POST that cannot be retried safely is one packet loss away from a failed payment regardless of timeouts.
 
@@ -159,7 +159,7 @@ func handler(w http.ResponseWriter, r *http.Request) {
 
 `r.Context()` is cancelled by `net/http` when the client connection closes, so the DB query is cancelled at ~10 s (when the LB gives up) instead of running to 14 s — returning the pool slot immediately. The explicit 8 s bound makes the service fail *before* the LB does, so the client gets a meaningful 503/504 from the service with a trace, rather than an opaque LB 504.
 
-**(4) Why it spreads.** Orphaned work consumes a *shared* resource — the DB pool — so requests to **other** endpoints that need the same pool now wait, slow down, and start exceeding their own timeouts, generating more orphans. That is a positive feedback loop: it is a **cascading / metastable failure** (Module 01, [Module 10](../10-scalability/11-metastable-failures.md), Module 17). It is also why the fix must remove the *waste* (cancellation) and not merely raise the LB timeout, which would enlarge the orphan window.
+**(4) Why it spreads.** Orphaned work consumes a *shared* resource — the DB pool — so requests to **other** endpoints that need the same pool now wait, slow down, and start exceeding their own timeouts, generating more orphans. That is a positive feedback loop: it is a **cascading / metastable failure** (Module 01, [Module 10](../10-scalability/11-metastable-failures.md), [Module 17](../17-reliability/07-cascades.md)). It is also why the fix must remove the *waste* (cancellation) and not merely raise the LB timeout, which would enlarge the orphan window.
 
 **What a weak answer misses.** Raising the LB timeout to 20 s (more orphaned work, later failure). Blaming the DB. Not noticing that `r.Context()` already carries the disconnect signal. Missing the shared-resource contagion.
 

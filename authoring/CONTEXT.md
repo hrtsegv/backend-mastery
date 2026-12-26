@@ -32,7 +32,7 @@ components; it is a proposal, not an existing service.
 | New chapter, project page, or checkpoint | [Style guide](STYLE_GUIDE.md) and the matching file in [templates/](templates/) |
 | Project IDs, purpose, dependencies, definition of done | [Project catalogue](../docs/00-orientation/03-projects.md), then the project's linked module chapter |
 | Go workspace and implementation conventions | [projects/README.md](../projects/README.md), [go.work](../projects/go.work), the affected `go.mod` and project README |
-| Lab commands and required kernel/container flags | The specific chapter and lab source comments; [labs/README.md](../projects/labs/README.md) covers Modules 01–02 and the two grand checkpoint labs; Modules 07 to 16 each have a lab guide `projects/labs/<NN-module>/README.md` |
+| Lab commands and required kernel/container flags | The specific chapter and lab source comments; [labs/README.md](../projects/labs/README.md) covers Modules 01–02 and the two grand checkpoint labs; Modules 07 to 17 each have a lab guide `projects/labs/<NN-module>/README.md` |
 | Learner progress or weak areas | [Knowledge map](../docs/00-orientation/08-knowledge-map.md); authoring completion does not mean learner mastery |
 | Design questions to carry forward | [Engineering checklist](../docs/00-orientation/09-engineering-checklist.md) |
 | Capstone direction and phases | [Capstone proposal](../docs/00-orientation/05-capstone.md) |
@@ -40,8 +40,8 @@ components; it is a proposal, not an existing service.
 
 ## State at exploration
 
-Orientation is reviewed. Modules 01–16 are fully drafted with checkpoints and
-self-review notes, awaiting learner review; Modules 17–23 have landing pages
+Orientation is reviewed. Modules 01–17 are fully drafted with checkpoints and
+self-review notes, awaiting learner review; Modules 18–23 have landing pages
 only. The grand checkpoints of [Stage 1](../docs/03-networking/19-grand-checkpoint-stage-1.md)
 and [Stage 2](../docs/06-go-production/17-grand-checkpoint-stage-2.md) are drafted; those of
 Stages 3 and 4 are due and not written, and the graduation assessments are defined.
@@ -65,6 +65,7 @@ Use STATUS for subsequent changes.
 | [14 Messaging & Event-Driven Systems](../docs/14-messaging/index.md) | Kafka 4.4 in depth (files, ISR, idempotence and transactions, groups, rebalancing), compared with RabbitMQ, NATS and SQS; retries versus order, lag, outbox and CDC, event sourcing, schemas, event time. `projects/labs/14-messaging/` (nine of 13 labs need its own `compose.yaml`); P2.7 and P3.5 specified. |
 | [15 Observability](../docs/15-observability/index.md) | Wide events, logging that blocks, Prometheus counters and cardinality, classic and native histograms, traces and links, head and tail sampling, the OpenTelemetry SDK's silent losses, burn-rate alerts with tests, a debugging method with four incidents, flight recorder, cost. `projects/labs/15-observability/` (`countlab`, `cardlab` and `shoplab` need its own `compose.yaml`); the instrumentation pass is specified. |
 | [16 Performance Engineering](../docs/16-performance/index.md) | Shares and budgets, open and closed load tests with four tools, tail latency and hedging under load, what CPU profiles hide, garbage and `GOGC`/`GOMEMLIMIT`, the queue in front of the processor, hardware counters and memory layout, `sendfile` and compression as a calculation, round trips and row locks, false alarms of regression checks, a measured catalog of 20 optimizations. `projects/labs/16-performance/` (`rttlab` needs the database of `08-databases`; `rulelab` is the spoiler for the checkpoint); the performance pass is specified. |
+| [17 Reliability Engineering](../docs/17-reliability/index.md) | What eight definitions of "available" see, error budgets as a decision, shared fate and startup circles, timeouts and retries over a call graph, bulkheads and the traps of a real breaker, health checks, cascades and starting from zero, backups that were restored, losing a region, chaos experiments, incidents and reports, operability review. `projects/labs/17-reliability/` (`restorelab` needs Docker; `blackoutlab` is the spoiler for the checkpoint); `internal/fault` is a TCP proxy for learners' own experiments, `internal/fleet` simulates a service behind a balancer; the reliability pass is specified. |
 
 Standalone modules currently contain just `README.md` and `go.mod`, except `projects/raft`, which
 also has the finished test bench `raftsim` (no Raft in it):
@@ -97,9 +98,8 @@ race-clean tests, and failure injection; small chapter labs have a different bar
 ## Next curriculum entry point
 
 When asked to continue authoring, STATUS points to two things: the grand checkpoints of
-Stages 3 and 4, and [17 Reliability Engineering](../docs/17-reliability/index.md), whose
-11-entry chapter plan is tentative and which has no project of its own but a reliability pass
-over P2.7, P3.1 and P3.2.
+Stages 3 and 4, and [18 Testing & Verification](../docs/18-testing/index.md), whose 12-entry
+chapter plan is tentative and which contains P3.6, the deterministic simulation harness.
 
 Read targeted prerequisites rather than all previous modules:
 
@@ -109,13 +109,16 @@ Read targeted prerequisites rather than all previous modules:
   module checkpoints of 07 to 10 (Stage 3) or 11 to 14 (Stage 4), whose incidents they must
   not repeat. Stage 4's theme includes duplicate charges and a rebalance, which the
   [Module 14 checkpoint](../docs/14-messaging/16-checkpoint.md) treats too: choose other causes.
-- For Module 17: [06/10](../docs/06-go-production/10-client-resilience.md) (timeouts, retries and
-  breakers of one client), [10/10](../docs/10-scalability/10-admission-control.md) and
-  [10/11](../docs/10-scalability/11-metastable-failures.md) (shedding, metastable states),
-  [11/06](../docs/11-distributed-foundations/06-retries-as-a-protocol.md) (retries as a protocol), [15/08](../docs/15-observability/08-slo-alerting.md) (SLOs and burn-rate alerts)
-  and [16/03](../docs/16-performance/03-tail-latency.md) (hedging and retry budgets under load).
-  Do not teach those again. Used up as incidents: a customer's import that makes a loop explode,
-  and heavy reports next to small requests (16), and the five of Module 15.
+- For Module 18: [06/12](../docs/06-go-production/12-testing-in-go.md) (table tests, fuzzing,
+  `synctest`, containers, a first property test), [05/12](../docs/05-go-concurrency/12-testing-concurrent-code.md)
+  (stress, races, leaks), [12/05](../docs/12-replication-and-consistency/05-linearizability.md)
+  (histories and a linearizability checker),
+  [P3.2](../docs/13-consensus-and-coordination/13-project-raft.md) with its finished test bench
+  `projects/raft/raftsim`, [16/10](../docs/16-performance/10-regression-testing.md) (regression
+  gates and false alarms) and [17/10](../docs/17-reliability/10-chaos-experiments.md)
+  (experiments with `internal/fault`). Do not teach those again. Used up as incidents: a slow
+  database whose recovery is prevented by retries, checks, restarts and the autoscaler, and an
+  announced release with an empty budget (17), and those of Modules 15 and 16.
 
 ## Verification and environment pitfalls
 
@@ -163,6 +166,14 @@ The labs' OpenTelemetry libraries stay at 1.47 and gRPC at 1.84, because chapter
 and 15 quote measurements and defaults of these versions. `go get ...@latest` for one of them
 raises all: choose the matching release instead. Grafana 13.4's data source for Jaeger asks for
 `/api/services`, which Jaeger 2.23 answers with 404; the dashboard links to Jaeger directly.
+
+`time.Sleep` with less than a millisecond sleeps for about a millisecond on this machine. A loop
+that "sends every 50 µs" sends 1,000 per second and not 20,000. Sleep until an absolute time
+(`start + n × interval`) instead, as `17-reliability/breakerlab` does.
+
+Code blocks on a page hold about 77 characters (tabs count as 8), and tables about 8 narrow
+columns. Longer ones are cut off, and the build doesn't report it. Measure `scrollWidth` against
+`clientWidth` for `article pre, article table` in a browser, with all `details` opened.
 
 Labs that listen on a port need one below 32768. With a port from the ephemeral range,
 a client that keeps dialing while the server is down can be connected to itself over

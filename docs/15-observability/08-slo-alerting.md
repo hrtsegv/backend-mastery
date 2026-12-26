@@ -37,7 +37,7 @@ You can't list all causes in advance: that was the point of [Chapter 1](./01-que
 
 A **service level objective** (SLO) is a promise about a symptom, with a number and a time: *99.9% of all orders succeed, measured over 30 days*. The other side of it is the **error budget**: 0.1% may fail. As a duration, 0.1% of 30 days is 43 minutes of a total outage.
 
-How to find the right number, and what a team does when the budget is empty, are topics of [Module 17](../17-reliability/index.md). Here it's about something smaller: the budget is the *unit* in which you can compare faults.
+How to find [the right number](../17-reliability/01-what-do-you-promise.md), and what a team does [when the budget is empty](../17-reliability/02-error-budgets.md), are topics of Module 17. Here it's about something smaller: the budget is the *unit* in which you can compare faults.
 
 | Fault | Budget used |
 |---|---:|

@@ -120,7 +120,7 @@ The rule: **ordering costs either unbounded memory or throughput, in proportion 
 
 1. **Do you need global order?** Usually the requirement is per-key order (all events for one user, in order). Partition by key to *N* workers, so each key always goes to the same worker: order within a key is preserved for free, with no reorder buffer at all. This is how Kafka consumers and most stream processors do it (Module 14).
 2. **Bound the window and accept the throughput hit** when the tail is short and memory matters more.
-3. **Cut the tail** — hedged requests, timeouts on stragglers (Module 17) — so the reorder buffer stays small.
+3. **Cut the tail** — hedged requests, timeouts on stragglers ([Module 16](../16-performance/03-tail-latency.md)) — so the reorder buffer stays small.
 
 ## What breaks this design
 

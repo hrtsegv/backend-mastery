@@ -1,57 +1,89 @@
 ---
 title: "17 · Reliability Engineering"
-description: Reliability as a measurable property — SLIs, SLOs, error budgets, failure domains, timeouts and retry budgets, circuit breakers and bulkheads, health checks, cascading failure, backups and DR, chaos engineering, incident response.
+description: Reliability as a measurable property — SLIs, SLOs, error budgets, failure domains, timeouts across a call graph, circuit breakers and bulkheads, health checks, cascading failure, backups and disaster recovery, chaos experiments, incident response, and an operability review.
 ---
 
 # 17 · Reliability Engineering
 
-<span class="status status--planned">planned</span> · Stage 5 · Size M · Prerequisites: [10](../10-scalability/index.md), [11](../11-distributed-foundations/index.md), [15](../15-observability/index.md)
+<span class="status status--draft">draft</span> · Stage 5 · Size M · Prerequisites: [10](../10-scalability/index.md), [11](../11-distributed-foundations/index.md), [15](../15-observability/index.md); recommended: [06](../06-go-production/index.md), [08](../08-databases/index.md)
 
 ## Why this module exists
 
-"The service is running" and "the system is reliable" are different claims. A service with 99.99% uptime has an availability of 99.9% because it depends serially on three others. A retry policy of three attempts turns a 10% dependency failure into a 3× load spike that finishes the dependency off. A health check that checks the database takes every instance out of rotation at once when the database blips. The backups have never been restored. The incident channel has forty people and no one in charge.
+"The service is running" and "the system is reliable" are different claims. A monitoring system reports 99.91%, and in the same month, 4,400 customers saw an error. Five services with sensible retries turn one click into 72 queries to a sick database. A health check that asks the database takes every server out of rotation when the database blinks for three seconds. The backup job has been green for a year, and the file is empty. Six good engineers look for the cause for 50 minutes, and the way back would have taken seven.
 
-Reliability is engineered, measured, and practiced. This module teaches the measurable side (SLIs, SLOs, error budgets, availability math), the mechanisms (timeouts, budgets, breakers, bulkheads, shedding, degradation), the failure modes of the mechanisms themselves, and the operational practices (chaos, DR, incidents) that keep a system reliable over time.
+Earlier modules taught the single mechanisms: retries, breakers, admission control, failover, alerts. This one is about what they do *together*, which of them turn against you, and how to find that out before your users do. It covers the measurable side (what do you promise, and what follows from it), the design (what fails together, and what stops it from spreading), and the practice (restores, drills, experiments, incidents).
 
 ## You should be able to
 
-- Define SLIs and SLOs for a service from user expectations, derive an error-budget policy, and explain what an SLA adds; compute availability of serial and parallel dependency chains and explain why "five nines" is usually a lie.
-- Identify failure domains and correlated failures (zones, regions, shared dependencies, deploys, configuration) and design redundancy that actually reduces correlated risk.
-- Design timeouts, retries, backoff, jitter, and retry budgets as a system, with deadline propagation; compute retry amplification and show when retries cause outages.
-- Design circuit breakers, bulkheads, load shedding, and graceful degradation, and name the failure modes of each (breakers that never close, bulkheads that starve, shedding that drops the wrong traffic).
-- Design health checks (liveness, readiness, startup; shallow vs. deep) that do not cause cascading failure.
-- Recognize and break positive feedback loops: cascading failures, thundering herds, metastable states; design recovery (slow ramps, shedding, circuit opening).
-- Design data safety: backup strategy, restore testing as the only real test, PITR, RPO/RTO, DR strategies and drills.
-- Run chaos experiments: hypothesis, blast-radius control, steady-state definition, tooling; know what to inject and what results mean.
-- Run an incident: detection, triage, roles, communication, mitigation before root cause, and write a blameless postmortem whose action items get done.
-- Perform an operability review that distinguishes "running" from "reliable".
+- Define service level indicators from what users want to do, name what each of them doesn't see, and choose a goal by the consequences of missing it.
+- Write an error-budget policy that doesn't make things worse, calculate how many incidents fit into a goal, and explain what an SLA adds.
+- Find common failure domains (settings, login, keys, accounts, versions) and circles at startup, and calculate what another copy is worth.
+- Design timeouts and retries over a whole call graph, and calculate the longest wait, the largest number of calls, and the attempts that nobody sees.
+- Limit a silent dependency with bulkheads and timeouts, use a breaker without its known traps, and decide with the product what may be missing.
+- Design health checks that find one sick instance and don't switch off all of them.
+- Recognize a cascade by its course, calculate the reserve that prevents it, and start a system again from zero.
+- Prove that a backup can be restored, repair wrong data without losing new data, and choose a strategy for the loss of a region by its costs.
+- Run an experiment with a normal state, a hypothesis, a small radius and an abort condition.
+- Run an incident with clear roles and mitigation before diagnosis, and write a report whose measures also help with the next, different fault.
+- Review a service for operability with proofs instead of assurances, including the things that fail by the calendar.
 
-## Planned chapters
+## Chapters
 
-1. **Reliability as a measurable property** — SLIs, SLOs, SLAs, error budgets, availability math, durability targets; choosing what to measure.
-2. **Failure domains and redundancy** — blast radius, correlated failure, zones and regions, shared fate, N+1/N+2.
-3. **Timeouts, retries, and budgets** — as a system: deadline propagation, retry amplification arithmetic, budgets, hedging; case studies of retry-caused outages.
-4. **Breakers, bulkheads, shedding, degradation** — mechanisms, parameters, failure modes, feature-level degradation design.
-5. **Health checks** — liveness/readiness/startup, shallow vs. deep, dependency health, the health check that took down production.
-6. **Cascading failures and metastability** — feedback loops, recovery design, case studies.
-7. **Data safety** — backups, restore testing, PITR, RPO/RTO, DR strategies, region failover drills.
-8. **Chaos engineering** — hypotheses, steady state, blast radius, injection types, tooling, game days.
-9. **Incident response** — detection, triage, roles, communication, mitigation, postmortems, action items.
-10. **The operability review** — the checklist, applied to your own projects.
-11. **Checkpoint.**
+1. [99.91% available, and 4,400 customers had a bad month](./01-what-do-you-promise.md) — one month, eight definitions; where to measure, what's good, what to count.
+2. [The team stopped releasing, and the outages tripled](./02-error-budgets.md) — error budgets as a decision, a policy that works, how many nines a person can hold, SLAs.
+3. [Two gateways, two databases, one login](./03-failure-domains.md) — what copies are worth, finding what fails together, settings as deployments, starting from zero.
+4. [One click, 72 calls, and the last one comes 24 seconds after the user has left](./04-timeouts-across-the-graph.md) — timeouts and retries over five layers, a budget from the user inwards, hidden defaults.
+5. [The stars under the product took down the checkout](./05-breakers-and-bulkheads.md) — limits, timeouts and breakers compared, a breaker that never closes, what may be missing.
+6. [The database was away for three seconds, and so were all servers](./06-health-checks.md) — liveness, readiness, and who may believe them.
+7. [One of ten servers died, and a minute later there were none](./07-cascades.md) — the course of a cascade, reserves, short queues, switching on again.
+8. [Six broken backups, and the job said ok six times](./08-backups.md) — seven checks, durations, repairing to the side, who can delete what.
+9. [The plan for the second region had 16 steps, and step 3 no longer existed](./09-losing-a-region.md) — why plans decay, the decision, four strategies, the way back.
+10. [Everybody was sure that the shop can do without its cache](./10-chaos-experiments.md) — six faults with predictions, and how to ask with little risk.
+11. [They found the cause after 50 minutes. The way back would have taken 7](./11-incidents.md) — undo first, roles, messages, reports without blame.
+12. [Nobody had changed anything, and that was the problem](./12-operability-review.md) — what runs out by the calendar, 24 questions with proofs, runbooks.
+13. [Project: Reliability pass](./13-project-reliability-pass.md)
+14. [Checkpoint](./14-checkpoint.md) — eight statements, an incident that doesn't end by itself, a decision with an empty budget, five designs to review, six calculations, and a rubric.
+
+A good place for a break is after Chapter 7. Chapters 1 and 2 are about the promise, 3 to 7 about the design, and 8 to 12 about the practice.
+
+## Experiments
+
+Only one lab needs Docker. Commands and running times are in `projects/labs/17-reliability/README.md`.
+
+| Experiment | What it shows |
+|---|---|
+| `slilab` | One month with six faults, seen by eight definitions of "available" (simulation) |
+| `budgetlab` | Eight policies for an empty error budget, over 4,000 years (simulation) |
+| `fatelab` | Reads a list of dependencies: what falls with what, which copies fail together, what can't start any more. Also for your own system |
+| `graphlab` | Checks the timeouts and retries of a call chain, and then runs one click through five real servers |
+| `bulklab` | A silent dependency, and seven ways to deal with it |
+| `breakerlab` | Three traps in the settings of a circuit breaker |
+| `healthlab` | Eight servers, five health checks, two faults |
+| `cascadelab` | The death of one of ten servers, at six loads, and a start from zero (simulation) |
+| `restorelab` | Seven backups and seven checks, durations, and the repair of a wrong `UPDATE` (Docker) |
+| `drlab` | How long a move to another region takes, depending on the last drill (simulation) |
+| `chaoslab` | Six experiments with a small shop, before and after the repair |
+| `incidentlab` | An incident to play, and three strategies compared (simulation) |
+| `blackoutlab` | The incident of the checkpoint, with repairs. **Gives the solution away** |
+
+`internal/fault` is a small TCP proxy that can refuse, stay silent and delay. You may copy it into your own projects.
+
+The measured numbers come from Go 1.26.6, PostgreSQL 18.7 and `gobreaker` 2.4.0 on Ubuntu 24.04, Linux 6.8.0-155, a Ryzen 7 5800U with 8 cores and 14 GB of memory, on mains power. The simulations give the same results on every computer. Their assumptions are at the top of each program, and they're there to be replaced by yours.
 
 ## Projects
 
-**Reliability pass.** P2.7 (job queue), P3.1 (replicated KV), and P3.2 (Raft) get: SLOs and burn-rate alerts; timeouts and budgets end to end; a chaos suite (process kill, partition, disk stall, clock skew, dependency latency) with hypotheses and results; runbooks for the top three failure classes; a restore test for any persisted state.
+[**Reliability pass**](./13-project-reliability-pass.md): the job queue (P2.7), the replicated KV store (P3.1) and Raft (P3.2) get a promise with alerts, limits for everything that waits, at least six experiments each with predictions, runbooks for the three most important faults, and a proven restore. At least two predictions have to turn out wrong; that's part of the deliverable.
 
 ## Source expedition
 
-A production circuit-breaker or retry library (for example `sony/gobreaker` or `grpc-go`'s retry policy) — read for the state machine and its edge cases. Question: "under what sequence of events does this breaker never close again?"
+[`sony/gobreaker`](https://github.com/sony/gobreaker), v2.4.0, a circuit breaker whose core is one file. The question: **under which sequence of events does this breaker never close again?** [Chapter 5](./05-breakers-and-bulkheads.md#source-expedition-can-this-breaker-stay-open-for-ever) guides you through it, and `breakerlab` contains the proof.
+
+For more, read [grpc-go's retry throttling](https://github.com/grpc/grpc-go/blob/master/clientconn.go) (search for `retryThrottler`): how does it count, and why does a success give back less than a failure takes away?
 
 ## Interview perspective
 
-"What is your availability and how do you know?", "what happens when X fails?", "tell me about an incident" are reliability questions in disguise. Strong answers use error budgets, name failure domains, and describe mitigation before root cause; weak answers list resilience patterns without their failure modes.
+"What is your availability and how do you know?", "what happens when X fails?", "tell me about an incident" are reliability questions in disguise. Strong answers define the measurement first, name what fails together, describe mitigation before root cause, and contain a prediction that was wrong. Weak answers list patterns without their failure modes.
 
 ## Checkpoint
 
-Theme: a cascading-failure incident (a dependency slows down; retries, health checks, and autoscaling interact to take everything down) with metrics and configs provided — explain the loop, mitigate live, and redesign. Then an error-budget policy decision under pressure to ship.
+The [checkpoint](./14-checkpoint.md) contains an incident that doesn't end by itself: a database is slow for 90 seconds, and then retries, health checks, restarts and the autoscaler keep the service down for good. You get the settings and the course of events. Explain the loop, get the service back, and redesign it. Then comes a decision: the error budget is empty, and the date of the release has already been announced.

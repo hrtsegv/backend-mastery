@@ -105,7 +105,7 @@ The strong answer is not longer for the sake of length. It is longer because it 
 
 A single request to A makes four attempts (one plus three retries), each waiting the full 2 s because B is down and, say, the connection is accepted by a load balancer or refused slowly. That is **8 seconds** to fail — during which A's goroutine, memory, and possibly an inbound connection are held. If B's failure is "connection refused" rather than "accepted then silent", each attempt fails in a millisecond and the whole thing takes a few milliseconds; the *mode* of failure changes the answer by three orders of magnitude, which is the first lesson of failure-first thinking.
 
-B's inbound load during the outage is **4× normal** — every request that would have been one call is now four. If B is *partially* down (say it is slow, not dead), that 4× is applied to a system that is already struggling, which is how retries turn a slow dependency into a dead one. Module 17 makes this quantitative; for now, notice that the "helpful" retry policy is the most dangerous line in the configuration.
+B's inbound load during the outage is **4× normal** — every request that would have been one call is now four. If B is *partially* down (say it is slow, not dead), that 4× is applied to a system that is already struggling, which is how retries turn a slow dependency into a dead one. [Module 17](../17-reliability/04-timeouts-across-the-graph.md) makes this quantitative; for now, notice that the "helpful" retry policy is the most dangerous line in the configuration.
 
 If your predictions were right, good — the rest of the module will move faster. If they were wrong, you have just learned exactly what this curriculum is for.
 

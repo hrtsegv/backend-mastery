@@ -30,7 +30,7 @@ Everything else follows from that one difference:
 | Keep-alive pooling to backends | client's connection *is* the backend connection | own pool, decoupled from clients |
 | Examples | AWS NLB, IPVS, kube-proxy, HAProxy in TCP mode | Envoy, nginx, HAProxy in HTTP mode, AWS ALB, most ingresses |
 
-The third row is the answer to the prediction's second half: **only an L7 balancer can retry a request to another backend**, because retrying requires *having the request* — an L4 balancer has only an opaque byte stream and no idea what a request is. This is why L7 proxies are where retries, circuit breaking, and per-request routing live (and why Module 17's resilience patterns usually live in a mesh or gateway rather than in the network).
+The third row is the answer to the prediction's second half: **only an L7 balancer can retry a request to another backend**, because retrying requires *having the request* — an L4 balancer has only an opaque byte stream and no idea what a request is. This is why L7 proxies are where retries, circuit breaking, and per-request routing live (and why [Module 17's resilience patterns](../17-reliability/05-breakers-and-bulkheads.md) usually live in a mesh or gateway rather than in the network).
 
 ## The gRPC problem
 
@@ -59,7 +59,7 @@ With a 20 s handler and a 10 s LB timeout: at 10 s the LB gives up, returns **50
 Three rules fall out, and they are the practical core of this chapter:
 
 1. **Timeouts must decrease as you go inward.** Client > LB > backend handler. If the backend's timeout is longer than the LB's, the LB gives up first and the backend does orphaned work.
-2. **Propagate deadlines, do not just set them.** Pass the remaining time (a deadline header, gRPC's built-in deadline, or a context propagated through the mesh) so each hop knows how long the *client* is still willing to wait. Module 17 makes this a reliability principle; here it is what stops orphaned work.
+2. **Propagate deadlines, do not just set them.** Pass the remaining time (a deadline header, gRPC's built-in deadline, or a context propagated through the mesh) so each hop knows how long the *client* is still willing to wait. [Module 17](../17-reliability/04-timeouts-across-the-graph.md) makes this a reliability principle; here it is what stops orphaned work.
 3. **Honour cancellation.** A Go handler should use `r.Context()` for its downstream calls, so that when the LB or client disconnects, the handler's database query and outbound calls are cancelled too. A handler that ignores the context turns every client timeout into wasted backend capacity — and under load, that waste is what turns a slow dependency into an outage (Module 01's metastability).
 
 Also on the timeout stack: the LB's **idle timeout** is the one that matters for Chapter 11's pool. If the LB closes idle connections at 60 s and your client holds them for 90 s, you get the silent churn (and the POST race) measured there — and the LB's idle timeout is frequently *not* documented in the service's runbook, which is why "what is the idle timeout of every hop" belongs on the checklist.
@@ -68,7 +68,7 @@ Also on the timeout stack: the LB's **idle timeout** is the one that matters for
 
 The third incident is about the *removal* of a backend, which has two sides.
 
-**Health checks** are how an LB decides a backend is eligible. They come in flavors that matter: a **TCP** check (can I connect?) tells you the kernel is accepting — which, as Module 02 showed, is true even when the application is wedged, because the kernel completes handshakes into the accept queue without the application. An **HTTP** check against a real endpoint tells you the application is responding. A **deep** check that verifies dependencies tells you more but couples your health to theirs — and if every backend's health check fails because a shared dependency is down, the LB removes *every* backend and the outage becomes total. Module 17 treats the failure modes; the rule here is: **health checks should be shallow enough that a dependency failure degrades rather than removes**, and readiness (should I get traffic?) should be distinguished from liveness (should I be restarted?).
+**Health checks** are how an LB decides a backend is eligible. They come in flavors that matter: a **TCP** check (can I connect?) tells you the kernel is accepting — which, as Module 02 showed, is true even when the application is wedged, because the kernel completes handshakes into the accept queue without the application. An **HTTP** check against a real endpoint tells you the application is responding. A **deep** check that verifies dependencies tells you more but couples your health to theirs — and if every backend's health check fails because a shared dependency is down, the LB removes *every* backend and the outage becomes total. [Module 17](../17-reliability/06-health-checks.md) treats the failure modes; the rule here is: **health checks should be shallow enough that a dependency failure degrades rather than removes**, and readiness (should I get traffic?) should be distinguished from liveness (should I be restarted?).
 
 **Draining** is the reverse: taking a backend *out* gracefully. The sequence that avoids errors, and the reason the opening incident failed:
 
@@ -94,7 +94,7 @@ Beyond routing, proxies alter the connection semantics in ways that surprise:
 - **Connection identity is lost.** The backend sees the *proxy's* source IP, not the client's. Per-IP rate limiting, geo-routing, and audit logs all see the proxy (the same problem NAT caused in Chapter 2). The **`X-Forwarded-For`** header (L7) or the **PROXY protocol** (L4 — a small header prepended to the TCP stream carrying the original addresses) carries the real client address; both must be explicitly enabled *and* trusted only from known proxies, because a client can forge `X-Forwarded-For` if you accept it from anywhere.
 - **TLS is terminated.** The LB decrypts, and the backend hop may be plaintext (fine inside a trusted network, not fine under Module 19's zero-trust), re-encrypted (TLS to the backend), or passthrough (L4, backend does its own TLS). Termination is also where the client certificate for mTLS lives, so terminating at the LB means the backend loses client identity unless the LB forwards it in a header.
 - **Buffering changes streaming.** An L7 proxy may buffer the request or response fully before forwarding (nginx does by default for responses), which breaks streaming endpoints and server-sent events and adds latency proportional to body size. Streaming through a proxy requires explicitly disabling buffering.
-- **Retries multiply load.** An L7 proxy that retries failed requests adds a multiplier on top of your client's retries — Module 17's retry amplification, now with two layers that do not know about each other. Retry budgets must account for every layer.
+- **Retries multiply load.** An L7 proxy that retries failed requests adds a multiplier on top of your client's retries — [Module 17's retry amplification](../17-reliability/04-timeouts-across-the-graph.md), now with two layers that do not know about each other. Retry budgets must account for every layer.
 - **HTTP version may change per hop.** A client speaking HTTP/2 to an LB that speaks HTTP/1.1 to the backend gets HTTP/2's multiplexing only on the front half; the backend sees many HTTP/1.1 connections. This is common and usually fine — but it means Chapter 9's analysis applies per-hop, not end to end.
 
 ## What breaks this design
@@ -105,7 +105,7 @@ Beyond routing, proxies alter the connection semantics in ways that surprise:
 - **Deep health checks** — a shared dependency's failure removes every backend at once.
 - **Untrusted `X-Forwarded-For`** — clients forge their source IP, defeating rate limits and poisoning logs; accept it only from known proxies.
 - **Proxy buffering** — breaks streaming and adds latency; disable explicitly for streaming routes.
-- **Stacked retries** — client × proxy × mesh retries multiply load on a struggling backend (Module 17).
+- **Stacked retries** — client × proxy × mesh retries multiply load on a struggling backend ([Module 17](../17-reliability/04-timeouts-across-the-graph.md)).
 
 At scale the proxy becomes a shared fate: every request passes through it, so its capacity, its connection limits, and its failure modes are the system's. A gateway that terminates 100,000 connections needs the socket and handshake budget Chapters 7 and 11 quantified, and its own health is now the most important dependency in the path — which is why Module 22's P4.2 project builds one deliberately.
 
@@ -142,7 +142,7 @@ Predict, then reason (these are design exercises as much as measurements):
 - **"L4 is just a faster L7."** L4 cannot retry, route on content, or balance per request — it balances connections, which breaks HTTP/2 and gRPC load distribution.
 - **"A passing health check means the service works."** A TCP check passes while the application is wedged (the kernel accepts); even an HTTP check on `/healthz` may not exercise the request path (Module 02's incident).
 - **"Graceful shutdown in the app is enough."** The LB must stop sending *first*; otherwise the drain races the health-check detection window and clients see errors every deploy.
-- **"Retries make things more reliable."** Stacked retries at client, proxy, and mesh multiply load on a failing backend (Module 17's amplification).
+- **"Retries make things more reliable."** Stacked retries at client, proxy, and mesh multiply load on a failing backend ([Module 17's amplification](../17-reliability/04-timeouts-across-the-graph.md)).
 
 ## Interview perspective
 

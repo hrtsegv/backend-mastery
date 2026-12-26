@@ -41,6 +41,8 @@ This list grows. Each module adds the questions it teaches you to ask (marked wi
 - What share of the load does the hottest key have, and at what total does it fill one partition? *(08, 10)*
 - Which state, timer or counter in this process would be wrong with ten instances? *(10)*
 - For each queue: throughput × allowed wait? What happens when it is full, and who watches the age of the oldest entry? *(10)*
+- Is the load below (n−1)/n at the peak, for servers *and* for zones? Who is told when it isn't? *(17)*
+- Does the autoscaler's maximum fit the limits behind it: connections, quotas, licenses? *(17)*
 
 ## Latency
 
@@ -114,7 +116,16 @@ This list grows. Each module adds the questions it teaches you to ask (marked wi
 - What happens to running leases when the leader of the lock service changes? *(13)*
 - How does a new leader prove that it has every confirmed write? *(12, 13)*
 - Before the old primary is attached again: who saves what only it has? *(12)*
-- When was a backup last restored, and who is alarmed if the newest one is three days old? *(08, 12)*
+- When was a backup last restored, and who is alarmed if the newest one is three days old? *(08, 12, 17)*
+- What do our copies have in common: version, settings, login, keys, account? What fails with it, and are the alerts and the deployment tool among it? *(17)*
+- Can the system start if everything is off at once, or does something wait for something that waits for it? *(17)*
+- What is the longest a user can wait, and how many calls can one click become, over all layers? Which attempts does nobody see? *(17)*
+- Does every breaker have a timeout inside, a window, and exactly the scope that fails together? *(17)*
+- What may be missing on this page, who decided that, and does the user see that it's missing? *(17)*
+- If this health check fails: would another instance do better? Would a restart help? Can it fail everywhere at once? *(17)*
+- How much capacity may each automatic system remove per minute, before it stops and calls somebody? *(17)*
+- Which of our assumptions about failures have we tried, with a number written down before? *(17)*
+- Who may decide to move to the other region, by which rule, without asking? How do we get back? *(17)*
 
 ## State and consistency
 
@@ -153,6 +164,8 @@ This list grows. Each module adds the questions it teaches you to ask (marked wi
 - Which step can't be undone, and is it the last one? *(13)*
 - While responsibility is handed over: are there two owners or none, and for how long? *(13)*
 - What name does a scheduled run have, and is it the same after a failover? *(13)*
+- Who can delete the data *and* its backups with one set of credentials? *(17)*
+- How do we repair a wrong update that's noticed after two days, without losing what has been written since? *(17)*
 
 ## Messages and events
 
@@ -268,6 +281,8 @@ This list grows. Each module adds the questions it teaches you to ask (marked wi
 - Can it be rolled back? Including the data? *(21)*
 - Is the schema change lock-safe on the largest table? *(08, 21)*
 - Is the change behind a flag, and is the flag's failure mode safe? *(21)*
+- Do settings and data go out in steps, as code does? What does the program do with an empty or a tenfold one? *(17)*
+- How long did the last rollback take, and may the person on call do it without asking? *(17)*
 - Does this change break a caller: a new struct field, a new interface method, a reordered field? Which of those does the compiler catch? *(06)*
 - Is the configuration validated before the listener opens, with every bad field reported at once? *(06)*
 - Would a reload of this configuration be observed partially by an in-flight request? *(06)*
@@ -296,6 +311,9 @@ This list grows. Each module adds the questions it teaches you to ask (marked wi
 - What does watching this service cost per month, and who sees the bill? *(15)*
 - Are we watching saturation (run queue, PSI, throttled periods, queue depth, `CLOSE_WAIT`, open descriptors) or only utilization? *(02, 11, 15)*
 - Is there a runbook for the top three alerts? *(17, 21)*
+- Has somebody who didn't write it carried this runbook out? *(17)*
+- Which faults does our availability number not see: certificate, DNS, wrong content, one small group of customers? *(17)*
+- What runs out by the calendar (IDs, certificates, tokens, quotas, disks), and does the alert leave time for the slowest repair? *(17)*
 - Is goroutine count monitored against expected concurrency? A ratio far above it is a leak. *(04, 05)*
 - Is the number of requests in progress exported, with an alert derived from Little's Law? It finds stuck work before memory, CPU or a restart does. *(01, 06)*
 - Are `pprof` endpoints available on an internal port, and are mutex and block profiling sampled rather than off? *(04, 15)*
@@ -331,6 +349,7 @@ This list grows. Each module adds the questions it teaches you to ask (marked wi
 - Is this practice an abstraction, an implementation detail, a convention, a historical artifact, a trade-off, a workaround, or a production pattern — and does its reason apply here? *(01, 23)*
 - What constraint would flip this decision, and is it written down as a revisit trigger? *(01)*
 - What did we decide *not* to do, and did we write it down? *(23)*
+- The error budget is empty: what do we work on now, and who may sign an exception? *(17)*
 
 ---
 

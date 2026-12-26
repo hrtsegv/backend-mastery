@@ -211,7 +211,7 @@ And one trap that belongs to observability itself: **what's missing doesn't stan
 - **Several causes at once.** Large outages rarely have one cause. If your explanation covers 60% of the effect, it's not finished.
 - **Without a comparison, no search.** "The p99 of `stock` is 14 ms." Is that a lot? Without yesterday next to it, nobody can say. Keep the normal state visible.
 - **The tool fails together with the system.** If metrics, login and chat run in the same cluster, they're gone when you need them.
-- **Too many people.** One person leads the search and records what's been ruled out, and the others take on individual questions. How to organize that is part of [Module 17](../17-reliability/index.md).
+- **Too many people.** One person leads the search and records what's been ruled out, and the others take on individual questions. How to organize that is part of [Module 17](../17-reliability/11-incidents.md#who-does-what).
 
 ## Experiment
 

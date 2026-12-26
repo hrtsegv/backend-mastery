@@ -46,7 +46,7 @@ This is also the first project where **correctness under concurrency** is the wh
 - **One mutex over the whole pool** becomes contended at high acquire rates (Module 04's contention profiling will show it); sharding or a lock-free free-list is the next step.
 - **A global wait queue** with many waiters is a thundering-herd risk on release; the channel-based design avoids the worst of it.
 - **Reaping with one timer goroutine** scanning all idle connections is O(n) per tick; at tens of thousands of connections, a heap ordered by deadline is the structure.
-- **No per-destination isolation** means one slow destination can consume the whole pool — the bulkhead problem (Module 17).
+- **No per-destination isolation** means one slow destination can consume the whole pool — the bulkhead problem ([Module 17](../17-reliability/05-breakers-and-bulkheads.md)).
 
 ## How could we evolve it?
 

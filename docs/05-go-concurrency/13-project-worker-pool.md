@@ -29,7 +29,7 @@ Reading about bounded concurrency is not enough, because the hard parts are not 
 - **Durability.** Queued jobs live in memory and are lost when the process dies. That is Module 14's durable job queue ([P2.7](../14-messaging/14-project-job-queue.md)); here, the pool's job is to *report* what it abandons.
 - **Priorities and fairness across tenants.** One FIFO queue. Weighted fair queuing is a [Module 10](../10-scalability/10-admission-control.md) extension.
 - **Adaptive concurrency.** The worker count is fixed at construction. Adjusting it from observed latency ([Module 10](../10-scalability/10-admission-control.md)) is an extension.
-- **Retries.** A failed job is reported, not retried. Retry policy belongs to the caller (Module 17).
+- **Retries.** A failed job is reported, not retried. Retry policy belongs to the caller ([Module 17](../17-reliability/04-timeouts-across-the-graph.md#the-repair-starts-at-the-user)).
 - **Distribution.** One process. Distributing work across machines is Modules 13–14.
 
 ## What assumptions are we making?

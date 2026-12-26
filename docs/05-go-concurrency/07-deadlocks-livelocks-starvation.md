@@ -117,7 +117,7 @@ jittered 0-40 ms   all 50 admitted after     88ms,   145 attempts (2.9 per clien
 
 With a fixed retry interval, the clients stay in lockstep: every 20 ms all remaining clients arrive in the same slot and one gets through. It takes **902 ms and 23 attempts per client** to admit 50 requests the server could have admitted in 50 ms. Randomize the retry delay and the same 50 clients get through in **88 ms with 2.9 attempts each — 10× faster, with 8× less load on the struggling server**.
 
-That is why **jitter is not optional** on any retry, reconnect, or periodic task that many instances run: the external event (an outage, a deploy, a cron schedule) synchronizes them, and only randomness desynchronizes them. It is also why Raft uses randomized election timeouts ([Module 13](../13-consensus-and-coordination/03-raft-elections-and-replication.md)) — without them, candidates split the vote in lockstep forever. Module 17 develops retries fully (exponential backoff, retry budgets); the rule for now is: **never retry on a fixed interval.**
+That is why **jitter is not optional** on any retry, reconnect, or periodic task that many instances run: the external event (an outage, a deploy, a cron schedule) synchronizes them, and only randomness desynchronizes them. It is also why Raft uses randomized election timeouts ([Module 13](../13-consensus-and-coordination/03-raft-elections-and-replication.md)) — without them, candidates split the vote in lockstep forever. [Module 6](../06-go-production/10-client-resilience.md) develops retries fully (exponential backoff, retry budgets), and [Module 17](../17-reliability/04-timeouts-across-the-graph.md) over a whole chain of services; the rule for now is: **never retry on a fixed interval.**
 
 ## Starvation: can a writer starve on `RWMutex`?
 
@@ -142,7 +142,7 @@ reads 43816; writer acquired 681 times; writer wait p50 109µs  p99 1.343ms  max
 - **Timeouts hide deadlocks.** A lock-acquisition timeout that fires turns a hang into intermittent errors that are harder to diagnose. Log every one with a goroutine dump.
 - **The runtime detector gives false confidence.** It works in tests and never in services; do not treat its silence as evidence.
 - **Health checks that do not exercise locks** report a deadlocked process as healthy indefinitely.
-- **Jitter needs a range.** Too narrow and clients stay synchronized; too wide and recovery is slow. Full jitter over the backoff interval (Module 17) is the usual default.
+- **Jitter needs a range.** Too narrow and clients stay synchronized; too wide and recovery is slow. Full jitter over the backoff interval ([Module 6](../06-go-production/10-client-resilience.md)) is the usual default.
 
 ## Experiment
 
@@ -213,4 +213,4 @@ Deadlock questions separate people who can recite the four conditions from peopl
 
 - *System Deadlocks* — E. G. Coffman, M. J. Elphick, A. Shoshani (paper, ACM Computing Surveys, 1971). The four conditions, from the source.
 - *`runtime/proc.go`: `checkdead`* and *`runtime/time.go`: `needsAdd`* — the Go source (source). Thirty lines between them explain every row of the detection table.
-- *Exponential Backoff and Jitter* — Marc Brooker, AWS Architecture Blog (article, 2015). Simulations of exactly this chapter's livelock and the jitter variants; Module 17 builds on it.
+- *Exponential Backoff and Jitter* — Marc Brooker, AWS Architecture Blog (article, 2015). Simulations of exactly this chapter's livelock and the jitter variants; [Module 6](../06-go-production/10-client-resilience.md) builds on it.
