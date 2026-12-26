@@ -46,6 +46,7 @@ go run ./02-operating-systems/vmem           # reserve vs. touch vs. release
 go run ./02-operating-systems/heapvsrss      # GOGC / GOMEMLIMIT vs. what the kernel sees
 go run ./02-operating-systems/fds            # descriptor table, dup, EMFILE
 go run ./02-operating-systems/fdleak         # a body leak exhausting descriptors
+go run ./02-operating-systems/fdleak -rescue # what can still close a leaked connection, 9 s
 go run ./02-operating-systems/c10k -n 5000   # netpoller vs. thread-per-connection
 strace -c -f -o /tmp/st.txt ./httpsrv -n 1000  # after: go build -o httpsrv ./02-operating-systems/httpsrv
 go run ./02-operating-systems/coldwarm       # page cache: cold vs. warm, mincore
@@ -56,3 +57,37 @@ go run ./02-operating-systems/atomicrename   # overwrite-in-place vs. rename
 On Windows, mount the repository from the Windows side (`9p`) only for
 building; do file-I/O experiments in `/tmp` (overlay) or `/scratch` (tmpfs)
 inside the container, never on the mount — its semantics are not Linux's.
+
+## Modules 03 to 06
+
+Each program names its command, flags and requirements in the comment at the top of
+its `main.go`, and the chapter that uses it shows the output. Module 03's `tc netem`
+experiments need the container above with `--cap-add NET_ADMIN`. Two programs contain
+data races on purpose: `04-go-runtime/memlab` and `05-go-concurrency/racelab`.
+
+Two programs belong to the grand checkpoints and **give their answers away**: open them only
+when the checkpoint says so. Both need Linux and no container.
+
+- `03-networking/grandlab` ([Stage 1](../../docs/03-networking/19-grand-checkpoint-stage-1.md)):
+  the incident takes 70 s, `-one` 85 s. `grandlab/hour` calculates the story's timeline.
+- `06-go-production/grandlab` ([Stage 2](../../docs/06-go-production/17-grand-checkpoint-stage-2.md)):
+  60 s, and about 4 GiB of free memory, because the leak is real.
+
+Their tests pass as they are. With `-impl flawed` (Stage 2 also has `-impl pr`) they fail on
+purpose, for example `go test ./06-go-production/grandlab/flight -impl pr`.
+
+## Modules 07 to 14
+
+These have guides of their own, with setup, commands, running times and the recorded
+environment:
+
+- [07 Storage Engines](07-storage-engines/README.md): no server needed.
+- [08 Databases](08-databases/README.md): PostgreSQL, PgBouncer and Cassandra in Docker.
+- [09 Caching](09-caching/README.md): partly Redis, Memcached and PostgreSQL in Docker.
+- [10 Scalability & Load](10-scalability/README.md): mostly simulations, no server needed.
+- [11 Distributed Foundations](11-distributed-foundations/README.md): mostly simulations; one lab uses the PostgreSQL of Module 08.
+- [12 Replication & Consistency](12-replication-and-consistency/README.md): mostly simulations; two labs use PostgreSQL with its replica.
+- [13 Consensus & Coordination](13-consensus-and-coordination/README.md): mostly simulations and complete searches; three labs use etcd or PostgreSQL.
+- [14 Messaging & Event-Driven Systems](14-messaging/README.md): mostly Kafka, NATS, RabbitMQ and PostgreSQL in Docker; four labs need no server.
+
+The simulator of Modules 10 to 14 is in `internal/sim`.
