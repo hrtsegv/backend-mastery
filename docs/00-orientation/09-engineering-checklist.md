@@ -268,10 +268,22 @@ This list grows. Each module adds the questions it teaches you to ask (marked wi
 ## Observability
 
 - How do we know this is working? Which metric, which alert? *(15)*
+- Could we answer a question about one customer, one version or one flag that nobody prepared a chart for? *(15)*
+- What does the service do if the reader of its logs hangs, or the collector is down? *(15)*
 - Can a single request be followed across every service it touches? *(15)*
 - Are network errors kept distinct by class on the dashboard, or collapsed into one "errors" counter? *(03, 14)*
 - What does the dashboard show during the failure modes listed above? *(15, 17)*
-- What is the cardinality of the labels we just added? *(15)*
+- What is the cardinality of the labels we just added? Instances × values × buckets, and again with each deployment. *(15)*
+- Does every known label value exist with 0 from the start, so that the first error is an increase? *(15)*
+- Is there a histogram bound exactly at each promise, and one above the longest timeout? *(15)*
+- Do we measure each call at the caller *and* at the called service? Is the waiting time for connections included? *(15)*
+- Does the trace survive every queue, every goroutine that outlives its request, and every proxy? How would we notice that it doesn't? *(15)*
+- Are errors and slow requests kept by the sampling, and does each kept record say how many it stands for? *(15)*
+- Do we know how many spans and log lines we lose? *(15)*
+- Does the alert describe what customers experience? Does it fire during a total outage *and* during a small leak that lasts for days? *(15)*
+- What happens to each alert when its data is missing? *(15)*
+- Has anybody seen this alert fire, at least in a test? *(15)*
+- What does watching this service cost per month, and who sees the bill? *(15)*
 - Are we watching saturation (run queue, PSI, throttled periods, queue depth, `CLOSE_WAIT`, open descriptors) or only utilization? *(02, 11, 15)*
 - Is there a runbook for the top three alerts? *(17, 21)*
 - Is goroutine count monitored against expected concurrency? A ratio far above it is a leak. *(04, 05)*
@@ -312,7 +324,7 @@ This list grows. Each module adds the questions it teaches you to ask (marked wi
 
 ---
 
-*Sections that will be added as modules are written:* messaging-specific questions (14), testing questions (18), system-design pre-flight (20).
+*Sections that will be added as modules are written:* testing questions (18), system-design pre-flight (20).
 - Did I predict the size of this improvement before making it, and was I right? *(04, 16)*
 - Is this number from one run? What is its variation band, and what machine state produced it? *(04)*
 - Would this benchmark still measure the right thing if the compiler optimized the work away, or if the value never escaped? *(04)*

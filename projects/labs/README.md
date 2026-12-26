@@ -76,7 +76,7 @@ when the checkpoint says so. Both need Linux and no container.
 Their tests pass as they are. With `-impl flawed` (Stage 2 also has `-impl pr`) they fail on
 purpose, for example `go test ./06-go-production/grandlab/flight -impl pr`.
 
-## Modules 07 to 14
+## Modules 07 to 15
 
 These have guides of their own, with setup, commands, running times and the recorded
 environment:
@@ -89,5 +89,6 @@ environment:
 - [12 Replication & Consistency](12-replication-and-consistency/README.md): mostly simulations; two labs use PostgreSQL with its replica.
 - [13 Consensus & Coordination](13-consensus-and-coordination/README.md): mostly simulations and complete searches; three labs use etcd or PostgreSQL.
 - [14 Messaging & Event-Driven Systems](14-messaging/README.md): mostly Kafka, NATS, RabbitMQ and PostgreSQL in Docker; four labs need no server.
+- [15 Observability](15-observability/README.md): Prometheus, OpenTelemetry Collector, Jaeger and Grafana in Docker for three labs; the others need no server. `shoplab` is a small shop with four incidents to search for.
 
 The simulator of Modules 10 to 14 is in `internal/sim`.

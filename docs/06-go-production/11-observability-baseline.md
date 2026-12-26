@@ -149,7 +149,7 @@ The division of labour is worth stating once, because treating them as three for
 
 The thing that makes all three usable together is the **trace id in every log line and on every error path**, which is why the request-scoped logger above is bound in middleware rather than passed around. `slog`'s `...Context` methods exist for exactly this: a handler can pull the span context out and add `trace_id` automatically, and then one id moves between the three systems.
 
-**[Common practice]** OpenTelemetry is the sane default for traces and increasingly for metrics, because it decouples instrumentation from backend. The cost is a non-trivial dependency tree and a collector to operate; a service that only needs metrics is well served by a Prometheus client alone. Module 15 takes up the discipline — sampling strategies, exemplars, SLOs, and what to do with all of this during an incident. This chapter's claim is narrower: **a service that ships without RED-per-outcome, a request-scoped structured log line, and trace propagation is not finished**, and it costs 1.9% of a core to fix.
+**[Common practice]** OpenTelemetry is the sane default for traces and increasingly for metrics, because it decouples instrumentation from backend. The cost is a non-trivial dependency tree and a collector to operate; a service that only needs metrics is well served by a Prometheus client alone. [Module 15](../15-observability/index.md) takes up the discipline — sampling strategies, exemplars, SLOs, and what to do with all of this during an incident. This chapter's claim is narrower: **a service that ships without RED-per-outcome, a request-scoped structured log line, and trace propagation is not finished**, and it costs 1.9% of a core to fix.
 
 ## What breaks this design?
 

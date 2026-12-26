@@ -113,7 +113,7 @@ The goal is that the next incident is read off a dashboard. From every service i
 **Both:**
 - **TCP retransmission rate** (`nstat`) — the path's health, and the leading indicator for Chapter 4's throughput collapse.
 
-Module 15 builds the observability discipline properly; these are the networking-specific signals it should carry, and every one of them corresponds to a failure this module measured.
+[Module 15](../15-observability/index.md) builds the observability discipline properly; these are the networking-specific signals it should carry, and every one of them corresponds to a failure this module measured.
 
 ## Diagnostic scenarios, compressed
 

@@ -1,0 +1,15 @@
+apiVersion: 1
+datasources:
+  - name: Prometheus
+    uid: prometheus
+    type: prometheus
+    url: http://127.0.0.1:59090
+    isDefault: true
+    jsonData:
+      timeInterval: 1s
+      # A click on an example in a chart opens its trace in Jaeger. (Grafana's own data source
+      # for Jaeger asks for /api/services, which Jaeger 2.23 no longer has.)
+      exemplarTraceIdDestinations:
+        - name: trace_id
+          url: http://127.0.0.1:56686/trace/$${__value.raw}
+          urlDisplayLabel: Open in Jaeger

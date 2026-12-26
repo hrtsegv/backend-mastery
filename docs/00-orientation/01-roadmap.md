@@ -291,13 +291,15 @@ Goal: see what a system is doing, diagnose where time goes, make it withstand fa
 Observability as a discipline: what questions must be answerable at 3 a.m.; structured logging (schema, sampling, cost, correlation IDs); metrics (types, cardinality, histograms, RED/USE/golden signals, Prometheus model, PromQL essentials); tracing (spans, context propagation, sampling, OpenTelemetry architecture); OpenTelemetry in Go; dashboards and SLO-based alerting; debugging distributed systems with correlated signals and continuous profiling; observability at scale and its cost.
 
 By the end you should be able to:
-- Instrument a Go service with OpenTelemetry so a request can be followed across services.
+- Instrument a Go service with OpenTelemetry so a request can be followed across services, goroutines and queues, and test that it can.
 - Design a metric set with bounded cardinality and explain what a cardinality explosion costs.
 - Choose histogram buckets and explain what a percentile computed from them means.
-- Write burn-rate alerts from an SLO and explain why symptom-based alerting beats cause-based.
-- Debug a distributed failure from logs, metrics, and traces with a systematic search-narrowing method.
+- Choose between head and tail sampling and calculate with what is left.
+- Write burn-rate alerts from an SLO, test them, and explain why symptom-based alerting beats cause-based.
+- Debug a distributed failure from logs, metrics, traces and profiles with a systematic search-narrowing method.
+- Calculate what observing a system costs, and say which data to give up first.
 
-Projects: instrumentation pass over all prior projects. Checkpoint: find the bug from traces and metrics.
+Projects: [instrumentation pass](../15-observability/11-project-instrumentation-pass.md) over all prior projects from P2.1 on, with a design for P4.1. Checkpoint: slow bookings although every service is fast; five alert rules; a bill.
 
 ### 16 · Performance Engineering — *L*
 

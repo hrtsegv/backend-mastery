@@ -77,10 +77,12 @@ flowchart TB
   M09 --> M20
   M08 --> M11
   M10 --> M11
+  M10 -.-> M15
   M10 --> M16
   M10 --> M17
   M11 --> M12
   M11 --> M14
+  M11 -.-> M15
   M11 --> M17
   M12 --> M13
   M13 --> M14
@@ -111,6 +113,7 @@ flowchart TB
 - **10 → 11:** partitioning, consistent hashing, and backpressure are introduced on a single node's worth of reasoning before they get distributed.
 - **13 → 14:** consumer-group coordination, partition leadership, and the ISR are coordination problems; messaging is placed after consensus for that reason.
 - **15 → 16 → 17 → 18:** see, diagnose, withstand, verify. Observability comes first because the other three consume its signals.
+- **10 ⇢ 15, 11 ⇢ 15:** the incidents of 15 are pools, queues and retries. It uses Little's Law and saturation (10) and retries with unknown outcomes (11) without explaining them again. Its first eight chapters are readable after 06.
 - **19 → 20:** every system-design case study includes a security section; the threat-modeling vocabulary must already exist.
 - **08 ⇢ 09:** a cache is a replica without a protocol. Invalidation (09) uses commits, replica lag and the outbox from 08, and the question "can the database refill the cache?" needs 08's throughput curve.
 

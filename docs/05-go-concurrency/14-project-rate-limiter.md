@@ -48,7 +48,7 @@ This project also packs three of this module's hardest lessons into small code: 
 - A distributed token bucket in Redis with a Lua script (Module 09), and a measurement of the round-trip cost it adds to every request.
 - Adaptive limits driven by downstream latency (Module 10).
 - Hierarchical limits (per key, per tenant, global) with one call.
-- Instrumentation — allowed and rejected rates per key class, wait-time distribution — once Module 15 is reached.
+- Instrumentation — allowed and rejected rates per key class, wait-time distribution — once [Module 15](../15-observability/11-project-instrumentation-pass.md) is reached.
 
 ---
 

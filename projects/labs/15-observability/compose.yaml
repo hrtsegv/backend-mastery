@@ -1,0 +1,74 @@
+# Module 15 labs: an OpenTelemetry Collector, Prometheus, Jaeger and Grafana.
+#
+#   docker compose up -d --wait         start (from this directory)
+#   docker compose down -v              stop and delete all lab data
+#
+# The containers use the network of the host, because Prometheus has to reach programs that
+# you start with "go run". All of them listen on 127.0.0.1 only. (With Docker Desktop, switch
+# on "host networking" in the settings.)
+#
+#   Grafana      http://127.0.0.1:53000     (no login)
+#   Jaeger       http://127.0.0.1:56686
+#   Prometheus   http://127.0.0.1:59090
+#   Collector    127.0.0.1:54317            OTLP over gRPC
+name: bem-observability
+
+services:
+  prometheus:
+    image: prom/prometheus:v3.17.0
+    network_mode: host
+    command:
+      - --config.file=/etc/prometheus/prometheus.yaml
+      - --storage.tsdb.path=/prometheus
+      - --web.listen-address=127.0.0.1:59090
+      - --web.enable-lifecycle
+      - --enable-feature=exemplar-storage
+    volumes:
+      - ./stack/prometheus.yaml:/etc/prometheus/prometheus.yaml:ro
+      - ./stack/rules.yaml:/etc/prometheus/rules.yaml:ro
+      - prometheus:/prometheus
+    healthcheck:
+      test: ["CMD", "promtool", "check", "ready", "--url=http://127.0.0.1:59090"]
+      interval: 2s
+      retries: 30
+
+  jaeger:
+    image: jaegertracing/jaeger:2.23.0
+    network_mode: host
+    command: ["--config", "/etc/jaeger/config.yaml"]
+    volumes:
+      - ./stack/jaeger.yaml:/etc/jaeger/config.yaml:ro
+
+  collector:
+    image: otel/opentelemetry-collector-contrib:0.167.0
+    network_mode: host
+    command: ["--config", "/etc/otelcol/config.yaml"]
+    environment:
+      GOMEMLIMIT: 400MiB
+    volumes:
+      - ./stack/${COLLECTOR_CONFIG:-collector.yaml}:/etc/otelcol/config.yaml:ro
+    depends_on: [jaeger]
+
+  grafana:
+    image: grafana/grafana:13.4.1
+    network_mode: host
+    environment:
+      GF_SERVER_HTTP_ADDR: 127.0.0.1
+      GF_SERVER_HTTP_PORT: 53000
+      GF_AUTH_ANONYMOUS_ENABLED: "true"
+      GF_AUTH_ANONYMOUS_ORG_ROLE: Admin
+      GF_AUTH_DISABLE_LOGIN_FORM: "true"
+      GF_ANALYTICS_REPORTING_ENABLED: "false"
+      GF_ANALYTICS_CHECK_FOR_UPDATES: "false"
+      GF_ANALYTICS_CHECK_FOR_PLUGIN_UPDATES: "false"
+      GF_PLUGINS_PREINSTALL_DISABLED: "true"
+    volumes:
+      - ./stack/grafana/datasources:/etc/grafana/provisioning/datasources:ro
+      - ./stack/grafana/dashboards:/etc/grafana/provisioning/dashboards:ro
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://127.0.0.1:53000/api/health || curl -sf http://127.0.0.1:53000/api/health"]
+      interval: 3s
+      retries: 40
+
+volumes:
+  prometheus:

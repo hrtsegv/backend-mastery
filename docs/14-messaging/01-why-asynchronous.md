@@ -51,7 +51,7 @@ Note that payment and stock are still calls. The question isn't "synchronous or 
 
 **Everything can come twice.** That was [Module 11](../11-distributed-foundations/05-delivery-semantics.md). With a queue, it isn't an exception, but part of the contract.
 
-**The stack trace is gone.** The reason for an error lies in a different process, on a different day. Without an ID that travels along through all messages, nobody can put the pieces together ([Module 15](../15-observability/index.md)).
+**The stack trace is gone.** The reason for an error lies in a different process, on a different day. Without an ID that travels along through all messages, nobody can put the pieces together ([Module 15](../15-observability/05-tracing.md#through-a-queue-parent-or-link)).
 
 And there is a new system that everything depends on: the broker. It's now the one part that must never be down.
 

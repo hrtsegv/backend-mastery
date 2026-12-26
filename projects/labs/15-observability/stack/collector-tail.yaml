@@ -1,0 +1,30 @@
+# Like collector.yaml, but decides at the end which traces to keep:
+#
+#   COLLECTOR_CONFIG=collector-tail.yaml docker compose up -d --wait
+receivers:
+  otlp:
+    protocols:
+      grpc: { endpoint: 127.0.0.1:54317 }
+processors:
+  memory_limiter: { check_interval: 1s, limit_mib: 300, spike_limit_mib: 60 }
+  tail_sampling:
+    decision_wait: 5s
+    num_traces: 20000
+    policies:
+      - { name: errors, type: status_code, status_code: { status_codes: [ERROR] } }
+      - { name: slow, type: latency, latency: { threshold_ms: 500 } }
+      - { name: some-of-the-rest, type: probabilistic, probabilistic: { sampling_percentage: 1 } }
+exporters:
+  otlp_grpc/jaeger:
+    endpoint: 127.0.0.1:54327
+    tls: { insecure: true }
+service:
+  pipelines:
+    traces:
+      receivers: [otlp]
+      processors: [memory_limiter, tail_sampling]
+      exporters: [otlp_grpc/jaeger]
+  telemetry:
+    metrics:
+      readers:
+        - pull: { exporter: { prometheus: { host: 127.0.0.1, port: 58888 } } }

@@ -1,0 +1,28 @@
+# The labs last a minute, so everything is faster than usual here. Common are 15 to 60 s.
+global:
+  scrape_interval: 1s
+  scrape_timeout: 900ms
+  evaluation_interval: 1s
+  scrape_native_histograms: true
+  always_scrape_classic_histograms: true
+
+rule_files: [/etc/prometheus/rules.yaml]
+
+scrape_configs:
+  - job_name: prometheus
+    static_configs: [{ targets: ["127.0.0.1:59090"] }]
+  - job_name: collector
+    static_configs: [{ targets: ["127.0.0.1:58888"] }]
+  # Programs that you start by hand. They are "down" as long as they do not run.
+  - job_name: countlab
+    static_configs: [{ targets: ["127.0.0.1:52111", "127.0.0.1:52112"] }]
+  - job_name: cardinality
+    scrape_interval: 5s
+    scrape_timeout: 5s
+    static_configs: [{ targets: ["127.0.0.1:52120"] }]
+  - job_name: limited
+    sample_limit: 1000
+    static_configs: [{ targets: ["127.0.0.1:52121"] }]
+  - job_name: shop
+    static_configs:
+      - targets: ["127.0.0.1:52201", "127.0.0.1:52202", "127.0.0.1:52203", "127.0.0.1:52204", "127.0.0.1:52205", "127.0.0.1:52206"]

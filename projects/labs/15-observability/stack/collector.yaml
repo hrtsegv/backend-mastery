@@ -1,0 +1,22 @@
+# Receives spans from the labs and passes all of them on to Jaeger.
+receivers:
+  otlp:
+    protocols:
+      grpc: { endpoint: 127.0.0.1:54317 }
+processors:
+  memory_limiter: { check_interval: 1s, limit_mib: 300, spike_limit_mib: 60 }
+exporters:
+  otlp_grpc/jaeger:
+    endpoint: 127.0.0.1:54327
+    tls: { insecure: true }
+    sending_queue: { batch: { flush_timeout: 500ms, min_size: 1000 } }
+service:
+  pipelines:
+    traces:
+      receivers: [otlp]
+      processors: [memory_limiter]
+      exporters: [otlp_grpc/jaeger]
+  telemetry:
+    metrics:
+      readers:
+        - pull: { exporter: { prometheus: { host: 127.0.0.1, port: 58888 } } }

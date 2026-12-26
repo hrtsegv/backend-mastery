@@ -50,7 +50,7 @@ Reading about bounded concurrency is not enough, because the hard parts are not 
 - Per-worker queues with work stealing (Module 04's scheduler, applied to your own code).
 - Adaptive worker count from latency (Module 10's concurrency limits).
 - A durable backend for the queue ([P2.7](../14-messaging/14-project-job-queue.md), Module 14).
-- Instrumentation — queue depth, wait time, run time, rejections — once Module 15 is reached.
+- Instrumentation — queue depth, wait time, run time, rejections — once [Module 15](../15-observability/11-project-instrumentation-pass.md) is reached.
 - Per-key ordering by partitioning (Chapter 4), so ordered pipelines need no reorder window.
 
 ---

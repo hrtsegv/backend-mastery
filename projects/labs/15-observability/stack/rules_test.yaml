@@ -1,0 +1,54 @@
+# Unit tests for rules.yaml. Each test invents the counters of the gateway, one value per
+# minute: 'a+bxn' starts at a and adds b, n times.
+rule_files: [rules.yaml]
+evaluation_interval: 1m
+
+tests:
+  - name: 2% errors. The page comes when 2% of the budget are gone, after 43 minutes
+    interval: 1m
+    input_series:
+      - series: 'shop_request_duration_seconds_count{route="POST /buy",outcome="ok"}'
+        values: '0+6000x120 720000+5880x120'
+      - series: 'shop_request_duration_seconds_count{route="POST /buy",outcome="error"}'
+        values: '0+0x120 0+120x120'
+    alert_rule_test:
+      - { eval_time: 2h, alertname: ShopErrorBudgetFast, exp_alerts: [] }
+      - { eval_time: 2h40m, alertname: ShopErrorBudgetFast, exp_alerts: [] }
+      - eval_time: 2h50m
+        alertname: ShopErrorBudgetFast
+        exp_alerts:
+          - exp_labels: { severity: page }
+            exp_annotations:
+              summary: "Orders fail: 1.662% in the last hours. At this rate, the budget of the month is gone in days"
+              runbook: "https://runbooks.example/shop/orders-fail"
+
+  # The seven hours before matter. With only two, the window of 6 h is in truth one of 2 h, the
+  # bad minute counts three times as much, and the alert is still active. So expect it to be
+  # nervous for some hours after a new metric appears.
+  - name: Everything fails for one minute. Ten minutes later, it is quiet again
+    interval: 1m
+    input_series:
+      - series: 'shop_request_duration_seconds_count{route="POST /buy",outcome="ok"}'
+        values: '0+6000x420 2520000 2526000+6000x60'
+      - series: 'shop_request_duration_seconds_count{route="POST /buy",outcome="error"}'
+        values: '0+0x420 6000 6000+0x60'
+    alert_rule_test:
+      - { eval_time: 7h11m, alertname: ShopErrorBudgetFast, exp_alerts: [] }
+
+  - name: The gateway sends nothing any more
+    interval: 1m
+    input_series:
+      - series: 'shop_request_duration_seconds_count{route="POST /buy",outcome="ok"}'
+        values: '0+6000x60 stale'
+      - series: 'shop_request_duration_seconds_count{route="POST /buy",outcome="error"}'
+        values: '0+0x60 stale'
+    alert_rule_test:
+      - { eval_time: 62m, alertname: ShopNoData, exp_alerts: [] }
+      - { eval_time: 75m, alertname: ShopErrorBudgetFast, exp_alerts: [] }
+      - eval_time: 75m
+        alertname: ShopNoData
+        exp_alerts:
+          - exp_labels: { severity: page }
+            exp_annotations:
+              summary: "Nobody knows whether orders succeed: there is no data from the gateway"
+              runbook: "https://runbooks.example/shop/no-data"

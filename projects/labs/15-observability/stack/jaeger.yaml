@@ -1,0 +1,25 @@
+# Jaeger 2 is an OpenTelemetry Collector with a storage and a user interface. This is the
+# usual all-in-one configuration with other ports, on 127.0.0.1 only. Traces are kept in memory.
+service:
+  extensions: [jaeger_storage, jaeger_query]
+  pipelines:
+    traces:
+      receivers: [otlp]
+      exporters: [jaeger_storage_exporter]
+  telemetry:
+    metrics:
+      level: none
+extensions:
+  jaeger_query:
+    storage: { traces: main }
+    http: { endpoint: 127.0.0.1:56686 }
+    grpc: { endpoint: 127.0.0.1:56685 }
+  jaeger_storage:
+    backends:
+      main: { memory: { max_traces: 100000 } }
+receivers:
+  otlp:
+    protocols:
+      grpc: { endpoint: 127.0.0.1:54327 }
+exporters:
+  jaeger_storage_exporter: { trace_storage: main }

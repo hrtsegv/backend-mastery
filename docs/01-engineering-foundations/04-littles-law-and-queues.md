@@ -194,7 +194,7 @@ When λ exceeds capacity — the campaign in the prediction — the queue grows 
 - **"80% is a rule of thumb someone made up."** It is where 1/(1−ρ) = 5 and where the tail passes 20× the service time; it is also roughly where a one-third capacity loss (a zone) pushes you past 100%. It is derived, not decreed.
 - **"Doubling the servers halves latency."** Doubling capacity halves ρ. From ρ = 0.9 to 0.45, mean response goes from 10× S to 1.8× S — better than half. From ρ = 0.3 to 0.15, it goes from 1.4× to 1.2× — nearly nothing. Where you are on the curve determines what capacity buys.
 - **"A queue smooths out load."** A queue absorbs *transient* bursts by trading latency for throughput. Sustained ρ ≥ 1 is not smoothed; it is deferred, and it must still be paid.
-- **"Utilization is 50%, so we have 2× headroom."** A one-minute average of 50% can contain ten seconds at 100%. Utilization must be measured at a resolution close to the latency you care about; Module 15 discusses how.
+- **"Utilization is 50%, so we have 2× headroom."** A one-minute average of 50% can contain ten seconds at 100%. Utilization must be measured at a resolution close to the latency you care about; [Module 15](../15-observability/03-metrics-and-cardinality.md#2-between-two-scrapes) shows what a gauge misses and what to count instead.
 
 ## Exercises
 

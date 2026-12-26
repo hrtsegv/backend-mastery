@@ -45,7 +45,7 @@ Good libraries exist, and in production you should use one. You build your own i
 ## How could we evolve it?
 
 - As the local tier in front of the distributed cache (**P2.5**).
-- With metrics for a dashboard (Module 15), and as an object of study in the performance pass (Module 16).
+- With metrics for a dashboard ([Module 15](../15-observability/03-metrics-and-cardinality.md)), and as an object of study in the performance pass (Module 16).
 
 ---
 

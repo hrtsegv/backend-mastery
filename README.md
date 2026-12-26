@@ -45,8 +45,8 @@ notes/         private notes (git-ignored)
 
 ## Status
 
-Orientation is reviewed; Modules 01–14 are drafted with runnable labs and checkpoints,
+Orientation is reviewed; Modules 01–15 are drafted with runnable labs and checkpoints,
 and Stages 1 and 2 with their grand checkpoints.
-Standalone projects are learner scaffolds. The next planned module is 15 · Observability,
+Standalone projects are learner scaffolds. The next planned module is 16 · Performance Engineering,
 and the grand checkpoints of Stages 3 and 4 are due.
 See [authoring/STATUS.md](authoring/STATUS.md) for current status and next work.

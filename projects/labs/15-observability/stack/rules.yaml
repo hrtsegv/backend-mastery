@@ -1,0 +1,58 @@
+# Rules for the labs. This checks them, with invented data and in seconds:
+#
+#   docker run --rm -v ./stack:/rules --entrypoint promtool prom/prometheus:v3.17.0 test rules /rules/rules_test.yaml
+groups:
+  - name: countlab
+    rules:
+      # FLAWED: do not copy. Adds counters first, so that a later rate() cannot see the restart
+      # of one instance any more.
+      - record: job:lab_requests:sum
+        expr: sum(lab_requests_total)
+
+  # The promise: 99.9% of all orders at the gateway succeed, within 30 days.
+  - name: shop-slo
+    interval: 15s
+    rules:
+      - record: shop:buy_errors:ratio_rate5m
+        expr: |
+          sum(rate(shop_request_duration_seconds_count{route="POST /buy",outcome="error"}[5m]))
+          / sum(rate(shop_request_duration_seconds_count{route="POST /buy"}[5m]))
+      - record: shop:buy_errors:ratio_rate30m
+        expr: |
+          sum(rate(shop_request_duration_seconds_count{route="POST /buy",outcome="error"}[30m]))
+          / sum(rate(shop_request_duration_seconds_count{route="POST /buy"}[30m]))
+      - record: shop:buy_errors:ratio_rate1h
+        expr: |
+          sum(rate(shop_request_duration_seconds_count{route="POST /buy",outcome="error"}[1h]))
+          / sum(rate(shop_request_duration_seconds_count{route="POST /buy"}[1h]))
+      - record: shop:buy_errors:ratio_rate6h
+        expr: |
+          sum(rate(shop_request_duration_seconds_count{route="POST /buy",outcome="error"}[6h]))
+          / sum(rate(shop_request_duration_seconds_count{route="POST /buy"}[6h]))
+      - record: shop:buy_errors:ratio_rate3d
+        expr: |
+          sum(rate(shop_request_duration_seconds_count{route="POST /buy",outcome="error"}[3d]))
+          / sum(rate(shop_request_duration_seconds_count{route="POST /buy"}[3d]))
+      - alert: ShopErrorBudgetFast
+        expr: |
+          (shop:buy_errors:ratio_rate1h > 14.4 * 0.001 and shop:buy_errors:ratio_rate5m > 14.4 * 0.001)
+          or
+          (shop:buy_errors:ratio_rate6h > 6 * 0.001 and shop:buy_errors:ratio_rate30m > 6 * 0.001)
+        labels: { severity: page }
+        annotations:
+          summary: "Orders fail: {{ $value | humanizePercentage }} in the last hours. At this rate, the budget of the month is gone in days"
+          runbook: "https://runbooks.example/shop/orders-fail"
+      - alert: ShopErrorBudgetSlow
+        expr: shop:buy_errors:ratio_rate3d > 0.001 and shop:buy_errors:ratio_rate6h > 0.001
+        labels: { severity: ticket }
+        annotations:
+          summary: "Orders fail a little, but for days: {{ $value | humanizePercentage }}"
+          runbook: "https://runbooks.example/shop/orders-fail"
+      # Without data, the rules above are silent. So the silence needs a rule of its own.
+      - alert: ShopNoData
+        expr: absent(shop:buy_errors:ratio_rate5m)
+        for: 5m
+        labels: { severity: page }
+        annotations:
+          summary: "Nobody knows whether orders succeed: there is no data from the gateway"
+          runbook: "https://runbooks.example/shop/no-data"

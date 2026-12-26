@@ -97,7 +97,7 @@ The averaged p99s overestimate the fleet p99 by 40% here; with a different mix t
 
 The same trap in time: averaging per-minute p99s over an hour does not give the hourly p99. A two-minute incident with a 5 s p99 is diluted into fifty-eight quiet minutes and disappears.
 
-The way out is to **never store percentiles; store distributions.** Histograms with fixed buckets (Prometheus classic histograms) can be summed across instances and over time, then queried for any percentile at read time. Mergeable sketches (HDR histogram, t-digest, DDSketch) do the same with bounded error and less space. Module 15 covers choosing buckets — with one caveat worth knowing now: a percentile computed from buckets is only known to lie *within* a bucket. Prometheus's `histogram_quantile` interpolates linearly inside the bucket (**[Implementation detail]**), so a p99 that falls in the 100–250 ms bucket may be reported as any value in that range; put bucket boundaries at the latencies your SLOs care about, or use native (exponential) histograms.
+The way out is to **never store percentiles; store distributions.** Histograms with fixed buckets (Prometheus classic histograms) can be summed across instances and over time, then queried for any percentile at read time. Mergeable sketches (HDR histogram, t-digest, DDSketch) do the same with bounded error and less space. [Module 15](../15-observability/04-histograms.md) covers choosing buckets — with one caveat worth knowing now: a percentile computed from buckets is only known to lie *within* a bucket. Prometheus's `histogram_quantile` interpolates linearly inside the bucket (**[Implementation detail]**), so a p99 that falls in the 100–250 ms bucket may be reported as any value in that range; put bucket boundaries at the latencies your SLOs care about, or use native (exponential) histograms.
 
 A final trap, for later: load generators that wait for a slow response before sending the next request *under-sample the slow period* — while the server is stalled, no new requests are issued, so the stall is recorded once instead of many times. The measured percentiles are optimistic, sometimes wildly. This is **coordinated omission**, and Module 16 shows how to load-test without it.
 
@@ -111,7 +111,7 @@ The tail is not noise. It has causes, and each has a signature and a module:
 | Garbage-collection pauses | periodic p99 spikes; correlates with allocation rate | Module 04 |
 | Lock contention | p99 rises with concurrency, not load; block-profile shows it | Modules 04, 05, 16 |
 | Cache misses (in-process, distributed, database buffer) | bimodal distribution; miss rate predicts tail | Modules 08, 09 |
-| Rare code paths | bimodal; specific inputs; trace shows a different span tree | Module 15 |
+| Rare code paths | bimodal; specific inputs; trace shows a different span tree | [Module 15](../15-observability/05-tracing.md) |
 | Retries and timeouts | tail at multiples of the timeout; p99 ≈ timeout | Modules 06, 17 |
 | TCP retransmission | spikes at ~200 ms or more (minimum retransmission timeouts) | Module 03 |
 | Scheduler and CPU throttling | periodic stalls under container CPU limits | Modules 02, 04 |
@@ -164,7 +164,7 @@ Before changing anything, predict; then:
 
 ## Interview perspective
 
-Interviewers probe distributions to see whether you design for users or for dashboards. Strong answers use percentiles by default, apply the fan-out formula when a design has parallel calls ("with 20 backends we need each one's p99.9 under the budget"), and know that percentiles must be computed from merged histograms. Weak answers say "we'll monitor average latency" or set a per-backend p99 equal to the end-to-end target. Follow-ups: "how would you reduce the tail?" (hedging, reducing fan-out, bounding queues, fixing variance at the source), "what do you alert on?" (percentiles from histograms; burn rates in Module 15), and "what's wrong with this load test?" (coordinated omission, closed-loop generators).
+Interviewers probe distributions to see whether you design for users or for dashboards. Strong answers use percentiles by default, apply the fan-out formula when a design has parallel calls ("with 20 backends we need each one's p99.9 under the budget"), and know that percentiles must be computed from merged histograms. Weak answers say "we'll monitor average latency" or set a per-backend p99 equal to the end-to-end target. Follow-ups: "how would you reduce the tail?" (hedging, reducing fan-out, bounding queues, fixing variance at the source), "what do you alert on?" (percentiles from histograms; burn rates in [Module 15](../15-observability/08-slo-alerting.md)), and "what's wrong with this load test?" (coordinated omission, closed-loop generators).
 
 ## Solution to the prediction
 
@@ -182,4 +182,4 @@ Interviewers probe distributions to see whether you design for users or for dash
 
 - *The Tail at Scale* — Jeffrey Dean and Luiz André Barroso, Communications of the ACM (paper, 2013). The definitive short paper on fan-out amplification and the techniques that tame it (hedged and tied requests, micro-partitions, selective replication). Read it now; Module 16 revisits it.
 - *How NOT to Measure Latency* — Gil Tene (talk, various years; slides and video online). Coordinated omission, why percentile "averages" are meaningless, and the origin of HdrHistogram. Abrasive and correct.
-- *Metrics, tracing, and logging* and the histogram sections of the Prometheus documentation (docs). How classic and native histograms represent distributions and what `histogram_quantile` actually computes; needed for Module 15.
+- *Metrics, tracing, and logging* and the histogram sections of the Prometheus documentation (docs). How classic and native histograms represent distributions and what `histogram_quantile` actually computes; needed for [Module 15](../15-observability/04-histograms.md).

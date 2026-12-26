@@ -40,8 +40,8 @@ components; it is a proposal, not an existing service.
 
 ## State at exploration
 
-Orientation is reviewed. Modules 01–14 are fully drafted with checkpoints and
-self-review notes, awaiting learner review; Modules 15–23 have landing pages
+Orientation is reviewed. Modules 01–15 are fully drafted with checkpoints and
+self-review notes, awaiting learner review; Modules 16–23 have landing pages
 only. The grand checkpoints of [Stage 1](../docs/03-networking/19-grand-checkpoint-stage-1.md)
 and [Stage 2](../docs/06-go-production/17-grand-checkpoint-stage-2.md) are drafted; those of
 Stages 3 and 4 are due and not written, and the graduation assessments are defined.
@@ -63,6 +63,7 @@ Use STATUS for subsequent changes.
 | [12 Replication & Consistency](../docs/12-replication-and-consistency/index.md) | Failover losses and W + F > N, session guarantees, models as sets of histories, Porcupine, isolation vs. consistency, quorums and ABD, CRDTs, repeated fencing tokens, newest term vs. longest log, regions, escrow. `projects/labs/12-replication-and-consistency/` (`jepsenlab` and `forklab` need PostgreSQL with its replica); P3.1 specified. |
 | [13 Consensus & Coordination](../docs/13-consensus-and-coordination/index.md) | The consensus problem, Paxos, Raft (elections, safety, snapshots, members, reads), etcd in production, 2PC and Percolator, sagas, locks with fencing on writes and reads, single writers, exactly-once effects. `projects/labs/13-consensus-and-coordination/` (`etcdlab`, `locklab` and `preparelab` need its own `compose.yaml`); P3.2–P3.4 specified. |
 | [14 Messaging & Event-Driven Systems](../docs/14-messaging/index.md) | Kafka 4.4 in depth (files, ISR, idempotence and transactions, groups, rebalancing), compared with RabbitMQ, NATS and SQS; retries versus order, lag, outbox and CDC, event sourcing, schemas, event time. `projects/labs/14-messaging/` (nine of 13 labs need its own `compose.yaml`); P2.7 and P3.5 specified. |
+| [15 Observability](../docs/15-observability/index.md) | Wide events, logging that blocks, Prometheus counters and cardinality, classic and native histograms, traces and links, head and tail sampling, the OpenTelemetry SDK's silent losses, burn-rate alerts with tests, a debugging method with four incidents, flight recorder, cost. `projects/labs/15-observability/` (`countlab`, `cardlab` and `shoplab` need its own `compose.yaml`); the instrumentation pass is specified. |
 
 Standalone modules currently contain just `README.md` and `go.mod`, except `projects/raft`, which
 also has the finished test bench `raftsim` (no Raft in it):
@@ -95,8 +96,8 @@ race-clean tests, and failure injection; small chapter labs have a different bar
 ## Next curriculum entry point
 
 When asked to continue authoring, STATUS points to two things: the grand checkpoints of
-Stages 3 and 4, and [15 Observability](../docs/15-observability/index.md), whose 9-entry
-chapter plan is tentative and which has no project of its own but an instrumentation pass
+Stages 3 and 4, and [16 Performance Engineering](../docs/16-performance/index.md), whose
+12-entry chapter plan is tentative and which has no project of its own but a performance pass
 over the earlier ones.
 
 Read targeted prerequisites rather than all previous modules:
@@ -107,10 +108,13 @@ Read targeted prerequisites rather than all previous modules:
   module checkpoints of 07 to 10 (Stage 3) or 11 to 14 (Stage 4), whose incidents they must
   not repeat. Stage 4's theme includes duplicate charges and a rebalance, which the
   [Module 14 checkpoint](../docs/14-messaging/16-checkpoint.md) treats too: choose other causes.
-- For Module 15: Module 06's chapter on observability in a Go service and its lab,
-  [14/09](../docs/14-messaging/09-lag-and-backpressure.md) (lag as time),
-  [10/03](../docs/10-scalability/03-bottleneck-analysis.md) (USE) and Module 01 on latency
-  distributions. Do not teach those again.
+- For Module 16: [04/11](../docs/04-go-runtime/11-measurement-toolkit.md) (benchmarks, profiles,
+  execution trace), [01/05](../docs/01-engineering-foundations/05-latency-is-a-distribution.md)
+  (fan-out, coordinated omission), [10/03](../docs/10-scalability/03-bottleneck-analysis.md) (USE),
+  and from Module 15 [histograms](../docs/15-observability/04-histograms.md) and
+  [debugging](../docs/15-observability/09-debugging-distributed-systems.md) (flight recorder,
+  profiles with labels). Do not teach those again. The incidents of Module 15 (a gap from a lock,
+  N+1 calls, hidden retries, a slow mailer, a pool occupied by slow readers) are used up.
 
 ## Verification and environment pitfalls
 
@@ -146,6 +150,11 @@ The Ryzen laptop also pauses *all* programs for about 23 ms every 7 to 8 seconds
 on mains power while charging; cause unknown). It ruins the maximum of a run, and the
 p99 of a run of a few seconds. Add a control that does not touch the server under test,
 as `09-caching/redislab` does, before explaining an outlier.
+
+The labs' OpenTelemetry libraries stay at 1.47 and gRPC at 1.84, because chapters of Modules 06
+and 15 quote measurements and defaults of these versions. `go get ...@latest` for one of them
+raises all: choose the matching release instead. Grafana 13.4's data source for Jaeger asks for
+`/api/services`, which Jaeger 2.23 answers with 404; the dashboard links to Jaeger directly.
 
 Labs that listen on a port need one below 32768. With a port from the ephemeral range,
 a client that keeps dialing while the server is down can be connected to itself over

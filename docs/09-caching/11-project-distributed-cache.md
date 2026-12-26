@@ -47,7 +47,7 @@ Memcached leaves these questions to the client. Redis Cluster answers them in th
 
 - Failure detection from **P2.6** replaces the list that is maintained by hand.
 - Consensus ([Module 13](../13-consensus-and-coordination/01-the-consensus-problem.md)) gives the list one order that all accept.
-- Metrics and traces across client and server (Module 15).
+- Metrics and traces across client and server ([Module 15](../15-observability/11-project-instrumentation-pass.md)).
 
 ---
 

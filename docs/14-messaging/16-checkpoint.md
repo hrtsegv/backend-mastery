@@ -404,4 +404,4 @@ Compare your written answers, not what you remember thinking.
 
 Record your results and weak areas in the [knowledge map](../00-orientation/08-knowledge-map.md), and add missed questions to the [engineering checklist](../00-orientation/09-engineering-checklist.md). Then build [P2.7](./14-project-job-queue.md) and [P3.5](./15-project-event-processing.md). The first shows how much you can do without a broker, and the second why streams are worth their effort.
 
-This was the last module of Stage 4. You can now build systems whose parts fail independently and still arrive at a correct result. In Part B, though, it took five logs, a dump of a topic and a comparison by hand to understand seven orders. Seeing such things *while* they happen is the subject of Module 15.
+This was the last module of Stage 4. You can now build systems whose parts fail independently and still arrive at a correct result. In Part B, though, it took five logs, a dump of a topic and a comparison by hand to understand seven orders. Seeing such things *while* they happen is the subject of [Module 15](../15-observability/index.md).
