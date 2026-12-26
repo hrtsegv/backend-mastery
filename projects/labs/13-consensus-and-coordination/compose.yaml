@@ -1,0 +1,77 @@
+# Module 13 lab: a cluster of three etcd servers, and a PostgreSQL that allows prepared
+# transactions. Everything listens on 127.0.0.1 only, and the password is not a secret.
+#
+#   docker compose up -d --wait         start (from this directory)
+#   docker compose down -v              stop and delete all lab data
+name: bem-consensus
+
+x-etcd: &etcd
+  image: quay.io/coreos/etcd:v3.7.5
+  healthcheck:
+    test: ["CMD", "etcdctl", "endpoint", "health"]
+    interval: 1s
+    retries: 60
+
+services:
+  e1:
+    <<: *etcd
+    ports: ["127.0.0.1:52379:2379"]
+    volumes: ["e1:/data"]
+    command:
+      - etcd
+      - --name=e1
+      - --data-dir=/data
+      - --listen-client-urls=http://0.0.0.0:2379
+      - --advertise-client-urls=http://127.0.0.1:52379
+      - --listen-peer-urls=http://0.0.0.0:2380
+      - --initial-advertise-peer-urls=http://e1:2380
+      - --initial-cluster=e1=http://e1:2380,e2=http://e2:2380,e3=http://e3:2380
+      - --log-level=warn
+  e2:
+    <<: *etcd
+    ports: ["127.0.0.1:52380:2379"]
+    volumes: ["e2:/data"]
+    command:
+      - etcd
+      - --name=e2
+      - --data-dir=/data
+      - --listen-client-urls=http://0.0.0.0:2379
+      - --advertise-client-urls=http://127.0.0.1:52380
+      - --listen-peer-urls=http://0.0.0.0:2380
+      - --initial-advertise-peer-urls=http://e2:2380
+      - --initial-cluster=e1=http://e1:2380,e2=http://e2:2380,e3=http://e3:2380
+      - --log-level=warn
+  e3:
+    <<: *etcd
+    ports: ["127.0.0.1:52381:2379"]
+    volumes: ["e3:/data"]
+    command:
+      - etcd
+      - --name=e3
+      - --data-dir=/data
+      - --listen-client-urls=http://0.0.0.0:2379
+      - --advertise-client-urls=http://127.0.0.1:52381
+      - --listen-peer-urls=http://0.0.0.0:2380
+      - --initial-advertise-peer-urls=http://e3:2380
+      - --initial-cluster=e1=http://e1:2380,e2=http://e2:2380,e3=http://e3:2380
+      - --log-level=warn
+
+  # Chapter 8. By default, PostgreSQL refuses PREPARE TRANSACTION (the maximum is 0).
+  postgres:
+    image: postgres:18.7
+    environment:
+      POSTGRES_PASSWORD: lab
+      POSTGRES_DB: orders
+    ports: ["127.0.0.1:55434:5432"]
+    volumes: ["pg:/var/lib/postgresql"]
+    command: ["postgres", "-cmax_prepared_transactions=20"]
+    healthcheck:
+      test: ["CMD", "pg_isready", "-h", "127.0.0.1", "-U", "postgres", "-d", "orders"]
+      interval: 1s
+      retries: 60
+
+volumes:
+  e1:
+  e2:
+  e3:
+  pg:
