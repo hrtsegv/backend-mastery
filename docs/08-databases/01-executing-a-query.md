@@ -135,7 +135,7 @@ cd projects/labs/08-databases && docker compose up -d --wait primary && cd ..
 go run ./08-databases/querypath        # about 20 seconds
 ```
 
-Measured with Go 1.26.6, pgx 5.13 and PostgreSQL 18.7 in Docker on a Ryzen 7 5800U, Linux 6.8, with a WDC SN530 SSD. The connection goes over TCP to `localhost` and through Docker's proxy, which adds something to every round trip.
+Measured with Go 1.26.6, pgx 5.13 and PostgreSQL 18.7 in Docker on a Ryzen 7 5800U, Linux 6.8, with a WDC SN530 SSD. The connection goes over TCP to `localhost` and through Docker's proxy, which adds something to every round trip. The laptop ran on battery. On mains power, the lookup took 71 µs, 11 of them for the execution. That is 15% instead of 7%, and still mostly a round trip ([comparison](./index.md#experiments)).
 
 To see the effect of a real network, add a delay to the loopback device and run the lab again. Predict each table first:
 

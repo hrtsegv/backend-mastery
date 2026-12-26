@@ -94,4 +94,7 @@ buffers).
 - Primary and replica share one CPU and one SSD, and have no real network between
   them. Orders of magnitude and rankings carry over to other systems. Absolute
   numbers do not.
+- The laptop ran mostly on battery. The module's landing page compares the main
+  results with a second series on mains power: faster, some different factors, and
+  the same conclusions.
 - Run one measurement at a time.

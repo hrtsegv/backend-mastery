@@ -67,9 +67,20 @@ This module uses a real PostgreSQL 18.7 with a replica and PgBouncer, started wi
 
 **Why PostgreSQL 18 and not 19?** Version 19 was released in November 2026. Version 18 has had a year of fixes, is what most managed services run, and matches the documentation that Module 07 cites. Claims that depend on the version name it. Measurements were made with Go 1.26.6 on Ubuntu 24.04, Linux 6.8.0-155, a Ryzen 7 5800U and a WDC PC SN530 SSD, with the database in Docker on the same machine.
 
+**The laptop ran mostly on battery.** A second series on mains power was faster and led to the same conclusions, but some factors changed. Most affected is whatever consists of many round trips:
+
+| | In the chapters | On mains power |
+|---|---:|---:|
+| Lookup by primary key: total, and execution alone | 301 µs, 22 µs | 71 µs, 11 µs |
+| 1,000 inserts: a commit for each, one transaction, one statement | 849, 331, 5.3 ms | 581, 63, 2.9 ms |
+| Commits per second with 1 and 16 clients | 1,235 and 12,695 | 1,702 and 17,587 |
+| Jobs per second with 32 workers: `FOR UPDATE`, `SKIP LOCKED` | 252 and 5,779 | 341 and 8,035 |
+| Opening a connection, and `SELECT 1` on an open one | 11.1 and 0.34 ms | 4.4 and 0.05 ms |
+| Reads per second with 64 and 256 connections | 237,729 and 129,963 | 244,035 and 155,996 |
+
 ## Projects
 
-No new project. The durable job queue (**P2.7**, Module 14) has a PostgreSQL implementation that builds on [Chapter 7](./07-locking.md), and the capstone uses a transactional outbox.
+No new project. The durable job queue ([**P2.7**](../14-messaging/14-project-job-queue.md), Module 14) has a PostgreSQL implementation that builds on [Chapter 7](./07-locking.md), and the capstone uses a transactional outbox.
 
 ## Source expedition
 
