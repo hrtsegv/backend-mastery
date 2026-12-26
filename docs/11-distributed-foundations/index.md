@@ -5,7 +5,7 @@ description: What changes when there is more than one machine — partial failur
 
 # 11 · Distributed Systems Foundations
 
-<span class="status status--planned">planned</span> · Stage 4 · Size M · Prerequisites: [03](../03-networking/index.md), [10](../10-scalability/index.md)
+<span class="status status--draft">draft</span> · Stage 4 · Size M · Prerequisites: [03](../03-networking/index.md), [08](../08-databases/index.md), [10](../10-scalability/index.md)
 
 ## Why this module exists
 
@@ -28,32 +28,62 @@ Distributed systems are not "systems with more machines"; they are systems where
 - State CAP precisely (and what it does not say), explain PACELC, and place real systems on the trade-off map.
 - Apply the end-to-end argument to decide where a guarantee must be implemented.
 
-## Planned chapters
+## Chapters
 
-1. **What is different about distributed systems** — partial failure, the fallacies, the "network is the enemy" framing; failure-first derivation of coordination from "twenty instances all think they own the job".
-2. **Failure models and failure detection** — crash-stop, crash-recovery, omission, Byzantine; timeouts as the only tool; FLP intuition without the proof.
-3. **Time** — physical clocks, NTP, drift, monotonic vs. wall, Go's clock semantics, TrueTime, HLC; the "timestamps order events" fallacy demonstrated.
-4. **Logical time** — Lamport clocks, vector clocks, version vectors, happens-before and concurrency; exercises ordering real traces.
-5. **Delivery semantics** — at-most-once, at-least-once, the exactly-once myth, effectively once, idempotency as the foundation, dedup windows and their bounds.
-6. **Retries as a protocol** — timeouts, backoff, jitter, deadline propagation, idempotency keys, retry amplification (the arithmetic; the reliability design is in Module 17).
-7. **Failure detection and membership** — heartbeats, phi-accrual, SWIM gossip, false positives, detection latency trade-off; the membership problem as a preview of consensus.
-8. **Partitions and split brain** — what partitions look like in practice, asymmetric and flapping partitions, why timeouts alone produce two leaders; the need for fencing (deepened in Modules 12 and 13).
-9. **CAP, PACELC, and the trade space** — what the theorem says, what it is misquoted as, PACELC, latency vs. consistency; placing PostgreSQL, Cassandra, etcd, DynamoDB, Spanner.
-10. **Designing for partial failure** — bulkheads, timeouts everywhere, request lifecycle across services, the end-to-end argument, degraded modes.
-11. **Checkpoint.**
+1. [The call failed, and the money is gone](./01-partial-failure.md) — seven endings behind three errors, the third result, libraries that repeat, the fallacies as constraints.
+2. [Nobody can see that a server is dead](./02-failure-models.md) — five ways to fail, timeouts measured, gray failures, FLP, and what may depend on a timeout.
+3. [The later write had the earlier timestamp](./03-time.md) — drift and NTP, one fast clock, hybrid logical clocks, TrueTime and commit wait, which clock for what.
+4. [Order without clocks](./04-logical-time.md) — happened-before, Lamport and vector clocks, version vectors, and who merges.
+5. [Delivered once is impossible, counted once is not](./05-delivery-semantics.md) — every crash point tried out, idempotency keys in PostgreSQL, how long to remember.
+6. [43 charges for one click](./06-retries-as-a-protocol.md) — nested timeouts, deadlines that travel, one key, and the state "checking".
+7. [A list of the living, kept by the living](./07-failure-detection-and-membership.md) — phi accrual, SWIM, the sick observer, and why the list isn't an agreement.
+8. [Two leaders, and both can prove it](./08-partitions-and-split-brain.md) — six broken networks, three ways to choose a leader, fencing, leases.
+9. [Refuse, or answer with something old](./09-cap-and-pacelc.md) — CAP word for word, both answers simulated, PACELC, a decision per operation.
+10. [Every hop said it was correct](./10-designing-for-partial-failure.md) — the end-to-end argument, soft dependencies, one order through all failures, review questions.
+11. [Project P2.6: Service discovery](./11-project-service-discovery.md)
+12. [Checkpoint](./12-checkpoint.md) — two incidents with data, a trace to order, a review, decisions for the smaller side, and a rubric.
+
+## Experiments
+
+Most labs are simulations in virtual time or try out all possibilities. They need no server and give the same results on every machine. Commands and running times are in `projects/labs/11-distributed-foundations/README.md`.
+
+| Experiment | What it shows |
+|---|---|
+| `unknownlab` | Real connections: seven failures, three errors, and a request that `net/http` executes twice |
+| `detectlab` | False alarms against detection time; φ = 8 promises one false alarm in three years and causes 92 per day |
+| `clocklab` | How wrong this machine's clock may be; one fast clock makes 81% of the writes vanish; what waiting costs |
+| `orderlab` | How little a Lamport timestamp proves, and a store that keeps 100 versions instead of 2 |
+| `oncelab` | Every crash point and every overlap of a consumer: only one arrangement counts each message once |
+| `keylab` | Real PostgreSQL: four idempotency keys, two of them wrong, and a provider that takes its time |
+| `retrylab` | One click, 43 charges, and the state that brings the wrong answers to zero |
+| `swimlab` | A starving server declares healthy ones dead, and helpers don't prevent it |
+| `splitlab` | Six faults, three ways to choose a leader, and one last write by the old one |
+| `caplab` | One minute of partition: 99.5% refused on one side, or 44.6% of the writes lost |
+| `e2elab` | 70 broken messages that every hop declared correct |
+
+A model shows a mechanism. It doesn't predict your system. Only `unknownlab`, `keylab` and the first part of `clocklab` measure something real, with Go 1.26.6 and PostgreSQL 18.7 on Ubuntu 24.04, Linux 6.8.0-155, a Ryzen 7 5800U **on battery**.
 
 ## Projects
 
-- **P2.6 — Service discovery with failure detection.** A registry with heartbeats, phi-accrual failure detection with tunable thresholds, a watch API, and client-side load balancing; experiments measure detection latency vs. false-positive rate under injected network delay and partition.
+- [**P2.6 — Service discovery with failure detection**](./11-project-service-discovery.md): a registry with two failure detectors, a change stream with revisions, and a client that survives the registry. You draw your own curve of false alarms against detection time. Code: `projects/discovery/`.
+
+Extensions of earlier projects that you can build now: an idempotency key with takeover for [P1.2](../03-networking/16-project-http-server.md), and [P2.5](../09-caching/11-project-distributed-cache.md) with a member list from the registry instead of one that is maintained by hand.
 
 ## Source expedition
 
-HashiCorp's `memberlist` (SWIM) — the failure-detection and gossip loops. Question: "what does this implementation do to avoid declaring a slow node dead, and what does that cost in detection latency?"
+HashiCorp's [memberlist v0.7.0](https://github.com/hashicorp/memberlist/tree/v0.7.0), with one question: **what does it do to avoid declaring a slow server dead, and what does each of these measures cost in detection time?**
+
+1. `state.go`, `probeNode`: how many ways are there to reach the target before it is suspected? Which of them uses TCP, and why?
+2. `suspicion.go`: when does the time until "dead" get *shorter*? Which argument is behind that?
+3. `awareness.go`: which events make the server doubt itself, and which timeouts change because of it?
+4. `config.go`: calculate the time from a crash to "dead" for 10, 100 and 1,000 servers with the default values, and compare it with `swimlab`.
+
+Write half a page. Which of the measures would you put into P2.6?
 
 ## Interview perspective
 
-"How do you know a node is dead?", "how do you avoid processing a message twice?", "what does your system do during a partition?" — these separate candidates who have thought about distributed systems from those who have used them. Strong answers say "you cannot know; here is what we do instead" and specify idempotency precisely.
+"How do you know that a node is dead?", "How do you avoid processing a message twice?", "What does your system do during a partition?" These questions separate those who have thought about distributed systems from those who have used them. Strong answers begin with "You can't know. Here is what we do instead", and they say exactly where the key is stored, what the smaller side may still do, and which write the storage refuses.
 
 ## Checkpoint
 
-Theme: an incident where side effects are duplicated (with request logs across three services and their retry configs), a flapping-node incident (with failure-detector settings), and a Lamport/vector-clock ordering exercise on a real trace.
+[Three refunds, and a cluster that kills itself](./12-checkpoint.md): an incident with logs from three services and their retry settings, a cluster whose reaction to a slow server is worse than its failure, thirteen events to order without clocks, the review of a leader lock, and five decisions for a city without a connection.
