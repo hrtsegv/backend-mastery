@@ -45,11 +45,11 @@ This module is about the difference between a Go program and a Go *service*: the
 13. [Your dependency list is not what you run](./13-dependencies-and-supply-chain.md) — MVS, `go.sum` as verification rather than a lock file, and `govulncheck`'s call-graph analysis.
 14. [The artifact should be able to tell you what it is](./14-build-and-release.md) — reproducibility, static linking, cross-compilation, embedded build info, and base images.
 
-Then [Project P2.1](./15-project-config-service.md) and the [Checkpoint](./16-checkpoint.md).
+Then [Project P2.1](./15-project-config-service.md) and the [Checkpoint](./16-checkpoint.md). The [Stage 2 grand checkpoint](./17-grand-checkpoint-stage-2.md) closes the stage: one incident and one code review across Modules 04 to 06.
 
 ## Labs
 
-Fifteen runnable experiments under `projects/labs/06-go-production/` (plus two sub-programs); each chapter's `## Experiment` section names the ones it uses.
+Fifteen runnable experiments under `projects/labs/06-go-production/` (plus two sub-programs); each chapter's `## Experiment` section names the ones it uses. A sixteenth program, `grandlab`, belongs to the Stage 2 grand checkpoint and gives its answer away: open it only when the checkpoint says so.
 
 | lab | measures |
 |---|---|
@@ -83,3 +83,5 @@ As actually done: `net/http/server.go` — `(*conn).readRequest`, where the defe
 ## Checkpoint
 
 [Six parts.](./16-checkpoint.md) Part 1 is a code review of a complete, working, vet-clean service with **fifteen** production defects — the task is to find them, rank them by whether they can harm anything *outside* the service, and fix the top three. The other five are drawn from the module's own measurements: the dashboard whose p50 improved during an outage, pool sizing against a shared database's connection limit, three dependencies needing three different retry policies, four API changes of which one silently swaps values, and identifying a deployed artifact from the binary alone.
+
+This module also ends Stage 2. When P1.4, P1.5 and P2.1 are done, attempt the [Stage 2 grand checkpoint](./17-grand-checkpoint-stage-2.md), about three hours, cold. It is part of the evidence for [milestone M2](../00-orientation/04-milestones.md), and Module 07 does not have to wait for it.

@@ -483,3 +483,5 @@ The specific things to go back to if a part was hard:
 - **Part 6** — Chapter 14, and run `go version -m` on something you have deployed.
 
 Then: **build P2.1**. The checkpoint tests whether you can find these defects in someone else's code; the project tests whether you avoid them in your own, which is a different and harder thing.
+
+The [Stage 2 grand checkpoint](./17-grand-checkpoint-stage-2.md) combines this module with the runtime and concurrency modules before it. Leave a few days between the two, and build the projects first.
