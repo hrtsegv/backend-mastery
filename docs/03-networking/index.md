@@ -49,6 +49,7 @@ The anchor question of this module is: **what actually happens when a Go service
 16. [Project P1.2 · HTTP/1.1 server](./16-project-http-server.md)
 17. [Project P1.3 · Connection pool](./17-project-connection-pool.md)
 18. [Checkpoint](./18-checkpoint.md) — six incidents: p99 at the timeout, 40 Mbps on a 10 Gbps link, POSTs failing after idle, 504s the backend never logged, replicas that get no traffic, and reading a capture.
+19. [Grand checkpoint · Stage 1](./19-grand-checkpoint-stage-1.md) — one incident across Modules 01 to 03: a service that fails an hour after every start. For the end of the stage, after the projects.
 
 ## Projects
 
@@ -74,6 +75,7 @@ Under `projects/labs/03-networking/`, run in WSL2 or the lab container (`project
 | `timeouts` | 8 | every `Server` and `Transport` timeout fired on purpose, with the error each produces |
 | `pooltrap` | 8, 11 | `MaxIdleConnsPerHost` 2 → 630 dials for 2,000 requests; 50 → 50 dials |
 | `idletrap` | 11 | mismatched idle timeouts: 4 requests, 4 dials, **no errors** — silent churn, and why POSTs are the exception |
+| `grandlab` | 19 | the Stage 1 incident, 75 times faster than in the story. **Spoiler:** open it only when the grand checkpoint says so |
 | `h2` | 9 | HTTP/1.1 199 connections / 249 ms vs. HTTP/2 0 new connections / 96 ms for 600 requests |
 
 ## Source expedition
@@ -87,3 +89,5 @@ Under `projects/labs/03-networking/`, run in WSL2 or the lab container (`project
 ## Checkpoint
 
 [Six incidents, about three hours](./18-checkpoint.md): attempt first, then compare. Strong on four or more: proceed to [Module 04](../04-go-runtime/index.md).
+
+This module also ends Stage 1. When P1.1 to P1.3 are done, attempt the [Stage 1 grand checkpoint](./19-grand-checkpoint-stage-1.md), about three hours, cold. It is part of the evidence for [milestone M1](../00-orientation/04-milestones.md), and Module 04 does not have to wait for it.
