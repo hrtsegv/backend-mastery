@@ -1,6 +1,6 @@
 # Repository context map
 
-Last checked on **2026-12-25**. This is a navigation aid for future sessions, not a
+Last checked on **2026-12-26**. This is a navigation aid for future sessions, not a
 second progress tracker. Start with [AGENTS.md](../AGENTS.md); use
 [STATUS.md](STATUS.md) for live authoring status and next work.
 
@@ -32,7 +32,7 @@ components; it is a proposal, not an existing service.
 | New chapter, project page, or checkpoint | [Style guide](STYLE_GUIDE.md) and the matching file in [templates/](templates/) |
 | Project IDs, purpose, dependencies, definition of done | [Project catalogue](../docs/00-orientation/03-projects.md), then the project's linked module chapter |
 | Go workspace and implementation conventions | [projects/README.md](../projects/README.md), [go.work](../projects/go.work), the affected `go.mod` and project README |
-| Lab commands and required kernel/container flags | The specific chapter and lab source comments; [labs/README.md](../projects/labs/README.md) covers Modules 01–02; [Module 07](../projects/labs/07-storage-engines/README.md) and [Module 08](../projects/labs/08-databases/README.md) have their own lab guides |
+| Lab commands and required kernel/container flags | The specific chapter and lab source comments; [labs/README.md](../projects/labs/README.md) covers Modules 01–02 and the two grand checkpoint labs; Modules 07 to 14 each have a lab guide `projects/labs/<NN-module>/README.md` |
 | Learner progress or weak areas | [Knowledge map](../docs/00-orientation/08-knowledge-map.md); authoring completion does not mean learner mastery |
 | Design questions to carry forward | [Engineering checklist](../docs/00-orientation/09-engineering-checklist.md) |
 | Capstone direction and phases | [Capstone proposal](../docs/00-orientation/05-capstone.md) |
@@ -40,10 +40,12 @@ components; it is a proposal, not an existing service.
 
 ## State at exploration
 
-Orientation is reviewed. Modules 01–08 are fully drafted with checkpoints and
-self-review notes, awaiting learner review; Modules 09–23 have landing pages
-only. Stage-end grand checkpoints are not yet written, apart from the defined
-graduation assessments. Use STATUS for subsequent changes.
+Orientation is reviewed. Modules 01–14 are fully drafted with checkpoints and
+self-review notes, awaiting learner review; Modules 15–23 have landing pages
+only. The grand checkpoints of [Stage 1](../docs/03-networking/19-grand-checkpoint-stage-1.md)
+and [Stage 2](../docs/06-go-production/17-grand-checkpoint-stage-2.md) are drafted; those of
+Stages 3 and 4 are due and not written, and the graduation assessments are defined.
+Use STATUS for subsequent changes.
 
 | Existing module | Main context and runnable code |
 |---|---|
@@ -55,8 +57,15 @@ graduation assessments. Use STATUS for subsequent changes.
 | [06 Go Production Engineering](../docs/06-go-production/index.md) | Package/API/error/config design, HTTP/gRPC, serialization, pools, resilience, observability, testing, dependencies and release. Labs: `projects/labs/06-go-production/`; P2.1 specified. |
 | [07 Storage Engines](../docs/07-storage-engines/index.md) | Storage budgets, durability protocols, WAL, indexes, B-trees/LSMs, amplification, recovery/backups, reader lifetime and encoding. Ten labs: `projects/labs/07-storage-engines/`; P2.2–P2.4 specified. |
 | [08 Databases](../docs/08-databases/index.md) | PostgreSQL 18 from query path to operations (layout, indexes, planner, MVCC, isolation, locks, WAL, replication, pooling, schema, partitioning), then NoSQL access patterns. Docker-based labs: `projects/labs/08-databases/`. |
+| [09 Caching](../docs/09-caching/index.md) | Hit-ratio arithmetic, placement and HTTP, strategies, invalidation races, eviction, stampedes and hot keys, load-bearing caches, Redis/Memcached, when not to cache. Labs, partly Docker-based: `projects/labs/09-caching/`; P1.6 and P2.5 specified. |
+| [10 Scalability & Load](../docs/10-scalability/index.md) | Queueing, capacity plans, bottlenecks, scaling out, partition keys, hashing and membership changes, load balancing, backpressure, distributed limits, admission control, metastable failures. Mostly simulations in virtual time on a shared simulator: `projects/labs/10-scalability/`. |
+| [11 Distributed Foundations](../docs/11-distributed-foundations/index.md) | The unknown outcome, failure models, clocks, logical time, delivery and idempotency keys, retries along a chain, SWIM and phi, split brain and fencing, CAP/PACELC, the end-to-end argument. `projects/labs/11-distributed-foundations/` (only `keylab` needs a server); P2.6 specified. |
+| [12 Replication & Consistency](../docs/12-replication-and-consistency/index.md) | Failover losses and W + F > N, session guarantees, models as sets of histories, Porcupine, isolation vs. consistency, quorums and ABD, CRDTs, repeated fencing tokens, newest term vs. longest log, regions, escrow. `projects/labs/12-replication-and-consistency/` (`jepsenlab` and `forklab` need PostgreSQL with its replica); P3.1 specified. |
+| [13 Consensus & Coordination](../docs/13-consensus-and-coordination/index.md) | The consensus problem, Paxos, Raft (elections, safety, snapshots, members, reads), etcd in production, 2PC and Percolator, sagas, locks with fencing on writes and reads, single writers, exactly-once effects. `projects/labs/13-consensus-and-coordination/` (`etcdlab`, `locklab` and `preparelab` need its own `compose.yaml`); P3.2–P3.4 specified. |
+| [14 Messaging & Event-Driven Systems](../docs/14-messaging/index.md) | Kafka 4.4 in depth (files, ISR, idempotence and transactions, groups, rebalancing), compared with RabbitMQ, NATS and SQS; retries versus order, lag, outbox and CDC, event sourcing, schemas, event time. `projects/labs/14-messaging/` (nine of 13 labs need its own `compose.yaml`); P2.7 and P3.5 specified. |
 
-Standalone modules currently contain just `README.md` and `go.mod`:
+Standalone modules currently contain just `README.md` and `go.mod`, except `projects/raft`, which
+also has the finished test bench `raftsim` (no Raft in it):
 
 | Module | Curriculum specification |
 |---|---|
@@ -69,6 +78,15 @@ Standalone modules currently contain just `README.md` and `go.mod`:
 | `projects/wal/` · P2.2 | [Recoverable WAL](../docs/07-storage-engines/11-project-wal.md) |
 | `projects/minikv/` · P2.3 | [LSM KV engine](../docs/07-storage-engines/12-project-minikv.md) |
 | `projects/btree/` · P2.4 | [COW B+ tree](../docs/07-storage-engines/13-project-btree.md), recommended/optional |
+| `projects/memcache/` · P1.6 | [In-memory cache](../docs/09-caching/10-project-in-memory-cache.md) |
+| `projects/distcache/` · P2.5 | [Distributed cache](../docs/09-caching/11-project-distributed-cache.md), milestones 8–10 with Module 10 |
+| `projects/discovery/` · P2.6 | [Service discovery](../docs/11-distributed-foundations/11-project-service-discovery.md) |
+| `projects/replkv/` · P3.1 | [Replicated KV store](../docs/12-replication-and-consistency/12-project-replicated-kv.md) |
+| `projects/raft/` · P3.2 | [Raft](../docs/13-consensus-and-coordination/13-project-raft.md), with the simulator `raftsim` |
+| `projects/lockd/` · P3.3 | [Lock and lease service](../docs/13-consensus-and-coordination/14-project-lock-service.md) |
+| `projects/scheduler/` · P3.4 | [Scheduler](../docs/13-consensus-and-coordination/15-project-scheduler.md) |
+| `projects/jobqueue/` · P2.7 | [Durable job queue](../docs/14-messaging/14-project-job-queue.md), on P2.2 and on PostgreSQL |
+| `projects/streamproc/` · P3.5 | [Event processing](../docs/14-messaging/15-project-event-processing.md) |
 
 The remaining project names in `projects/README.md` describe future work, not
 existing code. Project implementations eventually need `DESIGN.md`, `REPORT.md`,
@@ -76,23 +94,23 @@ race-clean tests, and failure injection; small chapter labs have a different bar
 
 ## Next curriculum entry point
 
-When asked to continue authoring, STATUS currently points to
-[09 Caching](../docs/09-caching/index.md). Its 9-entry chapter plan is tentative
-and comes with two project pages, P1.6 and P2.5.
+When asked to continue authoring, STATUS points to two things: the grand checkpoints of
+Stages 3 and 4, and [15 Observability](../docs/15-observability/index.md), whose 9-entry
+chapter plan is tentative and which has no project of its own but an instrumentation pass
+over the earlier ones.
 
 Read targeted prerequisites rather than all previous modules:
 
-- [08/01 Query path](../docs/08-databases/01-executing-a-query.md) for what a cache
-  saves, and [08/10 Pooling](../docs/08-databases/10-connection-pooling.md) for what
-  a database does when a cache disappears.
-- [08/09 Replication](../docs/08-databases/09-replication-and-failover.md) and
-  [08/11 Schema design](../docs/08-databases/11-schema-design.md) for stale reads and
-  copies as caches.
-- [08/12 Sharding](../docs/08-databases/12-partitioning-and-sharding.md) for the slot
-  and ring arithmetic that P2.5 reuses.
-- [06/10 Resilience](../docs/06-go-production/10-client-resilience.md) and
-  [05/06 Lock contention](../docs/05-go-concurrency/06-lock-scope-and-contention.md) for
-  stampedes and sharded maps.
+- For the grand checkpoints: their themes in
+  [Milestones](../docs/00-orientation/04-milestones.md), the form of the
+  [Stage 2 checkpoint](../docs/06-go-production/17-grand-checkpoint-stage-2.md), and the
+  module checkpoints of 07 to 10 (Stage 3) or 11 to 14 (Stage 4), whose incidents they must
+  not repeat. Stage 4's theme includes duplicate charges and a rebalance, which the
+  [Module 14 checkpoint](../docs/14-messaging/16-checkpoint.md) treats too: choose other causes.
+- For Module 15: Module 06's chapter on observability in a Go service and its lab,
+  [14/09](../docs/14-messaging/09-lag-and-backpressure.md) (lag as time),
+  [10/03](../docs/10-scalability/03-bottleneck-analysis.md) (USE) and Module 01 on latency
+  distributions. Do not teach those again.
 
 ## Verification and environment pitfalls
 
@@ -117,10 +135,24 @@ The learner has chosen to stay on Go 1.26.6. If a newer Go is installed, prefix
 checks with `GOTOOLCHAIN=go1.26.6`: Go 1.27 turns `jsonv2` on by default, which
 breaks `06-go-production/serlab` for reasons unrelated to the change under test.
 
-Two measurement mistakes have reached published chapters. A tail percentile needs
+Three measurement mistakes have reached published chapters or drafts. A tail percentile needs
 many samples beyond it (450 requests cannot support a p99.9). And with the
 `powersave` governor, whichever benchmark runs first looks slow; warm the CPU and
-interleave the candidates before claiming that one is faster.
+interleave the candidates before claiming that one is faster. And a ratio measured on
+battery can be wrong on mains power (PostgreSQL to Redis: 3× against 1.35×), so check
+`/sys/class/power_supply/*/online` first and name the power state.
+
+The Ryzen laptop also pauses *all* programs for about 23 ms every 7 to 8 seconds (seen
+on mains power while charging; cause unknown). It ruins the maximum of a run, and the
+p99 of a run of a few seconds. Add a control that does not touch the server under test,
+as `09-caching/redislab` does, before explaining an outlier.
+
+Labs that listen on a port need one below 32768. With a port from the ephemeral range,
+a client that keeps dialing while the server is down can be connected to itself over
+loopback and then occupies the port (`10-scalability/fanlab` hung like this).
+
+In simulations, keys and ring points must not go through the same hash function with
+overlapping inputs. It gave one of 1,000 nodes twice its share in `hashlab`.
 
 Go checks must name a module or run inside one. A blanket race run over all labs
 is expected to report teaching examples:
@@ -133,6 +165,10 @@ is expected to report teaching examples:
   `ParseRangeFixed`. The `findbug` build tag enables the deliberately failing
   boundary sweep; `weak` enables a coverage demonstration. Do not silently
   replace the teaching implementation with the fixed one.
+- `03-networking/grandlab/quote` and `06-go-production/grandlab/flight` keep flawed
+  versions next to the fixed one. Their tests pass by default and fail on purpose with
+  `-impl flawed` (or `-impl pr`). Their numbers are quoted in the grand checkpoints. The
+  Stage 2 program needs about 4 GiB of memory.
 - `05-go-concurrency/racelab/testdata/` includes nested modules for old loop-variable
   semantics and vet demonstrations; preserve their separate language versions.
 - The iteration 6 log records pre-existing unreachable code in
@@ -159,6 +195,39 @@ COW checkpoints need metadata for their pinned view; process-local snapshot
 handles do not survive reopen. Creation and checkpoint completion require durable
 namespace publication as well as file contents.
 
+Module 11's `keylab` uses Module 08's `primary` container and only touches its own schema.
+Module 12's `jepsenlab` and `forklab` use `primary` and `replica`, and change
+`synchronous_standby_names` while they run. If one is killed, reset the setting (command in the
+lab guide), or commits hang. `statement_timeout` does not end such a wait.
+Module 13's compose project is `bem-consensus` (etcd on 52379 to 52381, PostgreSQL on 55434).
+`etcdlab` kills and starts its containers. `raftlab` and `readlab` replace `crypto/rand.Reader`,
+because etcd's Raft library takes its timeouts from there: only one cluster simulation at a time
+per process. `raftmodel` with five servers needs several GB of memory after a few million states.
+After a change in `projects/raft/raftsim`, etcd's library must still pass all levels
+(`go test ./raftsim`), but that isn't enough: check that broken versions are still *found*.
+The labs of Modules 10 to 14 share `projects/labs/internal/sim`; after a change there, compare
+the output of the labs of these modules with their chapters. In a model of a process that
+stands still, run its timers before its waiting messages, or no healthy server is ever accused.
+
+Module 14's compose project is `bem-messaging`: three Kafka brokers (59092 to 59094), NATS
+(54222), RabbitMQ (55672) and PostgreSQL (55435), about 1.5 GB together. Run one Kafka lab at
+a time; `ackslab` stops and kills brokers. Each broker is also a controller, so stopping two
+removes the majority. Three traps when measuring Kafka there: a client that is closed says
+goodbye, so a "crash" needs `MortalClient` in `internal/lab`; members that join during a run
+cause rebalances that look like disorder, so fill the topic after they have joined; and a new
+topic isn't known to all brokers at once (`lab.Topic` waits). Brokers use shortened timeouts,
+which the chapters must mention where a duration depends on them. Numbers of lost or repeated
+records differ from run to run, so quote them only together with the recording they come from.
+
+Module 09's server labs need Docker as well, on ports 56379, 51211 and 55439. They
+call `FLUSHALL`: point them only at the lab's containers, and run one at a time. Use
+`eval "$(./addr.sh)"` to bypass Docker's proxy, which otherwise adds more latency than
+the effects under test. `coldlab`, `hotkeylab`, `mrclab` and `worthlab` calculate with
+fixed seeds. `cluster.sh` disables the protection of the cluster bus port, which is
+only acceptable because its container has no network. Two rules for measuring there:
+alternate between candidates, because the clock speed on battery varies by a factor of
+two, and count latency from the intended send time, or a blocked server looks fast.
+
 Module 08's labs need Docker: `compose.yaml` there starts PostgreSQL 18.7, a
 replica and PgBouncer on localhost ports 55432, 55433 and 56432, with Cassandra
 behind the `nosql` profile. Run one measurement at a time. Several SQL scripts
@@ -180,7 +249,9 @@ I/O experiments.
 Historical measurements use different machines: Modules 01–05 were authored on
 Windows 11 / i7-11850H with Linux-container runs; Module 06 on Ubuntu 24.04 /
 Ryzen 7 5800U. Timing resolution, CPU clock regimes and race-detector availability
-differ. Module 07 runs use the same Linux machine family as Module 06: Go 1.26.6,
+differ. Module 08 was measured mostly on battery (its landing page compares the main
+results with mains power), Module 09 on mains power. For Modules 06 and 07 the power
+state was not recorded. Module 07 runs use the same Linux machine family as Module 06: Go 1.26.6,
 Linux 6.8.0-124, ext4 for `/tmp` file experiments. One-run timings are illustrative;
 model counts and actual codec byte counts are labeled separately. Preserve those
 provenance labels and check the current environment.
