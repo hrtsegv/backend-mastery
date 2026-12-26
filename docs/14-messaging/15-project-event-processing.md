@@ -47,7 +47,7 @@ You build a small engine that can do all of this, and a test that kills it for a
 ## How could we evolve it?
 
 - Module 15 ([instrumentation pass](../15-observability/11-project-instrumentation-pass.md)): lag in seconds, delay of the watermark and duration of a checkpoint as metrics.
-- Module 18: the same chaos test in a deterministic simulation.
+- [Module 18](../18-testing/09-a-world-from-one-seed.md): the same chaos test in a deterministic simulation.
 - The [capstone](../00-orientation/05-capstone.md) replaces Kafka with your own log.
 
 ---

@@ -76,7 +76,7 @@ when the checkpoint says so. Both need Linux and no container.
 Their tests pass as they are. With `-impl flawed` (Stage 2 also has `-impl pr`) they fail on
 purpose, for example `go test ./06-go-production/grandlab/flight -impl pr`.
 
-## Modules 07 to 17
+## Modules 07 to 18
 
 These have guides of their own, with setup, commands, running times and the recorded
 environment:
@@ -92,5 +92,6 @@ environment:
 - [15 Observability](15-observability/README.md): Prometheus, OpenTelemetry Collector, Jaeger and Grafana in Docker for three labs; the others need no server. `shoplab` is a small shop with four incidents to search for.
 - [16 Performance Engineering](16-performance/README.md): one lab uses the PostgreSQL of Module 08; the others need no server. Run them one at a time and on mains power.
 - [17 Reliability Engineering](17-reliability/README.md): simulations and small real services; one drill uses PostgreSQL in Docker. `internal/fault` is a proxy for your own chaos experiments.
+- [18 Testing & Verification](18-testing/README.md): searches with planted errors; two labs use PostgreSQL in Docker. `internal/disk` (a disk that forgets) and `internal/sched` (a scheduler for tests) are for your own projects. Much of the code is wrong on purpose.
 
 The simulator of Modules 10 to 14 and 17 is in `internal/sim`.

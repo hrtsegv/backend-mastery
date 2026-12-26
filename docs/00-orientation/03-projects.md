@@ -81,7 +81,7 @@ The core mechanisms of distributed systems, built and broken.
 | P3.3 | [**Distributed lock & lease service**](../13-consensus-and-coordination/14-project-lock-service.md) | 13 | Leases, sessions, fencing tokens; a demonstration of the data loss that occurs without fencing | P3.2 |
 | P3.4 | [**Distributed scheduler**](../13-consensus-and-coordination/15-project-scheduler.md) | 13 | Leader-elected single writer, lease-bounded execution, at-least-once with idempotent jobs, partitioned assignment, cron semantics under failure | P3.2, P3.3 |
 | P3.5 | [**Event processing system**](../14-messaging/15-project-event-processing.md) | 14 | Partitioned consumers, checkpointing, idempotent sinks, windowed aggregation, rebalancing, reprocessing | P2.7 |
-| P3.6 | **Deterministic simulation harness** | 18 | Simulated network, disk, and clock; seed-reproducible failure injection; running P3.2 and P2.3 under it | P3.2, P2.3 |
+| P3.6 | [**Deterministic simulation harness**](../18-testing/13-project-simulation-harness.md) | 18 | Simulated network, disk, and clock from one plan; Raft, WAL and `minikv` running in it together; ten planted errors that it has to find; finds shortened and kept as regression tests | P3.2, P2.2, P2.3, P3.1 |
 
 ### Level 4 — Production-grade systems
 

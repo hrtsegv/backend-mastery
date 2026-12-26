@@ -113,7 +113,7 @@ The manifest records a complete edit: outputs installed, inputs removed and the 
 
 Every durability fault case uses P2.2's fake disk extended to tables, manifest and directory operations. An independent operation history tracks durable successes and possible unacknowledged operations; a recovered delete can supersede an earlier acknowledged put. Compare full ordered contents and snapshot results, not only key count.
 
-Include all byte-boundary truncations on short formats, malformed handles, missing outputs, unknown format identifiers, sync errors, no-progress writes and crashes during recovery. Seed property tests with repeated updates/deletes on a tiny key domain to force collisions in logical histories. Add child-process kill/reopen tests as process-crash evidence. Run from `projects/minikv/`:
+Include all byte-boundary truncations on short formats, malformed handles, missing outputs, unknown format identifiers, sync errors, no-progress writes and crashes during recovery. Seed property tests with repeated updates/deletes on a tiny key domain to force collisions in logical histories ([Module 18](../18-testing/05-properties-and-models.md#how-many-keys) measures how much this matters). Add child-process kill/reopen tests as process-crash evidence. Run from `projects/minikv/`:
 
 ```bash
 go test -race ./...

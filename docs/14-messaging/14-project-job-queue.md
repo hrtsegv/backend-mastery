@@ -47,7 +47,7 @@ You build what's in between, twice. Once on the log from P2.2: then you know wha
 
 - [P3.5](./15-project-event-processing.md) uses the same leases for partitions instead of jobs.
 - Module 15 ([instrumentation pass](../15-observability/11-project-instrumentation-pass.md)) adds traces from the caller to the worker, and metrics for the age of the oldest job.
-- In Module 18, simulated crashes in the middle of a write replace your kill test.
+- In [Module 18](../18-testing/08-crash-at-every-write.md), simulated crashes in the middle of a write replace your kill test.
 
 ---
 

@@ -2,7 +2,7 @@
 
 The authoring-side tracker: which modules exist, in what state, and what comes next. Update at the end of every session. The learner-side tracker is `docs/00-orientation/08-knowledge-map.md`.
 
-**Last updated:** 2026-12-26 · **Iteration:** 17 (Module 17)
+**Last updated:** 2026-12-26 · **Iteration:** 18 (Module 18)
 
 ## Status values
 
@@ -36,7 +36,7 @@ The authoring-side tracker: which modules exist, in what state, and what comes n
 | 15 | Observability | draft | 10 + project page + checkpoint | instrumentation pass specified (no number, no scaffold), with the design assignment for P4.1; 13 Go labs in `projects/labs/15-observability`, 4 of them simulations or calculations | yes | Self-review run 2026-12-26; three labs measured on Prometheus 3.17.0, Collector 0.167.0, Jaeger 2.23.0 and Grafana 13.4.1 in Docker, on battery; promote to *reviewed* once the learner has worked through it |
 | 16 | Performance Engineering | draft | 11 + project page + checkpoint | performance pass specified (no number, no scaffold); 13 Go labs in `projects/labs/16-performance`, 1 of them a simulation | yes | Self-review run 2026-12-26; measured on mains power, with PostgreSQL 18.7 for `rttlab` and hardware counters in a container; promote to *reviewed* once the learner has worked through it |
 | 17 | Reliability Engineering | draft | 12 + project page + checkpoint | reliability pass specified (no number, no scaffold); 13 labs in `projects/labs/17-reliability`, 7 of them simulations or calculations | yes | Self-review run 2026-12-26; measured on mains power, with PostgreSQL 18.7 in Docker for `restorelab`; promote to *reviewed* once the learner has worked through it |
-| 18 | Testing & Verification | planned | 0/12 | P3.6 | no | |
+| 18 | Testing & Verification | draft | 12 + project page + checkpoint | P3.6 specified; `projects/sim` scaffolded; 13 labs in `projects/labs/18-testing`, 8 of them searches or simulations with fixed seeds | yes | Self-review run 2026-12-26; measured on mains power, with PostgreSQL 18.7 in Docker for `suitelab` and `dblab`; promote to *reviewed* once the learner has worked through it |
 | 19 | Security | planned | 0/11 | pass on P4.2 | no | |
 | 20 | System Design | planned | 0/24 | designs | no | |
 | 21 | Production Engineering | planned | 0/12 | pass | no | |
@@ -51,18 +51,18 @@ Chapter counts are the tentative counts from each module's landing page; they ch
 |---|---|
 | 1 | draft: `docs/03-networking/19-grand-checkpoint-stage-1.md`, lab `projects/labs/03-networking/grandlab` |
 | 2 | draft: `docs/06-go-production/17-grand-checkpoint-stage-2.md`, lab `projects/labs/06-go-production/grandlab` |
-| 3 | **not written, due now** |
-| 4 | **not written, due now** (Modules 11–14 are drafted) |
-| 5 | not written |
-| 6 | not written |
+| 3 | not written; postponed until Module 23 is drafted (learner's decision, 2026-12-26) |
+| 4 | not written; postponed like Stage 3 |
+| 5 | not written; postponed like Stage 3 |
+| 6 | not written; postponed like Stage 3 |
 | 7 | graduation assessments defined in `docs/00-orientation/06-graduation.md` |
 
 ## Next up
 
-1. **Grand checkpoint for Stage 3**, due since Modules 07–10 were drafted; the learner chose to continue with Modules 11 to 14 first. Its theme is fixed in [Milestones](../docs/00-orientation/04-milestones.md). Those of Stages 1 and 2 show the form: one incident, recorded evidence, a lab that reproduces it.
-2. **Grand checkpoint for Stage 4**, due since Module 14 was drafted. Theme in [Milestones](../docs/00-orientation/04-milestones.md): duplicate charges, old values after a failover, a rebalance that stops everything. Module 14's checkpoint uses payments and a rebalancing storm as well, so the causes must be different.
-3. **Module 18 · Testing & Verification** — 0/12 chapters, with P3.6 (deterministic simulation harness). `authoring/CONTEXT.md` lists what earlier modules already teach. Do not start any of these three until the learner requests it.
-4. Learner review of Modules 01–17 and of the two grand checkpoints (work through them; record weak areas in the knowledge map); promote their status to *reviewed*. Implement P2.2 before P2.3, and P1.6 and P1.3 before P2.5; P2.4 is recommended/optional.
+1. **Module 19 · Security** — 0/11 chapters, with the hardening pass on P4.2. `authoring/CONTEXT.md` lists what earlier modules already teach. Do not start it until the learner requests it.
+2. **Then Modules 20 to 23**, one per iteration.
+3. **The grand checkpoints of Stages 3 to 6 come last**, after Module 23. The learner decided this on 2026-12-26: first the whole book. Their themes are fixed in [Milestones](../docs/00-orientation/04-milestones.md), and those of Stages 1 and 2 show the form: one incident, recorded evidence, a lab that reproduces it. Module 14's checkpoint uses payments and a rebalancing storm as well, so the causes in Stage 4 must be different.
+4. Learner review of Modules 01–18 and of the two grand checkpoints (work through them; record weak areas in the knowledge map); promote their status to *reviewed*. Implement P2.2 before P2.3, and P1.6 and P1.3 before P2.5; P2.4 is recommended/optional.
 5. Add a local search plugin to the site once there is enough content to search.
 6. Decide whether the Windows-oriented learner setup in `README.md` and `projects/README.md` should be rewritten for the Linux authoring machine or keep describing the Windows one — see the iteration 6 log and `authoring/CONTEXT.md`'s environment notes. This is a learner decision, not an authoring one.
 7. `05-go-concurrency/timelab` fails under `-race` (`TestBatcherFlushesOnInterval`: the test reads `b.flushed` while the batcher may write it later; `time.Sleep` isn't a synchronization). It did so before iteration 15 and passes without `-race`. Neither the chapter nor the code says that this is on purpose, so decide: repair it, or explain it in [05/09](../docs/05-go-concurrency/09-time.md), which prints the test's line numbers.
@@ -73,6 +73,14 @@ Chapter counts are the tentative counts from each module's landing page; they ch
 Short entries; git history has the details.
 
 Iterations 9 to 14 and the two grand checkpoints were written without commits, at the learner's request, and committed together on 2026-12-26, grouped by module. A commit in the middle of this series can therefore contain links to pages that only follow later.
+
+- **2026-12-26 · Iteration 18.** Module 18 written in full: twelve chapters (what a test buys, hidden inputs, real dependencies and fakes, contracts, properties and models, fuzzing, controlled interleavings, a power failure at every write, simulation from one seed, judging histories, soak and load tests, flaky tests), the specification of P3.6 with the scaffold `projects/sim`, and a six-part checkpoint. Added `projects/labs/18-testing` with 13 labs and four small packages: a disk that forgets (`internal/disk`), a store with eleven errors to switch on (`internal/logkv`), a scheduler that runs one goroutine at a time (`internal/sched`), and PostgreSQL in Docker (`internal/pg`); `mysterylab` reproduces the flaky test of the checkpoint and is a spoiler. New dependency of the labs: `pgregory.net/rapid` v1.3.0. Updated the index, knowledge-map concepts, engineering checklist (a new section for testing and measuring; five questions that had slipped below the closing line moved into it), roadmap outcomes, three dependency edges (05, 06 and 12 recommended), a new concept thread "Proof", the project list, and the links from Modules 03, 06, 07, 12, 13, 14, 17 and the capstone that now lead to the exact chapter. The learner decided that the grand checkpoints wait until Module 23 is written.
+
+  Findings that shaped the text: of 24 errors in a small shop, no suite finds more than 8, and one run of the cheapest suite costs 10 µs, one of the most expensive 19 ms; a test in a transaction that's rolled back never reaches a deferred constraint; with 5,000 different keys instead of 3, an error in a store takes 4,229 steps to find instead of 23; a fuzz target in front of a checksum tries two million inputs and gets nowhere; one race occurs 14 times in a million runs, and in every run if a test chooses the order; `kill -9` at every write finds none of five durability errors; a single loop over a Go map makes 805 of 1,000 simulated runs unrepeatable; five leaks are all invisible while every request succeeds, and three are obvious with 3% errors; repeating a red test twice lowers the chance of noticing a real error from 10% to 0.1%. The checkpoint's test is red in 8% to 29% of the runs with `-race`, depending on the day, and the race detector reports nothing, because it's a wrong order and no data race.
+
+  Mistakes during the work: `internal/sched` counted an empty first step per goroutine, so there were 20 orders where 6 exist; Chapter 7 was measured again. `Restart` in `internal/disk` changed the disk that it copied. `simlab`'s bubble test had a data race of its own. `soaklab` first ran for more than 90 s, because one leak made every request wait. A first version of `mysterylab` hung: in a `synctest` bubble, a goroutine that waits for a mutex isn't durably blocked, so the clock stops if the holder sleeps; the checkpoint now asks about exactly this. Go's fuzzer ended with `FAIL` and "context deadline exceeded" although it had found nothing; the cause is in Chapter 6. Ten code blocks were wider than the page and were found by measuring them in a browser.
+
+  Validation: `npm run build` and `npm run typecheck` pass without link or anchor warnings, the build also in a clean copy with freshly installed packages; all 15 pages were measured for cut-off tables and code blocks, and parts of five pages and the dependency graph were looked at; `gofmt`, `go vet ./18-testing/...` and `go mod tidy` are clean with Go 1.26.6; `go test -race ./18-testing/...` passes (ten packages have tests); all 13 labs ran without an error, and `powerlab` gave the same table twice; the older labs were compiled and not run again; a script compared the numbers in the chapters' tables with the recorded outputs, and the ones it couldn't match are examples, assumptions or links; 41 of 42 external links answer, and SIAM's page refuses scripts. Limits: everything ran on one computer; the errors were planted by the author, so "found" means found among errors that somebody had thought of; the store, the order system and the replicated register are small models, and their detection rates say nothing about real systems of another size; the share of red runs in `mysterylab` and `flakelab` depends on the load of the computer; Parts E and F of the checkpoint are constructed; the project and the checkpoint have not been attempted by the learner.
 
 - **2026-12-26 · Iteration 17.** Module 17 written in full: twelve chapters (what to promise, error budgets, failure domains, timeouts across the call graph, breakers and bulkheads, health checks, cascades, backups, losing a region, chaos experiments, incidents and postmortems, operability review), the specification of the reliability pass, and a five-part checkpoint. The planned eleven entries became fourteen: error budgets, disaster recovery and cascades got pages of their own. Added `projects/labs/17-reliability` with 13 labs, a fault-injecting TCP proxy (`internal/fault`) that learners may copy, and a simulated service behind a balancer (`internal/fleet`); `blackoutlab` reproduces the incident of the checkpoint and is a spoiler. New dependency of the labs: `sony/gobreaker` v2.4.0. Updated the index, knowledge-map concepts, engineering checklist, roadmap outcomes, two dependency edges (06 and 08 recommended), the project list, and the links from Modules 01, 03, 05, 13, 15 and 16 and the capstone that now lead to the exact chapter.
 

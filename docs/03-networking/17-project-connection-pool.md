@@ -24,7 +24,7 @@ This is also the first project where **correctness under concurrency** is the wh
 - **Liveness of idle resources** (Chapter 3, Chapter 11): a pooled connection can be dead without anyone knowing; health checks, max lifetime, and detecting the peer's FIN.
 - **Cancellation** (`context`): a caller that gives up must not leak its slot, and must not take a connection it will never use.
 - **Leak detection**: the accounting that proves every acquired connection was returned — the invariant that, violated, produces Module 02's descriptor exhaustion.
-- **Testing concurrent code** (a preview of Module 18): deterministic tests for a thing whose bugs are timing-dependent.
+- **Testing concurrent code** (a preview of [Module 18](../18-testing/07-every-interleaving.md)): deterministic tests for a thing whose bugs are timing-dependent.
 
 ## What are we deliberately NOT implementing?
 

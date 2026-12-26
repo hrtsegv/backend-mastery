@@ -45,8 +45,8 @@ notes/         private notes (git-ignored)
 
 ## Status
 
-Orientation is reviewed; Modules 01–17 are drafted with runnable labs and checkpoints,
+Orientation is reviewed; Modules 01–18 are drafted with runnable labs and checkpoints,
 and Stages 1 and 2 with their grand checkpoints.
-Standalone projects are learner scaffolds. The next planned module is 18 · Testing & Verification,
-and the grand checkpoints of Stages 3 and 4 are due.
+Standalone projects are learner scaffolds. The next planned module is 19 · Security;
+the grand checkpoints of Stages 3 to 6 follow after Module 23.
 See [authoring/STATUS.md](authoring/STATUS.md) for current status and next work.

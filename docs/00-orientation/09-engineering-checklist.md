@@ -321,6 +321,29 @@ This list grows. Each module adds the questions it teaches you to ask (marked wi
 - Is this error handled exactly once, at a boundary, or logged at every layer on the way up? *(06)*
 - Can the deployed artifact say what commit it is, and whether the tree was dirty? *(06, 21)*
 
+## Testing and measuring
+
+- What must never happen here, where would this error live, and which is the smallest test that passes through that place? *(18)*
+- Has this test ever been red? If I remove the line that it protects, does it notice? *(18)*
+- Which inputs does this function have that aren't in its signature: clock, zone, map order, chance, environment? *(18)*
+- What does our fake accept that the real thing refuses, and does the same suite run against both? *(18)*
+- What do our database tests never see because they never commit? *(18)*
+- Which consumers read this field, and would we know before the release if its *meaning* changed? *(18)*
+- Does our generator hit the same key often enough? How many of the fuzzer's inputs get past the first check? *(18)*
+- Two requests at the same moment: which test forces it, instead of hoping for it? *(05, 18)*
+- What's on the disk if the power fails right here, and once more during recovery? Which answers are allowed afterwards? *(07, 18)*
+- What does this program do after `fsync` has reported an error? *(07, 18)*
+- Can we repeat this failure from a seed or a plan, on another computer? *(18)*
+- Which faults has our test environment never produced? What can our simulator not show? *(18)*
+- Does our load test contain errors? Are goroutines, files and connections back at their old number afterwards? *(16, 18)*
+- What grows with every request, with every error, with time, and when's it full? *(18)*
+- How many builds were red and then green with the same code last week? What did the repetition hide? *(18)*
+- Did I predict the size of this improvement before making it, and was I right? *(04, 16)*
+- Is this number from one run? What is its variation band, and what machine state produced it? *(04)*
+- Would this benchmark still measure the right thing if the compiler optimized the work away, or if the value never escaped? *(04)*
+- Does any test synchronize on `time.Sleep`? Which interleaving does this design claim is impossible, and which test forces it? *(05)*
+- Does a `go.mod` version bump change semantics here (loop variables, timers)? *(05)*
+
 ## Security
 
 - Who is the caller, how do we know, and what are they allowed to do? *(19)*
@@ -353,9 +376,4 @@ This list grows. Each module adds the questions it teaches you to ask (marked wi
 
 ---
 
-*Sections that will be added as modules are written:* testing questions (18), system-design pre-flight (20).
-- Did I predict the size of this improvement before making it, and was I right? *(04, 16)*
-- Is this number from one run? What is its variation band, and what machine state produced it? *(04)*
-- Would this benchmark still measure the right thing if the compiler optimized the work away, or if the value never escaped? *(04)*
-- Does any test synchronize on `time.Sleep`? Which interleaving does this design claim is impossible, and which test forces it? *(05)*
-- Does a `go.mod` version bump change semantics here (loop variables, timers)? *(05)*
+*Sections that will be added as modules are written:* system-design pre-flight (20).

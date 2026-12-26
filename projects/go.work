@@ -16,6 +16,7 @@ use (
 	./ratelimit
 	./replkv
 	./scheduler
+	./sim
 	./streamproc
 	./tcpserver
 	./wal

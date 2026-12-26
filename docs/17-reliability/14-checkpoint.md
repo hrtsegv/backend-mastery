@@ -317,4 +317,4 @@ Compare your written answers, not what you remember thinking.
 
 Record your results and weak areas in the [knowledge map](../00-orientation/08-knowledge-map.md), and add missed questions to the [engineering checklist](../00-orientation/09-engineering-checklist.md). Then start the [reliability pass](./13-project-reliability-pass.md), with the project that you'd least like to be on call for.
 
-In Part B, every single mechanism had been tested, and all the tests were green. Nobody had tested what they do *together*, and in which order. Finding such orders by hand, with a proxy and a stopwatch, is laborious, and it's never the same twice. Module 18 is about letting the computer look for them: thousands of sequences per second, and each one repeatable.
+In Part B, every single mechanism had been tested, and all the tests were green. Nobody had tested what they do *together*, and in which order. Finding such orders by hand, with a proxy and a stopwatch, is laborious, and it's never the same twice. [Module 18](../18-testing/index.md) is about letting the computer look for them: thousands of sequences per second, and each one repeatable.

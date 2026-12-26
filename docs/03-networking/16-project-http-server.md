@@ -174,7 +174,7 @@ The write-up — one paragraph per item, with the failure each prevents — goes
 
 - Every row of the guarantees table.
 - **Conformance sanity**: `curl`, a Go `http.Client`, and a raw `nc` session against your server; all three should work, and the raw session is where you will find your parser's assumptions.
-- **Fuzzing** the request parser (`go test -fuzz`): feed random bytes to the parser and assert it never panics and never hangs. This is where malformed-input bugs actually get found, and it is Module 18's technique introduced early.
+- **Fuzzing** the request parser (`go test -fuzz`): feed random bytes to the parser and assert it never panics and never hangs. This is where malformed-input bugs actually get found, and it is [Module 18's technique](../18-testing/06-fuzzing.md) introduced early.
 - **Race and leak**: `-race` (WSL2/lab container) and `goleak`.
 
 ## Measurement

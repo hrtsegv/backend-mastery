@@ -96,6 +96,9 @@ flowchart TB
   M15 --> M17
   M16 --> M22
   M17 --> M18
+  M05 -.-> M18
+  M06 -.-> M18
+  M12 -.-> M18
   M17 --> M21
   M18 --> M22
   M03 -.-> M19
@@ -118,6 +121,7 @@ flowchart TB
 - **15 → 16 → 17 → 18:** see, diagnose, withstand, verify. Observability comes first because the other three consume its signals.
 - **10 ⇢ 15, 11 ⇢ 15:** the incidents of 15 are pools, queues and retries. It uses Little's Law and saturation (10) and retries with unknown outcomes (11) without explaining them again. Its first eight chapters are readable after 06.
 - **08 ⇢ 16:** the round-trip chapter of 16 is about queries and row locks, and uses batches, pipelining and hot rows from 08 without explaining them again. The rest of 16 is readable without it.
+- **05 ⇢ 18, 06 ⇢ 18, 12 ⇢ 18:** `synctest`, table tests, a first fuzz target (05, 06) and histories with a checker (12) are used in 18 and not explained again. Its first four chapters are readable after 06 and 08.
 - **19 → 20:** every system-design case study includes a security section; the threat-modeling vocabulary must already exist.
 - **08 ⇢ 09:** a cache is a replica without a protocol. Invalidation (09) uses commits, replica lag and the outbox from 08, and the question "can the database refill the cache?" needs 08's throughput curve.
 
@@ -151,6 +155,8 @@ flowchart LR
   P27 --> P35[P3.5 Event processing]
   P32 --> P36[P3.6 Simulation harness]
   P23 --> P36
+  P22 --> P36
+  P31 -.-> P36
   P22 --> CAP[P4.3 Capstone]
   P32 --> CAP
   P35 --> CAP
@@ -171,10 +177,11 @@ These ideas are never "done" in one module. Each row is a thread you should be a
 | **Time** — clocks, timeouts, ordering | 02 clocks and timers in the OS → 05 timers, tickers, clock injection → 11 physical vs. logical time, Lamport, vector clocks, HLC → 13 leases and their clock assumptions → 14 watermarks and event time → 17 timeouts and deadline propagation |
 | **Queueing** — where work waits and what that costs | 01 Little's Law → 05 bounded channels and backpressure → 10 queueing theory, admission control, metastability → 14 consumer lag, flow control → 16 latency under load, coordinated omission → 17 cascades, short queues, starting from zero |
 | **Consistency** — what a reader is allowed to observe | 08 isolation levels and anomalies → 09 cache/database consistency → 12 consistency models, linearizability → 13 linearizable operations via consensus → 14 ordering and event-time consistency → 20 consistency sections in every case study |
-| **Concurrency** — sharing state correctly and cheaply | 02 threads, context switches → 04 scheduler, memory model, `sync` internals → 05 patterns, contention, shutdown → 07 latches inside engines → 08 locks and MVCC → 16 contention profiling → 18 concurrency testing |
+| **Concurrency** — sharing state correctly and cheaply | 02 threads, context switches → 04 scheduler, memory model, `sync` internals → 05 patterns, contention, shutdown → 07 latches inside engines → 08 locks and MVCC → 16 contention profiling → 18 choosing the order of steps, races in the database |
 | **Observability** — knowing what a system is doing | 01 experiment hygiene → 04 profiling tools → 06 instrumentation baseline → 15 the discipline → 16/17 diagnosis and incident use → 22 instrumenting the capstone |
-| **Failure** — what breaks, how, and what to do about it | 01 failure-first thinking → 03 network failure taxonomy → 11 partial failure, failure detection → 12 failover and split brain → 17 failure domains, cascades, restores, chaos experiments, incidents → 21 deploy-time failure → 23 grand checkpoints |
+| **Failure** — what breaks, how, and what to do about it | 01 failure-first thinking → 03 network failure taxonomy → 11 partial failure, failure detection → 12 failover and split brain → 17 failure domains, cascades, restores, chaos experiments, incidents → 18 a power failure at every write, simulation → 21 deploy-time failure → 23 grand checkpoints |
 | **Estimation** — reasoning with numbers | 01 numbers and estimation → 07 amplification arithmetic → 09 hit-ratio economics → 10 capacity planning → 16 tail-latency math → 20 every case study opens with scale |
+| **Proof** — how you know that something is right | 01 experiments with a prediction → 05 forcing one interleaving → 06 table tests, fuzzing → 07 every crash cut → 12 histories and a checker → 13 all states of a model, a simulator for Raft → 16 regression gates → 18 properties, own schedulers, simulation from one seed → 22 the capstone's harness |
 | **Reading source** — learning from real implementations | 01 method → 03 `net/http` → 04 runtime → 06 `database/sql`, `grpc-go` → 07 Pebble/bbolt → 08 PostgreSQL → 09 `singleflight`, Redis, otter → 13 etcd/raft → 14 Kafka, NATS → 23 the full index |
 
 ## Maintaining this graph

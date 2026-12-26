@@ -1,4 +1,4 @@
-// Package sim is a small discrete-event simulator, shared by the labs of Modules 10 to 14.
+// Package sim is a small discrete-event simulator, shared by the labs of Modules 10 to 14 and 17.
 //
 // Time is virtual: a clock that jumps from one event to the next. A simulated hour
 // takes a second, the seed is fixed, and the results are the same on every machine.

@@ -48,7 +48,7 @@ After this project, you'll read the source code of etcd as if a colleague had wr
 ## How could we evolve it?
 
 - **P3.3** puts a lock service on top, **P3.4** a scheduler.
-- **P3.6** in Module 18 extends the simulator: damaged records, disks that stand still, histories checked with Porcupine.
+- [**P3.6**](../18-testing/13-project-simulation-harness.md) in Module 18 extends the simulator: damaged records, disks that stand still, histories checked with Porcupine.
 - The [capstone](../00-orientation/05-capstone.md) uses it for its metadata, or for each partition.
 
 ---

@@ -332,16 +332,18 @@ Projects: [reliability pass](../17-reliability/13-project-reliability-pass.md) o
 
 ### 18 · Testing & Verification — *L*
 
-Testing for confidence: strategy and cost of each level; design for testability; integration tests with real dependencies; contract tests and compatibility; property-based and model-based testing; fuzzing; concurrency testing and `testing/synctest`; deterministic simulation testing (FoundationDB-style) applied to Raft and the storage engine; fault injection and Jepsen-style history checking; load and soak tests; testing distributed systems end to end and managing flakiness.
+Testing as buying confidence: which test finds which error at which price, and what the pyramid assumes; hidden inputs and design for testability; real dependencies, what a rollback hides, and fakes that lie; contracts between services; property-based and model-based testing with shortening; fuzzing that gets past the checksum; a scheduler of your own for races in memory and in the database; a power failure at every write; deterministic simulation from one seed; faults, load and fast checks for histories; soak and load tests with a yes or no answer; flaky tests.
 
 By the end you should be able to:
-- Choose the test level that gives the most confidence per unit of cost for a given risk.
-- Write a model-based property test that finds a real bug in a stateful component.
+- Choose the test level that gives the most confidence per unit of cost for a given risk, and prove that a test can turn red.
+- Keep a fake honest, and check an agreement between two services by schema and by contract.
+- Write a model-based property test that finds a real bug in a stateful component, and shorten what it finds.
+- Force the order of steps, and let the power fail at every write, twice.
 - Build a deterministic simulation harness (simulated network, disk, clock) and run a consensus implementation under it.
-- Check a concurrent history for linearizability with a checker and interpret the result.
-- Explain why a test is flaky from first principles and fix the cause, not the symptom.
+- Choose faults and load for a history check, check it for linearizability, and interpret the result.
+- Explain why a test is flaky from first principles, find it with the right lever, and fix the cause, not the symptom.
 
-Projects: **P3.6** deterministic simulation harness for Raft and `minikv`; Porcupine-based linearizability tests for the replicated KV. Checkpoint: "this test is flaky — why?"; design tests for a described system.
+Projects: [**P3.6** deterministic simulation harness](../18-testing/13-project-simulation-harness.md) for Raft, the WAL and `minikv`, with linearizability checks for the replicated KV. Checkpoint: "this test is flaky — why?"; a story from a simulator; a history judged by hand; tests for a described system; a pipeline that takes 40 minutes.
 
 ---
 
