@@ -5,7 +5,7 @@ description: Why replicate and what it costs, replication topologies, the consis
 
 # 12 · Replication & Consistency
 
-<span class="status status--planned">planned</span> · Stage 4 · Size L · Prerequisites: [08](../08-databases/index.md), [11](../11-distributed-foundations/index.md)
+<span class="status status--draft">draft</span> · Stage 4 · Size L · Prerequisites: [08](../08-databases/index.md), [11](../11-distributed-foundations/index.md)
 
 ## Why this module exists
 
@@ -26,32 +26,68 @@ Replication is how systems survive failure and scale reads; consistency models a
 - Reason about geo-replication: latency physics, active-active vs. active-passive, conflict domains, PACELC in practice.
 - Choose strong vs. eventual consistency from requirements with worked examples (inventory, counters, feeds, payments).
 
-## Planned chapters
+## Chapters
 
-1. **Why replicate** — goals and costs; replication as the source of both availability and inconsistency.
-2. **Replication topologies** — single-leader log shipping, multi-leader, leaderless; sync/async/semi-sync; failover mechanics and lost writes; lag anomalies and session guarantees.
-3. **Consistency models** — the taxonomy (with the Jepsen map), what each promises, examples of each in real systems.
-4. **Linearizability in depth** — definition, checking histories by hand and with a checker (Porcupine), cost, where it is required.
-5. **Isolation vs. consistency** — serializability vs. linearizability vs. strict serializability; snapshot isolation in a replicated world; what "strongly consistent" means on a spec sheet.
-6. **Quorums** — N/R/W, sloppy quorums, hinted handoff, read repair, Merkle-tree anti-entropy; Dynamo-style systems; the quorum-is-not-linearizable demonstration.
-7. **Conflict resolution** — LWW, version vectors, CRDTs, application merges; when conflicts are acceptable.
-8. **Leader election without consensus** — leases, fencing tokens, the split-brain timeline, why this is not enough (bridge to Module 13).
-9. **Geo-replication** — latency physics, topologies, conflict domains, PACELC decisions, real-world designs.
-10. **Choosing** — a decision framework from requirements, with worked examples.
-11. **Checkpoint.**
+1. [Three copies, and the data is gone](./01-why-replicate.md) — four reasons to copy, what each one buys, and why a replica isn't a backup.
+2. [Two thousand confirmed orders, and the new primary knows none of them](./02-topologies-and-failover.md) — who accepts writes, when they are confirmed, W + F > N, and the old primary's branch.
+3. [The answer is there, the question isn't](./03-lag-and-session-guarantees.md) — four promises to a user, and a position that travels.
+4. [What exactly may a reader see?](./04-consistency-models.md) — six histories, four models, and the results that each one permits.
+5. [One copy, or at least nobody can tell](./05-linearizability.md) — checking by hand and with Porcupine, a small Jepsen test, and unknown outcomes.
+6. [Serializable, and still yesterday's data](./06-isolation-vs-consistency.md) — two scales, five histories, and a commit that can't be canceled.
+7. [Two of three is not enough](./07-quorums.md) — three ways to go back in time, two repairs, sloppy quorums, hash trees.
+8. [Both carts are right](./08-conflict-resolution.md) — the last one wins, unions, CRDTs, and what no merge can do.
+9. [Two locks with the same number](./09-leader-election-without-consensus.md) — a lock service that fails over, and why the longest log loses data.
+10. [94 milliseconds, every time](./10-geo-replication.md) — seven designs with published round trips, homes, and the failure of a region.
+11. [How strong does it have to be?](./11-choosing.md) — four questions, four examples, and quotas that can be lent.
+12. [Project P3.1: Replicated KV store](./12-project-replicated-kv.md)
+13. [Checkpoint](./13-checkpoint.md) — six histories, a failover incident, four complaints, a review, five decisions, and a rubric.
+
+## Experiments
+
+Most labs are simulations, calculations or complete searches. Commands and running times are in `projects/labs/12-replication-and-consistency/README.md`.
+
+| Experiment | What it shows |
+|---|---|
+| `copieslab` | 30% writes limit ten copies to a factor of 2.7; a power failure and copies in random places |
+| `failoverlab` | Semi-synchronous replication loses 2,000 writes when the network fails first |
+| `sessionlab` | A fixed replica solves one of three problems, a position all of them |
+| `modellab` | The strongest model for each history, and which results each model permits |
+| `linlab` | How to record an operation without an answer, and what makes the check slow |
+| `jepsenlab` | Real PostgreSQL: "on disk at the replica" isn't "visible" in 167 of 250 rows |
+| `txnlab` | Serializable and linearizable: neither implies the other |
+| `forklab` | Real PostgreSQL: the primary shows only T2, the replica only T1 |
+| `quorumlab` | W + R > N, and three histories that one copy can't produce |
+| `merklelab` | Ten differences among a million records, found with 329 hashes |
+| `crdtlab` | The last one wins, with perfect clocks: half of the carts lose something |
+| `electlab` | The same fencing token twice; the longest log loses confirmed writes |
+| `geolab` | 99 or 181 ms for a write, depending on which regions vote |
+| `stocklab` | Selling locally: 3 tickets too many on a good day, 100 on a bad one |
+
+A model shows a mechanism. It doesn't predict your system. `jepsenlab`, `forklab` and the times in `linlab` are measured, with Go 1.26.6 and PostgreSQL 18.7 on Ubuntu 24.04, Linux 6.8.0-155, a Ryzen 7 5800U **on battery**.
 
 ## Projects
 
-- **P3.1 — Replicated KV store with a linearizability checker.** On top of `minikv` and the service-discovery registry: leader/follower log shipping, asynchronous → synchronous → quorum modes; failover; a Porcupine-based checker and a fault-injecting test harness that demonstrates lost writes in async mode, stale reads in quorum mode without read repair, and the fencing problem with lease-based leaders. Each mode's guarantee is proven or disproven by a test.
+- [**P3.1 — Replicated KV store with a linearizability checker**](./12-project-replicated-kv.md): one leader, three ways to confirm, four ways to read, a failover, and a test bench that breaks the network. Four of its nine tests have to *find* an error. Code: `projects/replkv/`.
 
 ## Source expedition
 
-etcd's linearizable read path (`ReadIndex`) as a preview; and a full Jepsen analysis (for example of a well-known database) read as a case study in how anomalies are found and described.
+Two short ones.
+
+**etcd's linearizable reads.** In [etcd-io/raft](https://github.com/etcd-io/raft), read [`read_only.go`](https://github.com/etcd-io/raft/blob/main/read_only.go) and in `raft.go` the handling of `MsgReadIndex`. One question: **what does a leader have to know before it may answer a read, although it already has the data?**
+
+1. Which position does it remember when the request arrives, and why this one?
+2. What does it wait for? How many reads can one round of heartbeats confirm?
+3. Why does it postpone reads until it has committed an entry *of its own term*? (`committedEntryInCurrentTerm`)
+4. `ReadOnlyLeaseBased` saves the round. Which assumption does the comment name?
+
+**A Jepsen analysis.** Read the one on [Amazon RDS for PostgreSQL](https://jepsen.io/analyses/amazon-rds-for-postgresql-17.4). Note how the report separates claim, test and anomaly, and find the paragraph that corresponds to `forklab`.
+
+Write half a page on both together. You will need the first for `LeaderChecked` in P3.1.
 
 ## Interview perspective
 
-"What consistency does your system provide?" is the question that exposes vague understanding. Strong candidates name a model, say what a client can observe, and describe the failover behavior; weak candidates say "eventually consistent" or "strongly consistent" without being able to define either.
+"What consistency does your system provide?" is the question that exposes vague understanding. Strong candidates say what a client can observe, describe what a failover may lose, and choose per operation. Weak candidates say "eventually consistent" or "strongly consistent" without being able to define either. Three drawings carry most conversations: the history that separates linearizable from sequential, the failed write that flickers in a quorum, and the longest log that loses data.
 
 ## Checkpoint
 
-Theme: classify several short histories by the strongest consistency model they satisfy; then an incident where a failover loses acknowledged writes (with replication settings and timelines) — explain the mechanism and redesign with explicit guarantees.
+[The failover that kept its promise](./13-checkpoint.md): six histories to classify, a failover that lost 678 confirmed orders although the replication was synchronous, four complaints about a store without a leader, the review of a router for replicas, and five decisions for a streaming service.
