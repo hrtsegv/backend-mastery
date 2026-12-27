@@ -1,0 +1,17 @@
+# What people type = what the chapters say. Written after looking at the odd questions only.
+postgres = postgresql
+connections = pool, pooling
+email = mail, outbox
+saved = committed, commit
+bad = poison, broken
+blocks = stops, stuck
+night = evening, midnight
+leaders = split brain, primaries
+expensive = cost, bill
+monitoring = observability, metrics
+shut = shutdown, graceful
+loop = round trips
+postmortem = incident, review
+server = node, instance
+noticed = seen, stale
+moving = remapped, hashing

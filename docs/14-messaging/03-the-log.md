@@ -162,7 +162,7 @@ docker exec bem-messaging-k1-1 /opt/kafka/bin/kafka-dump-log.sh \
 
 ## Interview perspective
 
-"Why is Kafka fast?" The good answer has four parts: append only, page cache, batches from end to end, and no state per message in the broker. Then a number: factor 100 between single events and batches. If the conversation turns to finding an offset, explain the sparse index and why it's enough. A frequent trap is compaction: mention unasked that tombstones expire, and what that means for a reader that was away for a long time.
+"Why is Kafka fast?" The good answer has four parts: append only, page cache, batches from end to end, and no state per message in the broker. Then a number: factor 100 between single events and batches. If the conversation turns to finding an offset, explain the sparse index and why it's enough. If it turns to the platform for a whole company, [Module 20](../20-system-design/10-message-log.md) calculates what a machine weighs. A frequent trap is compaction: mention unasked that tombstones expire, and what that means for a reader that was away for a long time.
 
 ## Solution to the prediction
 

@@ -208,7 +208,7 @@ Mutations, at least one test must fail each time: results outside the transactio
 
 ## Interview perspective
 
-With this project, you can answer "design a system that counts ad clicks" from experience: why event time, why a watermark per partition, why position and result belong in one transaction, and how to correct a week with a bug. The strongest sentence is about the test: "I killed it for an hour and compared every number with the truth." Hardly anybody can say this about their own system.
+With this project, you can answer "design a system that counts ad clicks" from experience: why event time, why a watermark per partition, why position and result belong in one transaction, and how to correct a week with a bug. The strongest sentence is about the test: "I killed it for an hour and compared every number with the truth." Hardly anybody can say this about their own system. [Module 20](../20-system-design/13-event-processing.md) takes the same clicks further: what do you do when the numbers are correct today, and something new is known tomorrow?
 
 ## Further reading
 

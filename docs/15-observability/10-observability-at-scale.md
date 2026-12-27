@@ -179,7 +179,7 @@ go run ./15-observability/costlab      # 2 seconds, no server needed
 
 ## Interview perspective
 
-"Design a monitoring system" is a classic, and this chapter is its core. Begin with the numbers: how many series, which interval, how long? Samples per second × 1.5 bytes × retention gives the disk, series × about 1 KB gives the memory. That's when it becomes clear what has to be divided. The points that show depth: the compression and why it works, that most queries ask for the last day, that alarms run locally, and what's dropped first under overload. You'll build a part of it yourself in P4.1.
+"Design a monitoring system" is a classic, and this chapter is its core. Begin with the numbers: how many series, which interval, how long? Samples per second × 1.5 bytes × retention gives the disk, series × about 1 KB gives the memory. That's when it becomes clear what has to be divided. The points that show depth: the compression and why it works, that most queries ask for the last day, that alarms run locally, and what's dropped first under overload. You'll build a part of it yourself in P4.1. Two case studies in Module 20 design the whole of it: [metrics](../20-system-design/11-metrics-ingestion.md) and [logs](../20-system-design/12-log-aggregation.md).
 
 ## Solution to the prediction
 

@@ -217,7 +217,7 @@ Predict the first row beforehand, using the numbers from [Module 06](../06-go-pr
 
 ## A look ahead: the design for P4.1
 
-In Module 22, you'll build a metrics database. Its design belongs here, while the questions are fresh. Write two pages before you go on, and put them aside. They'll be wrong in interesting places.
+In Module 22, you'll build a metrics database. Its design belongs here, while the questions are fresh. Write two pages before you go on, and put them aside. They'll be wrong in interesting places. (Compare them later with [the case study in Module 20](../20-system-design/11-metrics-ingestion.md), which is twenty times as large. Not before.)
 
 Requirements: 500 instances with 2,000 series each, every 15 s. Queries over the last hour in under 100 ms, over 30 days in under 5 s. After a crash, at most the last few seconds may be missing.
 

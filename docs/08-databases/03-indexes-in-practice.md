@@ -111,7 +111,7 @@ A B-tree is the right answer most of the time. These are the same 2 million orde
 
 **BRIN** stores only the minimum and maximum of each group of 128 pages. It is almost free, and it works well for append-only tables with a timestamp. It is useless when values are in random order, because then every group could contain a match.
 
-**GIN** turns the problem around: for each element, it lists the rows that contain it. That makes updates expensive, since one document can add many entries.
+**GIN** turns the problem around: for each element, it lists the rows that contain it. That makes updates expensive, since one document can add many entries. A search engine is built the same way, and [Module 20](../20-system-design/15-search.md) shows what PostgreSQL's ranking lacks.
 
 **GiST** (not in the table) handles things that overlap, such as time ranges and shapes. [Chapter 11](./11-schema-design.md) uses it to make double bookings impossible.
 

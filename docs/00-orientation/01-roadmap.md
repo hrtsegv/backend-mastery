@@ -374,6 +374,7 @@ By the end you should be able to:
 - Identify the bottleneck and the consistency requirement of a system before proposing components.
 - Estimate with CPU time per operation whether one machine is enough, and calculate a monthly bill at three sizes.
 - Decide how much agreement a problem needs: none, roughly the same number, a copy that's a little old, or exactly one.
+- Calculate what the weight of data does to a design: how long a repair takes, what traffic between zones costs, and whether the work belongs to the writer or to the reader.
 - Explain, for each decision in the catalog, the constraints that flip the answer.
 - Attack your own design: name its failure modes, scaling limit, and operational cost.
 - Evolve a design across three orders of magnitude of scale.

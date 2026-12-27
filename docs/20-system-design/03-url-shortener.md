@@ -167,7 +167,7 @@ It's cheap to keep it. A billion links are 540 GB, about $125 per month. What co
 
 **At ten times**, there are 11 billion links with 5 TB, and 120,000 clicks per second at the peak. The map in the process answers most of them. Divide the links by a hash of the code ([Module 10](../10-scalability/05-partitioning-and-sharding.md)): there's no query that needs two codes. With the same length, codes are ten times as easy to find, so make new ones a character longer.
 
-**At a hundred times**, the redirects are at the edge of the network, all over the world, with copies of the links. That's still a map. But 300 billion clicks per month are 30 TB of raw events, and *that* is a system of its own: event processing, in the second part of this module.
+**At a hundred times**, the redirects are at the edge of the network, all over the world, with copies of the links. That's still a map. But 300 billion clicks per month are 30 TB of raw events, and *that* is a system of its own: [event processing](./13-event-processing.md).
 
 ## What breaks this design?
 

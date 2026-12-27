@@ -68,7 +68,7 @@ Use STATUS for subsequent changes.
 | [17 Reliability Engineering](../docs/17-reliability/index.md) | What eight definitions of "available" see, error budgets as a decision, shared fate and startup circles, timeouts and retries over a call graph, bulkheads and the traps of a real breaker, health checks, cascades and starting from zero, backups that were restored, losing a region, chaos experiments, incidents and reports, operability review. `projects/labs/17-reliability/` (`restorelab` needs Docker; `blackoutlab` is the spoiler for the checkpoint); `internal/fault` is a TCP proxy for learners' own experiments, `internal/fleet` simulates a service behind a balancer; the reliability pass is specified. |
 | [18 Testing & Verification](../docs/18-testing/index.md) | Which suite finds which of 24 errors, hidden inputs and `synctest`, template databases and what a rollback hides, one suite for fake and original, contracts, model tests with shortening, fuzz targets behind a checksum, a scheduler for races, power failure at every write, simulation from one seed, faults and load for history checks, leaks, flaky tests and the price of repeating. `projects/labs/18-testing/` (`suitelab` and `dblab` need Docker; `mysterylab` is the spoiler for the checkpoint); P3.6 specified. |
 | [19 Security](../docs/19-security/index.md) | Threat models as an attack graph, sessions against tokens, OAuth with each defense alone and missing, mTLS and platform identity, forgotten permission checks and row-level security, order of a key change and envelopes, promises of cryptographic tools, ten kinds of injection, SSRF at the moment of connecting, differences between parsers, replay and expensive requests, whose code runs when, audit logs and base rates. `projects/labs/19-security/` (`rlslab` and `injectlab` need Docker; `reviewlab` is the spoiler for the checkpoint); the hardening pass over P2.1, P1.2 and P2.7 is specified. |
-| [20 System Design](../docs/20-system-design/index.md), part 1 of 3 | A method in twelve steps with a one-page design sheet, which questions are worth asking, building blocks with CPU time per operation, limits by contract, the bill at three sizes; case studies URL shortener, unique IDs, rate limiter, feature flags, service discovery, lock service. `projects/labs/20-system-design/` (`blocklab` needs Docker and Linux; the rest are simulations or calculations). |
+| [20 System Design](../docs/20-system-design/index.md), parts 1 and 2 of 3 | A method in twelve steps with a one-page design sheet, which questions are worth asking, building blocks with CPU time per operation, limits by contract, the bill at three sizes; case studies URL shortener, unique IDs, rate limiter, feature flags, service discovery, lock service (part 1), distributed cache, message log, metrics, logs, event processing, object storage, search (part 2). `projects/labs/20-system-design/` (`blocklab` needs Docker and Linux, `serieslab` Linux and 1 GB of disk; `ranklab` searches the chapters of Modules 01 to 19). |
 
 Standalone modules currently contain just `README.md` and `go.mod`, except `projects/raft`, which
 also has the finished test bench `raftsim` (no Raft in it):
@@ -101,17 +101,17 @@ race-clean tests, and failure injection; small chapter labs have a different bar
 
 ## Next curriculum entry point
 
-When asked to continue authoring, STATUS points to part 2 of
+When asked to continue authoring, STATUS points to part 3 of
 [20 System Design](../docs/20-system-design/index.md). The learner agreed to write this module
 in three parts (2026-12-27), with one commit for each part. The order is fixed on the landing
 page, and links to chapters that aren't written yet must not be essential:
 
-- **Part 2, more data than one machine can hold:** 09 distributed cache, 10 message log,
-  11 metrics ingestion (the design of P4.1), 12 log aggregation, 13 event processing (3 billion
-  clicks a month come from Chapter 3), 14 object storage, 15 search.
 - **Part 3, systems that act on people and money:** 16 notifications, 17 job scheduler, 18 chat,
   19 booking, 20 payments, 21 API gateway (the design of P4.2, from the requirements page of the
   hardening pass), 22 decision catalog, 23 interview perspective, 24 checkpoint with timed designs.
+- Parts 1 and 2 are written. Part 3 can build on them: the classes of the message log (Chapter 10,
+  "how old may a message be?"), preliminary and final numbers with versions of a rule (Chapter 13),
+  "first the bytes, then the row" (Chapter 14), and permissions inside an index (Chapter 15).
 
 The grand checkpoints of Stages 3 to 6 come after Module 23, by the learner's decision.
 
@@ -138,8 +138,10 @@ Read targeted prerequisites rather than all previous modules:
   pipeline of 40 minutes (18); a bank with ten ways in, a document service with an import by URL,
   and a leaked deployment key with a second way in (19); parcels in a national network, an API that
   checks addresses, Knight Capital, the serial numbers of tanks, short links that were guessed,
-  Kubernetes' lists of 5,000 addresses and Chubby's planned outages (20); and those of Modules 15
-  and 16.
+  Kubernetes' lists of 5,000 addresses and Chubby's planned outages, a shared cache with a new
+  feature of another team, a dead machine on a Friday, the busiest shopping day, payments with an
+  expired certificate, Facebook's video metric, S3 in February 2017, and a search that nobody
+  complained about (20); and those of Modules 15 and 16.
 
 ## Verification and environment pitfalls
 
@@ -175,13 +177,18 @@ On battery, the Ryzen laptop runs at half its clock for the first 7 to 8 seconds
 several cores, and then doubles it. Whatever is measured second looks almost twice as fast. On
 mains power the clock is steady. Before measuring anything, run
 `go run ./16-performance/gatelab -clock` in `projects/labs` (16 s), and never run two measuring
-labs, or a lab and a site build, at the same time. Hardware counters work without changing
+labs, or a lab and a site build, at the same time. The labs of Module 20 that measure warm up by
+themselves or take the best of several attempts. Hardware counters work without changing
 system settings in a container with `--cap-add PERFMON` (the lab image contains `perf`).
 
 The Ryzen laptop also pauses *all* programs for about 23 ms every 7 to 8 seconds (seen
 on mains power while charging; cause unknown). It ruins the maximum of a run, and the
 p99 of a run of a few seconds. Add a control that does not touch the server under test,
 as `09-caching/redislab` does, before explaining an outlier.
+
+`20-system-design/ranklab` searches the chapters of Modules 01 to 19, and
+[20/15](../docs/20-system-design/15-search.md) quotes its results. After editing many of those
+chapters, run it again: single numbers can move by one.
 
 The labs' OpenTelemetry libraries stay at 1.47 and gRPC at 1.84, because chapters of Modules 06
 and 15 quote measurements and defaults of these versions. `go get ...@latest` for one of them

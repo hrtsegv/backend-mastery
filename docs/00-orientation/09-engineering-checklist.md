@@ -9,7 +9,7 @@ Questions a strong backend engineer asks *automatically* — of a design, of a P
 
 This list grows. Each module adds the questions it teaches you to ask (marked with the module number). Add your own; the ones you add after being burned are the most valuable.
 
-**Last updated:** 2026-12-25 (Module 01–09 questions, and those of the Stage 1 and 2 grand checkpoints).
+**Last updated:** 2026-12-27 (questions from Modules 01–19 and from Parts 1 and 2 of Module 20).
 
 ## Load and capacity
 
@@ -402,6 +402,21 @@ This list grows. Each module adds the questions it teaches you to ask (marked wi
 - Was this limit replayed against real traffic and run without refusing anybody? Which customers did it name? *(20)*
 - What does the holder of a lock do while it doesn't know whether it still has it? *(13, 20)*
 - When did we last switch off this very reliable service on purpose? *(17, 20)*
+
+## Data that has weight
+
+- How many terabytes are on one machine, how long does it take to copy them, and what may fail in the meantime? *(20)*
+- What does the journey between zones cost, compared with the disks? Which boxes have to see the bytes, and which only need to know about them? *(20)*
+- A zone is away. The data survives, but can the rest do the work? *(20)*
+- What does a machine still believe when it comes back after five minutes? *(09, 20)*
+- Whose memory is it? Can whoever suffers from a neighbor find out why? *(20)*
+- How often is this written, and how often does somebody ask? So who does the work, the writer or the reader? *(20)*
+- What's the smallest sum that answers the question, and can it be made before the data travels? *(15, 20)*
+- If ten times as much arrives for an hour, what can be found *during* this hour? *(20)*
+- Is this number preliminary or final, and does it say so? Which version of the rule made it, and how long does it take to count everything again? *(20)*
+- When was each byte last read and compared with its checksum? *(07, 20)*
+- What does the program that cleans up do with something it doesn't know? How would we undo its mistake? *(20)*
+- How would we notice an answer that's quick and wrong? Where are the questions whose right answers are written down? *(20)*
 
 ## Judgment
 

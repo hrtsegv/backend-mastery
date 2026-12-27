@@ -1,0 +1,62 @@
+# What people type, and the chapters that would be a right answer (module/chapter).
+# Written down before the first search. The odd lines are for improving, the even ones only for checking.
+cache stampede | 09/06
+customer was charged twice | 11/06 13/12 19/11
+too many connections to postgres | 08/10
+what happens when redis is lost | 09/07
+email is sent but the order is not saved | 14/10 14/01
+query got slow because of wrong statistics | 08/04
+consumer is slower than the producer | 14/09 14/06
+table keeps growing although rows are deleted | 08/05 08/02
+one bad message blocks the queue | 14/08
+alter table blocks everything | 08/07
+order of columns in an index | 08/03
+p99 | 01/05 16/03 15/04
+container killed because of memory | 02/10
+goroutine leak | 05/01
+test only fails at night | 18/02
+mock or real database | 18/03
+too many open files | 02/03
+close_wait | 03/19 03/03 02/05
+dns change is not noticed | 03/06
+load balancer prefers the broken server | 10/07
+health check restarts everything | 17/06
+rate limit across several servers | 10/09
+add a server without moving all keys | 10/06
+user does not see his own change | 12/03
+two leaders at the same time | 11/08 12/09
+clocks of two servers differ | 11/03
+merge two versions of a shopping cart | 12/08
+cancel a booking in three services | 13/09
+too many alerts | 15/08
+prometheus uses too much memory | 15/03 15/10
+monitoring is too expensive | 15/10
+password was committed to git | 19/06
+user can open invoices of another customer | 19/05
+login with google | 19/03
+jwt | 19/02
+sql injection | 19/08
+store passwords | 19/07
+server fetches a url from a user | 19/09
+data lost after a power cut | 07/02 18/08
+too many writes to the ssd | 07/07
+shut down without losing requests | 05/10
+gzip responses | 16/08
+query in a loop | 16/09
+kafka exactly once | 14/05 13/12
+rename a field in an event | 14/12
+one server crashes and then all the others | 17/07
+restore a backup | 17/08 07/08
+garbage collector uses too much cpu | 04/04 16/05
+package on npm was hacked | 19/12
+autoscaling | 10/02
+which lock is slow | 16/06 05/06
+unstable tests in ci | 18/12
+rebalance stops all consumers | 14/07
+how long may an outage last | 17/02 17/01
+how to write a postmortem | 17/11
+retry without making it worse | 06/10 11/06
+protobuf or json | 06/08
+slow in production but fast in the load test | 16/02
+bloom filter | 07/06
+flame graph | 16/04

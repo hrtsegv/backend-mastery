@@ -203,7 +203,7 @@ When a node is added, about 1/*n* of the keys belong to an empty node. That can 
 
 ## Interview perspective
 
-"Design a distributed cache" is a classic. Most answers end with consistent hashing. You can continue from there: what the deviation is with 200 points, why a failed node should not leave the ring, how an old client learns about the new list, and how the database survives the change. Say that you do *not* guarantee consistency between the copies, and what the TTL has to do with it.
+"Design a distributed cache" is a classic. Most answers end with consistent hashing. You can continue from there: what the deviation is with 200 points, why a failed node should not leave the ring, how an old client learns about the new list, and how the database survives the change. Say that you do *not* guarantee consistency between the copies, and what the TTL has to do with it. When 200 teams share such a cache, the question becomes *whose memory it is*: [the case study in Module 20](../20-system-design/09-distributed-cache.md) continues there.
 
 ## Further reading
 

@@ -135,7 +135,7 @@ There was a bug, and the results of the last week are wrong. This is what logs a
 2. The result has to be the same again: event time, no random numbers, no calls to services whose answer has changed.
 3. A **second** consumer group, writing to a **second** table. When it has caught up, switch over. If something is wrong, switch back. Don't overwrite the results that people are looking at.
 4. No effects to the outside. Nobody wants last week's mails again.
-5. Capacity. Seven days of events at ten times the normal speed take 17 hours, and load the broker and the databases the whole time.
+5. Capacity. Seven days of events at ten times the normal speed take 17 hours, and load the broker and the databases the whole time. ([Module 20](../20-system-design/13-event-processing.md) counts a whole year again in an hour, from an archive that holds only 14 bytes of each event.)
 
 ## Do you need an engine?
 

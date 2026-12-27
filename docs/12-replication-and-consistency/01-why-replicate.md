@@ -70,7 +70,7 @@ Disks fail. Assume 1.5% of them per year **[Approximation]**, and that a lost co
 | 2 | 0.00005% |
 | 3 | 0.0000000026% |
 
-The last line corresponds to one loss of this record in 38 billion years. This is how the famous "eleven nines" are calculated. It is a correct calculation with a wrong assumption: **that failures have nothing to do with each other.**
+The last line corresponds to one loss of this record in 38 billion years. This is how the famous "eleven nines" are calculated. It is a correct calculation with a wrong assumption: **that failures have nothing to do with each other.** (Large stores use [pieces instead of copies](../20-system-design/14-object-storage.md). The assumption stays the same.)
 
 `copieslab` calculates a single counterexample. A cluster of 1,002 servers has 10,000 blocks on each. Then there is a power failure, and 10 of the servers don't come back:
 
