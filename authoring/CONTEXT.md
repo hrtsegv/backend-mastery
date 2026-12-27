@@ -1,6 +1,6 @@
 # Repository context map
 
-Last checked on **2026-12-26**. This is a navigation aid for future sessions, not a
+Last checked on **2026-12-27**. This is a navigation aid for future sessions, not a
 second progress tracker. Start with [AGENTS.md](../AGENTS.md); use
 [STATUS.md](STATUS.md) for live authoring status and next work.
 
@@ -32,7 +32,7 @@ components; it is a proposal, not an existing service.
 | New chapter, project page, or checkpoint | [Style guide](STYLE_GUIDE.md) and the matching file in [templates/](templates/) |
 | Project IDs, purpose, dependencies, definition of done | [Project catalogue](../docs/00-orientation/03-projects.md), then the project's linked module chapter |
 | Go workspace and implementation conventions | [projects/README.md](../projects/README.md), [go.work](../projects/go.work), the affected `go.mod` and project README |
-| Lab commands and required kernel/container flags | The specific chapter and lab source comments; [labs/README.md](../projects/labs/README.md) covers Modules 01–02 and the two grand checkpoint labs; Modules 07 to 20 each have a lab guide `projects/labs/<NN-module>/README.md` |
+| Lab commands and required kernel/container flags | The specific chapter and lab source comments; [labs/README.md](../projects/labs/README.md) covers Modules 01–02 and the two grand checkpoint labs; Modules 07 to 21 each have a lab guide `projects/labs/<NN-module>/README.md` |
 | Learner progress or weak areas | [Knowledge map](../docs/00-orientation/08-knowledge-map.md); authoring completion does not mean learner mastery |
 | Design questions to carry forward | [Engineering checklist](../docs/00-orientation/09-engineering-checklist.md) |
 | Capstone direction and phases | [Capstone proposal](../docs/00-orientation/05-capstone.md) |
@@ -40,8 +40,8 @@ components; it is a proposal, not an existing service.
 
 ## State at exploration
 
-Orientation is reviewed. Modules 01–20 are fully drafted with checkpoints and
-self-review notes, awaiting learner review; Modules 21–23 have landing pages only. The grand checkpoints of [Stage 1](../docs/03-networking/19-grand-checkpoint-stage-1.md)
+Orientation is reviewed. Modules 01–21 are fully drafted with checkpoints and
+self-review notes, awaiting learner review; Modules 22 and 23 have landing pages only. The grand checkpoints of [Stage 1](../docs/03-networking/19-grand-checkpoint-stage-1.md)
 and [Stage 2](../docs/06-go-production/17-grand-checkpoint-stage-2.md) are drafted. The learner
 wants those of Stages 3 to 6 only after Module 23. The graduation assessments are defined.
 Use STATUS for subsequent changes.
@@ -68,6 +68,7 @@ Use STATUS for subsequent changes.
 | [18 Testing & Verification](../docs/18-testing/index.md) | Which suite finds which of 24 errors, hidden inputs and `synctest`, template databases and what a rollback hides, one suite for fake and original, contracts, model tests with shortening, fuzz targets behind a checksum, a scheduler for races, power failure at every write, simulation from one seed, faults and load for history checks, leaks, flaky tests and the price of repeating. `projects/labs/18-testing/` (`suitelab` and `dblab` need Docker; `mysterylab` is the spoiler for the checkpoint); P3.6 specified. |
 | [19 Security](../docs/19-security/index.md) | Threat models as an attack graph, sessions against tokens, OAuth with each defense alone and missing, mTLS and platform identity, forgotten permission checks and row-level security, order of a key change and envelopes, promises of cryptographic tools, ten kinds of injection, SSRF at the moment of connecting, differences between parsers, replay and expensive requests, whose code runs when, audit logs and base rates. `projects/labs/19-security/` (`rlslab` and `injectlab` need Docker; `reviewlab` is the spoiler for the checkpoint); the hardening pass over P2.1, P1.2 and P2.7 is specified. |
 | [20 System Design](../docs/20-system-design/index.md) | A method in twelve steps with a one-page design sheet, which questions are worth asking, building blocks with CPU time per operation, limits by contract, the bill at three sizes; case studies URL shortener, unique IDs, rate limiter, feature flags, service discovery, lock service (part 1), distributed cache, message log, metrics, logs, event processing, object storage, search (part 2), notifications, job scheduler, chat, booking, payments, API gateway (part 3); ten decisions with the number that flips each, the design interview. `projects/labs/20-system-design/` (`blocklab` needs Docker and Linux, `serieslab` Linux and 1 GB of disk, `gatelab` and `eightlab` Linux; `ranklab` searches the chapters of Modules 01 to 19; `roomlab` contains real data under CC BY 4.0; `eightlab` is the spoiler for the checkpoint, and the twelve problems of `drill` must stay unsolved). Chapters 11 and 21 are the designs of P4.1 and P4.2. |
+| [21 Production Engineering](../docs/21-production-engineering/index.md) | A readiness review that a program carries out, eight ways to bring out a version against six kinds of faults, canaries as arithmetic, eight changes with old and new versions at the same time, seven ways to move a column under load, configuration and flags as releases, stopping in a real Kubernetes, every way back at every moment, a new password and certificates, what an autoscaler's signal can't see and the bill at ten times the load, where data and backups really are, runbooks that can be started twice, repeated work and on-call turns. `projects/labs/21-production-engineering/` (`miglab`, `undolab`, `rotatelab` and `wronglab plan` need PostgreSQL in Docker; `k3slab` starts a privileged container with k3s, see below; `wronglab` is the spoiler for the checkpoint); the deployment pass over P2.1 and P3.1 is specified. |
 
 Standalone modules currently contain just `README.md` and `go.mod`, except `projects/raft`, which
 also has the finished test bench `raftsim` (no Raft in it):
@@ -101,25 +102,24 @@ race-clean tests, and failure injection; small chapter labs have a different bar
 ## Next curriculum entry point
 
 When asked to continue authoring, STATUS points to
-[21 Production Engineering](../docs/21-production-engineering/index.md): how a change gets into
-production, how its mistakes are noticed, and how it gets back out. Its landing page has twelve
-planned chapters.
+[22 Advanced Projects & Capstone](../docs/22-advanced-projects/index.md): two larger systems
+(P4.1 metrics, P4.2 API gateway) and the capstone `sluice` in phases. It consists of project
+pages and not of chapters, and it's larger than one iteration: agree on parts with the learner
+first, as for Module 20.
 
 The grand checkpoints of Stages 3 to 6 come after Module 23, by the learner's decision.
 
 Read targeted prerequisites rather than all previous modules:
 
-- For Module 21: graceful shutdown and configuration in
-  [06](../docs/06-go-production/index.md), the drain sequence of a load balancer in
-  [03](../docs/03-networking/index.md), locks and schema design in
-  [08](../docs/08-databases/index.md), changes as a source of outages, failure domains and the loss
-  of a region in [17](../docs/17-reliability/index.md), expand and contract with contracts in
-  [18](../docs/18-testing/index.md), the order of a key change in
-  [19](../docs/19-security/06-secrets.md). Module 20 has already treated flags
-  ([Chapter 6](../docs/20-system-design/06-feature-flags.md)), how large a first step must be
-  ([Chapter 16](../docs/20-system-design/16-notifications.md)), and deciding yesterday's requests
-  with a new table ([Chapter 21](../docs/20-system-design/21-api-gateway.md)): link to them, and
-  don't repeat them.
+- For Module 22: the designs of P4.1 and P4.2 already exist
+  ([20/11](../docs/20-system-design/11-metrics-ingestion.md),
+  [20/21](../docs/20-system-design/21-api-gateway.md)), the gateway's security requirements come
+  from the page that the [hardening pass](../docs/19-security/14-project-hardening-pass.md) asks
+  the learner to write, and its releases use the canary of the
+  [deployment pass](../docs/21-production-engineering/12-project-deployment-pass.md). The capstone
+  is proposed in [Capstone](../docs/00-orientation/05-capstone.md); it reuses P2.2, P3.2 with its
+  test bench `raftsim`, P3.5 and P3.6. Project pages follow the template with the six questions.
+- For a deliberately small Kubernetes in a lab: `21-production-engineering/internal/cluster`.
 - For more case studies in the style of Module 20: all have the same sections in the same order
   (story, "Attempt first" with predictions, the hard part in one italic sentence, a lab, design
   with rejected alternatives, promises, five failures, attackers, 10× and 100×), and each has a
@@ -145,7 +145,12 @@ Read targeted prerequisites rather than all previous modules:
   wrong order, a hotel that's full although a room is free every night, Santander's Christmas
   payments, charging electric cars, Fastly's outage in June 2021, two teams with different search
   systems, a passport office, exam results at 8:00, door codes of holiday flats, and price labels
-  in supermarkets (20); and those of Modules 15 and 16.
+  in supermarkets (20); HealthCare.gov, CrowdStrike in July 2024, GoCardless' foreign keys,
+  Cloudflare in November and December 2025, Atlassian's deleted sites, O2 and Ericsson in 2018,
+  Slack on January 4, 2021, the fires in Strasbourg and Paris, a payment that's charged twice
+  during a rollout, a renamed column with three wrong orders, a team that can no longer automate,
+  shopping carts with a new form of discount, and one phone number that becomes several (21); and
+  those of Modules 15 and 16.
 
 ## Verification and environment pitfalls
 
@@ -193,6 +198,12 @@ as `09-caching/redislab` does, before explaining an outlier.
 `20-system-design/ranklab` searches the chapters of Modules 01 to 19, and
 [20/15](../docs/20-system-design/15-search.md) quotes its results. After editing many of those
 chapters, run it again: single numbers can move by one.
+
+A Kubernetes node in a **privileged container** changes kernel settings of the *host*
+(`vm.overcommit_memory`, `kernel.panic`, `kernel.panic_on_oops`). `internal/cluster` of Module 21
+puts files over them and compares them at the end. Keep that if you change the helper, and check
+`sysctl` before and after any other experiment with `--privileged`. Labs that start containers
+must remove them on SIGINT, SIGTERM **and SIGPIPE** (`… | head`), and before every `os.Exit`.
 
 The labs' OpenTelemetry libraries stay at 1.47 and gRPC at 1.84, because chapters of Modules 06
 and 15 quote measurements and defaults of these versions. `go get ...@latest` for one of them

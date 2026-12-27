@@ -119,6 +119,8 @@ Three observations:
 
 So an autoscaler is good for the daily curve, which is slow and predictable. For the sale, whose date you know, order in advance. And for the loss of a zone, don't rely on it at all: thousands of other customers order at the same moment, in the same two remaining zones. This capacity must already be running. AWS calls this [static stability](https://aws.amazon.com/builders-library/static-stability-using-availability-zones/).
 
+The CPU is also only one possible signal. [Module 21](../21-production-engineering/09-capacity-and-cost.md) lets five rules compete, and each of them is blind to something.
+
 ### What it saves
 
 One day with a peak of 2.5 times the average:

@@ -110,7 +110,7 @@ There are different kinds of flags, and they shouldn't live equally long:
 
 ### The date on which it dies
 
-A flag is an `if` in your code. Twenty of them make a million combinations, and you test two. After the last step to 100%, one half of the `if` is dead code that still compiles. Knight's was nine years old.
+A flag is an `if` in your code. Twenty of them make a million combinations, and you test two. ([Module 21](../21-production-engineering/05-flags-and-configuration.md) shows which few tests find most of the faults.) After the last step to 100%, one half of the `if` is dead code that still compiles. Knight's was nine years old.
 
 So every release flag gets an end when it's born: an owner, and a date six weeks ahead. After that date, there's a ticket, and then the tests of the team that owns it fail. And **a name is never used again**. The service keeps the names of deleted flags and refuses them. That's one line of code, and it would have been worth 460 million dollars.
 

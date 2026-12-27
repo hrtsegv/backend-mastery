@@ -119,7 +119,7 @@ A drill doesn't have to begin with an outage. Go up step by step:
 
 Facebook's report on its [outage in 2021](https://engineering.fb.com/2021/10/05/networking-traffic/outage-details/) says that such drills were the reason why the restart went well: they already knew what happens if the power consumption of whole data centers jumps. But they had never simulated the loss of the backbone itself. You only practice what you've thought of.
 
-Measure two numbers in each drill: how long, and how many surprises. The second should fall. If it doesn't, you're practicing too rarely or changing too much by hand.
+Measure two numbers in each drill: how long, and how many surprises. The second should fall. If it doesn't, you're practicing too rarely or changing too much by hand. [Module 21](../21-production-engineering/10-several-regions.md) has a form for such a drill, and a plan that you can start a second time after it got stuck.
 
 ## What breaks this design?
 

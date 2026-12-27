@@ -102,7 +102,7 @@ Some modules do not introduce a new project; they revisit existing ones with a n
 | [**Instrumentation pass**](../15-observability/11-project-instrumentation-pass.md) — logs, metrics, traces via OpenTelemetry | 15 | Every project from P2.1 onward |
 | [**Performance pass**](../16-performance/12-project-performance-pass.md) — predict, profile, change one thing, measure; written report | 16 | P1.3, P1.6, P2.3, P2.7, P3.1 |
 | [**Reliability pass**](../17-reliability/13-project-reliability-pass.md) — promises, limits, experiments with predictions, runbooks, a proven restore | 17 | P2.7, P3.1, P3.2 |
-| **Deployment pass** — containers, rolling upgrade, zero-downtime migration | 21 | P2.1, P3.1, capstone components |
+| [**Deployment pass**](../21-production-engineering/12-project-deployment-pass.md) — images, a small cluster, a change of format, a schema change under load, a canary of your own against ten bad releases | 21 | P2.1, P3.1 |
 
 ## How projects are sized
 

@@ -140,17 +140,18 @@ Index `i3` still exists. No query uses it, but writes may still have to maintain
 4. Deploy code that reads the new column.
 5. Stop writing the old column, and drop it later.
 
-This takes days instead of minutes, and nobody notices. Module 21 develops it into a complete migration process, including the order of deployments.
+This takes days instead of minutes, and nobody notices. [Module 21](../21-production-engineering/04-online-migrations.md) develops it into a complete migration process, including the order of deployments and the way back for each step.
 
 ### Filling in rows
 
 `UPDATE t SET new = old` on 300 million rows is one transaction that runs for hours. It holds its locks and the [horizon](./05-mvcc.md) the whole time, creates 300 million dead rows, and floods the replicas. In batches, by key:
 
 ```sql
-UPDATE t SET new_n = n WHERE id > $1 AND id <= $1 + 5000 AND new_n IS NULL;
+UPDATE t SET new_n = n
+WHERE id > $1 AND id <= $1 + 5000 AND new_n IS DISTINCT FROM n;
 ```
 
-Commit after each batch. Watch the replication lag, and wait when it grows. The condition `new_n IS NULL` allows you to stop and start again at any time.
+Commit after each batch. Watch the replication lag, and wait when it grows. The condition allows you to stop and start again at any time. You'll often see `new_n IS NULL` in this place. That misses rows that an old and a new version of your program have both changed during the rollout, and [Module 21](../21-production-engineering/04-online-migrations.md) measures how many.
 
 ## Dealing with bloat
 

@@ -386,16 +386,19 @@ Projects: none new; designs feed **P4.1**, **P4.2**, and the capstone. Checkpoin
 
 ### 21 · Production Engineering — *M*
 
-Production readiness: deployment strategies (rolling, blue/green, canary, progressive delivery) and their preconditions; Kubernetes mechanics vs. simpler deployments; backward compatibility and API versioning; online schema migrations and expand/contract; feature flags and configuration safety; graceful shutdown and connection draining end to end; rollbacks and what cannot be rolled back; secrets and identity in deployment; capacity, cost, autoscaling; multi-region operations and DR drills; operational maturity (on-call, runbooks, toil).
+Getting changes into production and back out: readiness as questions that a program can ask; deployment strategies against kinds of faults, canaries as arithmetic, and what Kubernetes does of it; compatibility in two releases with an N−1 test; online schema changes under load; configuration and flags as releases of their own; stopping, from the load balancer to the connection pool; what can be taken back, and until when; certificates, passwords and images; the signals of an autoscaler and the bill at ten times the load; where data and backups really are, the reserve for a region, runbooks that can be started twice; repeated work, on-call turns and ownership.
 
 By the end you should be able to:
-- Plan a zero-downtime schema change for a large PostgreSQL table.
+- Plan a schema change for a large PostgreSQL table without a pause, with a condition and a way back for each step.
 - Draw the full timing diagram of a graceful shutdown from load balancer to database pool.
-- Explain what a canary must measure and when to promote or roll back.
-- Explain N-1 compatibility and design a wire-format change that survives a rolling deploy.
-- Write a production-readiness review for a service and a runbook for its top three failures.
+- Calculate how large and how long a canary has to be, and say what it has to be compared with.
+- Change a message or a stored format in two releases, and prove with an N−1 test that old and new can work next to each other.
+- Say for each moment of a change what can still be taken back.
+- Write a production-readiness review that asks for proof, and a runbook that can be started a second time.
+- Choose the signal of an autoscaler by what it can't see, and estimate a bill at ten times the load.
+- Recognize when a team can no longer free itself from repeated work, and choose what to automate first.
 
-Projects: deployment pass — rolling upgrade and zero-downtime migration exercises on the replicated KV and capstone components. Checkpoint: "the deploy went wrong" scenario; plan a zero-downtime schema change.
+Projects: the [deployment pass](../21-production-engineering/12-project-deployment-pass.md) over P2.1 and P3.1. They get images, a small cluster, a change of format, a schema change on 20 million rows and a canary of their own; then ten bad releases try to get past it. Checkpoint: eight statements; a release that the canary let through; a complete plan for a schema change; ten mistakes in a deployment; four calculations; the wish for a freeze in December.
 
 ---
 

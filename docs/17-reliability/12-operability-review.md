@@ -59,7 +59,7 @@ For everything in the table, the same rule applies: the alert must come early en
 
 ## A review in which only proofs count
 
-Before a service goes live, and once a year afterwards, somebody from *another* team asks these questions. The special thing about it is the third column. "Yes, we have that" isn't an answer. An answer is something that you can look at.
+Before a service goes live, and once a year afterwards, somebody from *another* team asks these questions. (Sixteen of them can be asked [by a program](../21-production-engineering/01-production-readiness.md).) The special thing about it is the third column. "Yes, we have that" isn't an answer. An answer is something that you can look at.
 
 | | Question | Proof |
 |---|---|---|

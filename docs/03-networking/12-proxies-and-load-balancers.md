@@ -85,7 +85,7 @@ sequenceDiagram
     B->>B: stop accepting, drain in-flight, exit
 ```
 
-The critical ordering: **the LB must stop sending traffic before the process stops accepting it.** If `SIGTERM` arrives first (the naive sequence), the process begins shutting down while the LB — which has not yet failed a health check — is still sending requests, and those requests hit a closing listener and error. That gap is the opening incident's eight seconds: health-check interval × unhealthy-threshold. The fix is a **pre-stop delay**: on `SIGTERM` (or in a Kubernetes `preStop` hook), fail readiness first, wait longer than the LB's detection window, *then* begin the graceful shutdown from Module 02's Chapter 9. Module 21 covers the full deployment sequence; the networking point is that the LB's health-check timing is a parameter of your shutdown correctness.
+The critical ordering: **the LB must stop sending traffic before the process stops accepting it.** If `SIGTERM` arrives first (the naive sequence), the process begins shutting down while the LB — which has not yet failed a health check — is still sending requests, and those requests hit a closing listener and error. That gap is the opening incident's eight seconds: health-check interval × unhealthy-threshold. The fix is a **pre-stop delay**: on `SIGTERM` (or in a Kubernetes `preStop` hook), fail readiness first, wait longer than the LB's detection window, *then* begin the graceful shutdown from Module 02's Chapter 9. [Module 21](../21-production-engineering/06-graceful-shutdown.md) measures the full sequence on a real Kubernetes; the networking point is that the LB's health-check timing is a parameter of your shutdown correctness.
 
 ## What a proxy changes about your traffic
 
@@ -146,7 +146,7 @@ Predict, then reason (these are design exercises as much as measurements):
 
 ## Interview perspective
 
-Proxy questions test whether you reason about the whole path: "client gets a 504 but the backend logged a 200 — explain" (timeout inversion, orphaned work, cancellation), "why is one gRPC replica getting all the traffic?" (L4 balances connections; HTTP/2 is one long-lived connection), "how do you deploy without dropping requests?" (readiness first, wait out the detection window, then drain — Module 21). Strong answers name the L4/L7 distinction as the root of most of these and treat every hop's timeouts as part of one stack.
+Proxy questions test whether you reason about the whole path: "client gets a 504 but the backend logged a 200 — explain" (timeout inversion, orphaned work, cancellation), "why is one gRPC replica getting all the traffic?" (L4 balances connections; HTTP/2 is one long-lived connection), "how do you deploy without dropping requests?" (readiness first, wait out the detection window, then drain — [Module 21](../21-production-engineering/06-graceful-shutdown.md)). Strong answers name the L4/L7 distinction as the root of most of these and treat every hop's timeouts as part of one stack.
 
 ## Solution to the prediction
 
@@ -164,4 +164,4 @@ With client 30 s, LB 10 s, handler 20 s: the client receives a **504 at 10 s** f
 
 - *Envoy documentation: architecture overview and HTTP connection management* (docs). The most thorough description of what a modern L7 proxy actually does per request — routing, retries, timeouts, circuit breaking — and the vocabulary the industry now uses.
 - *Load Balancing at Google with Maglev* — Eisenbud et al., NSDI (paper, 2016). How L4 balancing works at scale, including consistent hashing for connection affinity (a bridge to [Module 10](../10-scalability/06-consistent-hashing.md)).
-- *Kubernetes: Pod termination and readiness probes* (docs). The exact ordering of readiness, `preStop`, `SIGTERM`, and grace period — the mechanism behind the draining sequence, revisited in Module 21.
+- *Kubernetes: Pod termination and readiness probes* (docs). The exact ordering of readiness, `preStop`, `SIGTERM`, and grace period — the mechanism behind the draining sequence, revisited in [Module 21](../21-production-engineering/06-graceful-shutdown.md).

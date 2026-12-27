@@ -53,7 +53,7 @@ The runtime installs handlers for nearly every signal at startup and implements 
 The protocol every long-running service should implement, and the one `gracefulsrv` implements:
 
 1. Register for `SIGTERM` and `SIGINT` (`signal.NotifyContext`).
-2. On the first signal: **stop accepting** new work (close listeners; `http.Server.Shutdown` does this and stops keep-alive connections from being reused), **drain** in-flight work with a deadline, then stop background workers in dependency order, flush buffers, close pools, exit 0. Module 05 covers ordering; Module 21 covers how the load balancer's draining must precede the signal.
+2. On the first signal: **stop accepting** new work (close listeners; `http.Server.Shutdown` does this and stops keep-alive connections from being reused), **drain** in-flight work with a deadline, then stop background workers in dependency order, flush buffers, close pools, exit 0. Module 05 covers ordering; [Module 21](../21-production-engineering/06-graceful-shutdown.md) covers how the load balancer's draining fits in: in Kubernetes, the signal and the end of the traffic start at the same moment, so the process has to wait.
 3. Bound the whole thing to less than the supervisor's grace period. `docker stop` gives 10 seconds by default (`-t`); Kubernetes gives `terminationGracePeriodSeconds`, 30 by default, after running any `preStop` hook. When it expires, `SIGKILL`.
 4. If a second `SIGTERM` or `SIGINT` arrives, exit immediately — an operator pressing Ctrl-C twice means it.
 
@@ -189,7 +189,7 @@ Predict, then change:
 
 ## Interview perspective
 
-"How does graceful shutdown work in a container?" is asked by anyone who has been burned by it; strong answers cover the signal, the grace period, the shell-wrapper trap, `exec` form, and the drain ordering, and mention that the load balancer must stop sending traffic *before* the process stops accepting (Module 21). "What's PID 1 and why does it matter?" wants both the signal rule and reaping. Weak answers implement a handler and assume the rest.
+"How does graceful shutdown work in a container?" is asked by anyone who has been burned by it; strong answers cover the signal, the grace period, the shell-wrapper trap, `exec` form, and the drain ordering, and mention that the load balancer must stop sending traffic *before* the process stops accepting ([Module 21](../21-production-engineering/06-graceful-shutdown.md)). "What's PID 1 and why does it matter?" wants both the signal rule and reaping. Weak answers implement a handler and assume the rest.
 
 ## Solution to the prediction
 

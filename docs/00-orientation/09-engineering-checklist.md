@@ -9,7 +9,7 @@ Questions a strong backend engineer asks *automatically* — of a design, of a P
 
 This list grows. Each module adds the questions it teaches you to ask (marked with the module number). Add your own; the ones you add after being burned are the most valuable.
 
-**Last updated:** 2026-12-27 (questions from Modules 01–20).
+**Last updated:** 2026-12-27 (questions from Modules 01–21).
 
 ## Load and capacity
 
@@ -84,6 +84,7 @@ This list grows. Each module adds the questions it teaches you to ask (marked wi
 - What is the failure domain? What else fails when this fails? *(17)*
 - What is the blast radius of a bad deploy of this component? *(21)*
 - Can the system recover on its own after a transient outage, or does it need a human? *(10, 17)*
+- If the region is gone: where are the key of the backup, the images, the DNS and the login of the people who move it? *(17, 21)*
 - What is the behavior when the disk is full? When the clock jumps? When DNS fails? *(02, 11)*
 - Does `SIGTERM` actually reach the process (exec form, no shell wrapper), and does the drain fit inside the grace period? *(02, 21)*
 - What does the health check measure — the kernel's ability to accept, or the application's ability to serve? Would it notice a deadlock? *(02, 05, 17)*
@@ -277,10 +278,19 @@ This list grows. Each module adds the questions it teaches you to ask (marked wi
 ## Deployment and change
 
 - What happens during a deploy — to in-flight requests, connections, queues, leases? *(21)*
-- Is the change backward compatible with the previous version running at the same time? *(21)*
-- Can it be rolled back? Including the data? *(21)*
-- Is the schema change lock-safe on the largest table? *(08, 21)*
-- Is the change behind a flag, and is the flag's failure mode safe? *(21)*
+- Which versions run at the same time during this change, and can each read what the others write? What does an *old* one do with new data: read it, refuse it, or write it back without the new part? *(03, 21)*
+- Is there a test in which the old and the new version work side by side on the same data? *(21)*
+- Until which step can we go back, and what happens to the data written after it? Does the plan say where "from here on, there's no way back" begins? *(21)*
+- How many requests must the new version have seen before "no errors" means something? *(21)*
+- What is the canary compared with? Would we notice if the new version harms the old one, or a neighbor? *(21)*
+- Is the schema change lock-safe on the largest table? Is there a `lock_timeout`, and who waits behind it? *(08, 21)*
+- Does a job that copies data find rows that an old and a new version have both changed? What does it do with a value that changes while the statement is running? *(08, 21)*
+- Is the change behind a flag, and is the flag's failure mode safe? Has anybody ever turned it the other way? *(21)*
+- What does the program do with a configuration that it can't read: stop, or keep the last good one? *(06, 21)*
+- For how long after SIGTERM do requests still arrive, and does the program wait for it? Is the sum of all phases smaller than the grace period? *(05, 21)*
+- After a new password or certificate: when has the last connection used the old one? What expires next, and who hears it if the renewal stops working? *(19, 21)*
+- Who and what can put a version into production, and does every one of these ways pass the same checks? *(21)*
+- Can the runbook be started a second time after it got stuck in the middle? *(17, 21)*
 - Do settings and data go out in steps, as code does? What does the program do with an empty or a tenfold one? *(17)*
 - How long did the last rollback take, and may the person on call do it without asking? *(17)*
 - Does this change break a caller: a new struct field, a new interface method, a reordered field? Which of those does the compiler catch? *(06)*
@@ -374,7 +384,9 @@ This list grows. Each module adds the questions it teaches you to ask (marked wi
 
 ## Cost and simplicity
 
-- What does this cost per month at current scale and at 10×? *(21)*
+- What does this cost per month at current scale and at 10×, line by line? Which line grows faster than the load? *(21)*
+- What can the autoscaler's signal not see? What does it do when a dependency is slow, and what if it orders hundreds of servers at once? *(10, 21)*
+- Which work do people repeat by hand, does it grow with the number of customers, and when does it fill the week? *(21)*
 - What is the simplest design that meets the actual requirements? *(23)*
 - What are we adding that we could remove? What are we building that we could buy or not need? *(23)*
 - Who operates this, and what does it cost them at 3 a.m.? *(17, 21)*

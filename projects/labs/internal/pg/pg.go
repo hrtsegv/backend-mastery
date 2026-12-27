@@ -37,9 +37,9 @@ func Start(ctx context.Context, memory bool, settings ...string) (*Server, error
 		return nil, fmt.Errorf("docker run: %w (this lab needs Docker)", err)
 	}
 	s := &Server{id: strings.TrimSpace(string(out))}
-	// Without this, Ctrl-C would leave the container behind.
+	// Without this, Ctrl-C would leave the container behind, and so would "| head".
 	stop := make(chan os.Signal, 1)
-	signal.Notify(stop, os.Interrupt, syscall.SIGTERM)
+	signal.Notify(stop, os.Interrupt, syscall.SIGTERM, syscall.SIGPIPE)
 	go func() {
 		<-stop
 		s.Stop()

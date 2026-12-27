@@ -47,7 +47,7 @@ The reason why releases are the lever: at Google, [about 70% of outages](https:/
 
 **A stop helps if the work changes.** In the fifth row, no new changes are written during the stop either. The team works on the causes of the last incidents. This costs 14% of the changes per year, and it halves the outage time. The stop isn't the measure. It *makes room* for the measure.
 
-**Small steps help more than any stop.** The seventh row ignores the budget and is better than all the rows above it. Every change goes out by itself, and first to 5% of the users for an hour. Then most faults hit only a few, and there's no question about which change it was. If you have only one thing to build, build this one. ([Module 21](../21-production-engineering/index.md) covers how.)
+**Small steps help more than any stop.** The seventh row ignores the budget and is better than all the rows above it. Every change goes out by itself, and first to 5% of the users for an hour. Then most faults hit only a few, and there's no question about which change it was. If you have only one thing to build, build this one. ([Module 21](../21-production-engineering/02-deployment-strategies.md) covers how, and [how large such a first step has to be](../21-production-engineering/02-deployment-strategies.md#how-large-and-for-how-long).)
 
 ## A policy that works
 

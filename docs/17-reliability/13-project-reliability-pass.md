@@ -45,7 +45,7 @@ You'll write down your answers *before* you try them. **At least two of your pre
 ## How could we evolve it?
 
 - [Module 18](../18-testing/13-project-simulation-harness.md) turns the experiments into tests that run with every change, with a simulated network, disk and clock.
-- [Module 21](../21-production-engineering/index.md) adds releases in steps, and with them the most frequent cause of incidents.
+- [Module 21](../21-production-engineering/12-project-deployment-pass.md) adds releases in steps, and with them the most frequent cause of incidents.
 - The capstone gets the same treatment, with a larger table.
 
 ---

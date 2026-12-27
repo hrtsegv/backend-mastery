@@ -45,7 +45,7 @@ notes/         private notes (git-ignored)
 
 ## Status
 
-Orientation is reviewed; Modules 01–20 are drafted with runnable labs and checkpoints,
+Orientation is reviewed; Modules 01–21 are drafted with runnable labs and checkpoints,
 and Stages 1 and 2 with their grand checkpoints.
 Standalone projects are learner scaffolds. The grand checkpoints of Stages 3 to 6 follow
 after Module 23.

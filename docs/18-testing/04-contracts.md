@@ -138,6 +138,8 @@ Sometimes the change is right, and then the procedure has three releases and not
 2. **Move everybody**, and *measure* who still uses the old one. With contracts you can read it off. Without contracts, you need a counter for each consumer.
 3. **Remove it** when no contract mentions it any more.
 
+[Module 21](../21-production-engineering/03-compatibility.md) lets old and new versions run next to each other during such a change, and counts what goes wrong if one of the releases is left out.
+
 Never reuse a name with a new meaning. In the table, that's the row that slips through two of three checks, and the one with the most expensive consequence.
 
 ## What breaks this design?

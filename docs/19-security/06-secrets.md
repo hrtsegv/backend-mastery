@@ -47,7 +47,7 @@ The complete order has two waits, and each has its reason:
 2. **Sign with the new one.** Then wait until the *last old token* has expired (here: a minute and 15 minutes).
 3. **Drop the old one.**
 
-It's the pattern *expand and contract* from [Module 8](../08-databases/13-operations.md), and it applies to every shared secret: webhooks, API keys of partners, database passwords (two users, alternating), encryption keys.
+It's the pattern *expand and contract* from [Module 8](../08-databases/13-operations.md), and it applies to every shared secret: webhooks, API keys of partners, database passwords (two users, alternating; [Module 21](../21-production-engineering/08-secrets-and-certificates.md) tries it under load), encryption keys.
 
 If you build an API that gives out keys, **give every customer two slots**. Whoever has only one can't change it without an outage, and so won't.
 
