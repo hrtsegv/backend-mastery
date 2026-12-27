@@ -9,7 +9,7 @@ Questions a strong backend engineer asks *automatically* — of a design, of a P
 
 This list grows. Each module adds the questions it teaches you to ask (marked with the module number). Add your own; the ones you add after being burned are the most valuable.
 
-**Last updated:** 2026-12-27 (questions from Modules 01–19 and from Parts 1 and 2 of Module 20).
+**Last updated:** 2026-12-27 (questions from Modules 01–20).
 
 ## Load and capacity
 
@@ -417,6 +417,22 @@ This list grows. Each module adds the questions it teaches you to ask (marked wi
 - When was each byte last read and compared with its checksum? *(07, 20)*
 - What does the program that cleans up do with something it doesn't know? How would we undo its mistake? *(20)*
 - How would we notice an answer that's quick and wrong? Where are the questions whose right answers are written down? *(20)*
+
+## What can't be taken back
+
+- After which step can this not be undone any more, and what do we check right before it? *(20)*
+- Until when is this message of any use? Who throws it away afterwards? *(20)*
+- Is the first step large enough that a mistake would reach us? How many letters would we get? *(20)*
+- The correction: who may send it, and is it already written? *(20)*
+- By when does somebody need this result? What has to be late if the night is too short, and who has decided that? *(20)*
+- What should have happened tonight and didn't? Where is that a row, and not a silence? *(17, 20)*
+- Do we sell *this* one or *one of them*? Do we have to decide that already? *(20)*
+- Who ends the state "unknown", and by when? *(11, 20)*
+- Against whose list do we compare ours every night, and what if this comparison didn't run? *(20)*
+- Which limit would hold even if our own program were wrong? *(20)*
+- How far does one person's change reach within a minute? Could we decide yesterday's requests with it first? *(17, 20)*
+- Does the way back need anything that may be broken at that moment? *(20)*
+- Can this decision be reversed? If it can, why is there a meeting? *(20)*
 
 ## Judgment
 

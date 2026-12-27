@@ -1,11 +1,11 @@
 ---
 title: "20 · System Design"
-description: "A design method with numbers, building blocks and what they cost, and case studies that begin with the hard part and end with what breaks the design. Two of three parts are written: six systems that everybody needs all the time, and seven with more data than one machine can hold."
+description: "A design method with numbers, building blocks and what they cost, and nineteen case studies that begin with the hard part and end with what breaks the design: small data that everybody needs, more data than one machine can hold, and systems that act on people and money. Then ten decisions with the number at which they flip, the design interview, and a checkpoint against the clock."
 ---
 
 # 20 · System Design
 
-<span class="status status--drafting">drafting</span> · Parts 1 and 2 of 3 are written (15 of 24 chapters) · Stage 6 · Size XL · Prerequisites: everything through [19](../19-security/index.md); for Part 1 especially [10](../10-scalability/index.md), [11](../11-distributed-foundations/index.md) and [13](../13-consensus-and-coordination/index.md), for Part 2 [07](../07-storage-engines/index.md), [09](../09-caching/index.md), [14](../14-messaging/index.md) and [15](../15-observability/index.md)
+<span class="status status--draft">draft</span> · Stage 6 · Size XL · Prerequisites: everything through [19](../19-security/index.md); for Part 1 especially [10](../10-scalability/index.md), [11](../11-distributed-foundations/index.md) and [13](../13-consensus-and-coordination/index.md), for Part 2 [07](../07-storage-engines/index.md), [09](../09-caching/index.md), [14](../14-messaging/index.md) and [15](../15-observability/index.md), for Part 3 [08](../08-databases/index.md), [13](../13-consensus-and-coordination/index.md) and [17](../17-reliability/index.md)
 
 ## Why this module exists
 
@@ -26,7 +26,11 @@ This module teaches a method and applies it to nineteen systems. The case studie
 - Say for a store where its data has weight: how long a machine takes to repair, what the journey between zones costs, and whether the design still *works* while a zone is away.
 - Decide whether work belongs to writing or to reading (an index, a sum, a column), from how often somebody asks.
 - Separate what must be fast from what must be right, give both numbers different names, and count everything again when the rule changes.
-- *(Part 3)* Give the constraints that flip each classic decision, and present a design to a skeptical reviewer.
+- Find the point in a design after which nothing can be taken back (a message, a payout, an order that everybody has seen), and put the checks in front of it.
+- Treat "unknown" as a third answer next to yes and no, and say who ends it and by when.
+- Design the way of a *change* through a system, and not only the way of a request.
+- Give each classic decision the number at which it flips, and write that number into the record and into the monitoring.
+- Present a design in 45 minutes to somebody who interrupts you.
 
 ## Part 1: small data that everybody needs all the time
 
@@ -53,9 +57,22 @@ The six systems are in this order on purpose. They need more and more agreement.
 
 In these seven, the same bytes are written once and read very differently often. A cached value is read all the time, a log line almost never. Ask that first, and most of the design follows: who does the work, the writer or the reader?
 
-## Part 3 (planned)
+## Part 3: systems that act on people and money
 
-**Systems that act on people and money.** 16. Notifications · 17. Job scheduler · 18. Chat · 19. Booking · 20. Payments · 21. API gateway · 22. The decision catalog · 23. Interview perspective · 24. Checkpoint, with timed designs at three scales.
+16. [The alarm took one minute, and the correction took 38](./16-notifications.md) — notifications: until when a message is useful, how large a first step must be, and when not to send.
+17. [A bank lost its list of nightly jobs, and it took three weeks to catch up](./17-job-scheduler.md) — job scheduler: deadlines instead of starting times, jobs that didn't begin, and the morning after a lost night.
+18. [Both phones showed the same four messages, and one of them meant yes](./18-chat.md) — chat: one number that does three jobs, a push that's only a hint, and green dots that cost more than the messages.
+19. [The hotel was full, and every night a room was empty](./19-booking.md) — booking: this room or a room, holds that end, and five websites with old copies.
+20. [On Christmas Day, a bank made 75,000 payments twice](./20-payments.md) — payments: paid, declined and unknown, and a comparison that sees what nobody reports.
+21. [One customer changed a setting, and 85 percent of a network answered with errors](./21-api-gateway.md) — API gateway: what each step costs, and yesterday's requests decided a second time.
+
+In these six, a mistake leaves the building. A cache can be emptied and an index can be built again. A message has been read, a guest stands at the reception, and the money is in somebody else's account. So the question is always the same: *where's the point of no return, and what do we check in front of it?*
+
+## At the end: decide, explain, prove it
+
+22. [Two teams decided the opposite, and both were right](./22-decision-catalog.md) — ten decisions with their numbers, how far 26 systems were away from them, and eight sentences that came back.
+23. [Two candidates drew the same picture, and one of them got the job](./23-interview-perspective.md) — the design interview: what the other side writes down, and a program that interrupts you.
+24. [Checkpoint: a whole country at eight o'clock, and 27 million price labels](./24-checkpoint.md) — two timed designs at three sizes, an attack, a move without a second attempt, and five calculations.
 
 ## How to work with a case study
 
@@ -67,7 +84,7 @@ In these seven, the same bytes are written once and read very differently often.
 
 ## Experiments
 
-Only `blocklab` needs Docker (and `ranklab -pg`). Commands and running times are in `projects/labs/20-system-design/README.md`.
+Only `blocklab` needs Docker (and `ranklab -pg` and `roomlab -pg`). Commands and running times are in `projects/labs/20-system-design/README.md`.
 
 | Experiment | What it shows |
 |---|---|
@@ -87,12 +104,21 @@ Only `blocklab` needs Docker (and `ranklab -pg`). Commands and running times are
 | `recountlab` | Three days of clicks counted at four moments, and everything again from the beginning |
 | `piecelab` | A small Reed–Solomon code, zones that disappear, and a wrong byte that spreads |
 | `ranklab` | A search engine over this book, judged by 60 questions |
+| `belllab` | A campaign with a mistake in it, and a week of notifications for 20,000 people under seven rules |
+| `nightlab` | A night with 10,000 jobs, with enough machines and with one too few |
+| `chatlab` | Conversations on a bad network, sorted in four ways, and what a chat really sends |
+| `roomlab` | 79,000 real bookings of a hotel sold again, holds, partners with old copies, and four transactions in PostgreSQL |
+| `matchlab` | A day of payments with a provider that sometimes doesn't answer, and the comparison at night |
+| `gatelab` | A gateway as a real process, one step after the other, and twelve wrong changes against four checks |
+| `fliplab` | Ten decisions, the number at which each one flips, and how certain it is |
+| `drill` | An interviewer with twelve problems, a clock and interruptions |
+| `eightlab` | The morning of the exam results. **It's the solution to a part of the checkpoint** |
 
-`blocklab` was measured with Go 1.26.6, PostgreSQL 18.7, Redis 8.12.2 and NATS 2.15.4 on Ubuntu 24.04, Linux 6.8.0-155, a Ryzen 7 5800U with 16 threads and 14 GB of memory, **on battery** and with a warm processor. The times in `serieslab`, `needlelab`, `recountlab`, `piecelab` and `ranklab` come from the same computer, also on battery. All the rest are simulations or calculations, and their results don't depend on the computer. The prices are list prices from December 2026.
+`blocklab` was measured with Go 1.26.6, PostgreSQL 18.7, Redis 8.12.2 and NATS 2.15.4 on Ubuntu 24.04, Linux 6.8.0-155, a Ryzen 7 5800U with 16 threads and 14 GB of memory, **on battery** and with a warm processor. The times in `serieslab`, `needlelab`, `recountlab`, `piecelab` and `ranklab` come from the same computer, also on battery. `gatelab`, `eightlab` and `roomlab -pg` were measured on it **with the charger**, so don't compare their times with the others. All the rest are simulations or calculations, and their results don't depend on the computer. The prices are list prices from December 2026.
 
 ## Projects
 
-No new code. Each case study gives you a design in your `notes/`, written before you've read ours. At least ten of them become the portfolio for [Graduation](../00-orientation/06-graduation.md). Six chapters continue your own projects at a larger size: [P2.1](../06-go-production/15-project-config-service.md) in Chapter 6, [P2.6](../11-distributed-foundations/11-project-service-discovery.md) in Chapter 7, [P3.3](../13-consensus-and-coordination/14-project-lock-service.md) in Chapter 8, [P2.5](../09-caching/11-project-distributed-cache.md) in Chapter 9, [P3.5](../14-messaging/15-project-event-processing.md) in Chapter 13, and the [limiter of Module 10](../10-scalability/09-rate-limiting-at-scale.md) in Chapter 5. Chapter 11 is the design for P4.1 (metrics). The one for P4.2 (gateway) follows in Part 3.
+No new code. Each case study gives you a design in your `notes/`, written before you've read ours. At least ten of them become the portfolio for [Graduation](../00-orientation/06-graduation.md). Seven chapters continue your own projects at a larger size: [P2.1](../06-go-production/15-project-config-service.md) in Chapter 6, [P2.6](../11-distributed-foundations/11-project-service-discovery.md) in Chapter 7, [P3.3](../13-consensus-and-coordination/14-project-lock-service.md) in Chapter 8, [P2.5](../09-caching/11-project-distributed-cache.md) in Chapter 9, [P3.5](../14-messaging/15-project-event-processing.md) in Chapter 13, [P3.4](../13-consensus-and-coordination/15-project-scheduler.md) in Chapter 17, and the [limiter of Module 10](../10-scalability/09-rate-limiting-at-scale.md) in Chapter 5. Two chapters are designs for what you'll build in [Module 22](../22-advanced-projects/index.md): Chapter 11 for P4.1 (metrics) and Chapter 21 for P4.2 (gateway).
 
 ## Source expedition
 
@@ -110,10 +136,20 @@ And for Part 2:
 
 The question here: *who does the work, the one who writes or the one who reads?*
 
+And for Part 3:
+
+- **Kubernetes, `pkg/controller/cronjob/utils.go`**: a comment describes a controller that stood still from Friday until Tuesday, and what should happen to 80 missed runs. How many does the code really begin? Which of the four kinds in Chapter 17 is that?
+- **Synapse (a Matrix server), `synapse/storage/util/id_generators.py`**: several processes give out numbers for the same stream. What may a reader see while no. 6 is still being written and no. 7 is finished?
+- **Envoy, `tools/router_check/router.cc`**: a program that decides requests with a table of routes and sends nothing. What would you have to add so that it could compare yesterday's requests under two tables?
+
+The question here: *what can't be taken back, and what does the code check before it?*
+
 ## Interview perspective
 
-This module is the preparation for the design interview, but that's not all it is. Every chapter has a paragraph on how a strong answer sounds. The common thread in Part 1: say the hard part before you draw, calculate before you add a box, and ask "how would I know?" for every promise. In Part 2, it's the weight of data: how much is on one machine, how long to copy it, and who reads it how often? The format, the timing and typical traps get their own chapter at the end of Part 3.
+This module is the preparation for the design interview, but that's not all it is. Every chapter has a paragraph on how a strong answer sounds. The common thread in Part 1: say the hard part before you draw, calculate before you add a box, and ask "how would I know?" for every promise. In Part 2, it's the weight of data: how much is on one machine, how long to copy it, and who reads it how often? In Part 3, it's the point after which nothing can be taken back. The format, the timing and the traps have a [chapter of their own](./23-interview-perspective.md), with two conversations to grade.
 
 ## Checkpoint
 
-It comes at the end of Part 3: timed designs of 45 minutes for problems you haven't seen, an attack on your own result, and a plan for moving from one scale to the next. Until then, the sheets that you fill in before each case study are your checkpoint. Compare the first one with the thirteenth.
+[Three hours in six parts](./24-checkpoint.md): eight statements to judge, two complete designs of 45 minutes for problems that you haven't seen, a finished design with ten flaws, a move that has only one attempt, and five calculations. Solutions are collapsed, and there's a rubric.
+
+The other half of the checkpoint is what you've collected on the way. Compare your first design sheet with the nineteenth.

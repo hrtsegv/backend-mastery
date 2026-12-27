@@ -40,9 +40,8 @@ components; it is a proposal, not an existing service.
 
 ## State at exploration
 
-Orientation is reviewed. Modules 01–19 are fully drafted with checkpoints and
-self-review notes, awaiting learner review; Module 20 has its first 8 of 24 chapters,
-and Modules 21–23 have landing pages only. The grand checkpoints of [Stage 1](../docs/03-networking/19-grand-checkpoint-stage-1.md)
+Orientation is reviewed. Modules 01–20 are fully drafted with checkpoints and
+self-review notes, awaiting learner review; Modules 21–23 have landing pages only. The grand checkpoints of [Stage 1](../docs/03-networking/19-grand-checkpoint-stage-1.md)
 and [Stage 2](../docs/06-go-production/17-grand-checkpoint-stage-2.md) are drafted. The learner
 wants those of Stages 3 to 6 only after Module 23. The graduation assessments are defined.
 Use STATUS for subsequent changes.
@@ -68,7 +67,7 @@ Use STATUS for subsequent changes.
 | [17 Reliability Engineering](../docs/17-reliability/index.md) | What eight definitions of "available" see, error budgets as a decision, shared fate and startup circles, timeouts and retries over a call graph, bulkheads and the traps of a real breaker, health checks, cascades and starting from zero, backups that were restored, losing a region, chaos experiments, incidents and reports, operability review. `projects/labs/17-reliability/` (`restorelab` needs Docker; `blackoutlab` is the spoiler for the checkpoint); `internal/fault` is a TCP proxy for learners' own experiments, `internal/fleet` simulates a service behind a balancer; the reliability pass is specified. |
 | [18 Testing & Verification](../docs/18-testing/index.md) | Which suite finds which of 24 errors, hidden inputs and `synctest`, template databases and what a rollback hides, one suite for fake and original, contracts, model tests with shortening, fuzz targets behind a checksum, a scheduler for races, power failure at every write, simulation from one seed, faults and load for history checks, leaks, flaky tests and the price of repeating. `projects/labs/18-testing/` (`suitelab` and `dblab` need Docker; `mysterylab` is the spoiler for the checkpoint); P3.6 specified. |
 | [19 Security](../docs/19-security/index.md) | Threat models as an attack graph, sessions against tokens, OAuth with each defense alone and missing, mTLS and platform identity, forgotten permission checks and row-level security, order of a key change and envelopes, promises of cryptographic tools, ten kinds of injection, SSRF at the moment of connecting, differences between parsers, replay and expensive requests, whose code runs when, audit logs and base rates. `projects/labs/19-security/` (`rlslab` and `injectlab` need Docker; `reviewlab` is the spoiler for the checkpoint); the hardening pass over P2.1, P1.2 and P2.7 is specified. |
-| [20 System Design](../docs/20-system-design/index.md), parts 1 and 2 of 3 | A method in twelve steps with a one-page design sheet, which questions are worth asking, building blocks with CPU time per operation, limits by contract, the bill at three sizes; case studies URL shortener, unique IDs, rate limiter, feature flags, service discovery, lock service (part 1), distributed cache, message log, metrics, logs, event processing, object storage, search (part 2). `projects/labs/20-system-design/` (`blocklab` needs Docker and Linux, `serieslab` Linux and 1 GB of disk; `ranklab` searches the chapters of Modules 01 to 19). |
+| [20 System Design](../docs/20-system-design/index.md) | A method in twelve steps with a one-page design sheet, which questions are worth asking, building blocks with CPU time per operation, limits by contract, the bill at three sizes; case studies URL shortener, unique IDs, rate limiter, feature flags, service discovery, lock service (part 1), distributed cache, message log, metrics, logs, event processing, object storage, search (part 2), notifications, job scheduler, chat, booking, payments, API gateway (part 3); ten decisions with the number that flips each, the design interview. `projects/labs/20-system-design/` (`blocklab` needs Docker and Linux, `serieslab` Linux and 1 GB of disk, `gatelab` and `eightlab` Linux; `ranklab` searches the chapters of Modules 01 to 19; `roomlab` contains real data under CC BY 4.0; `eightlab` is the spoiler for the checkpoint, and the twelve problems of `drill` must stay unsolved). Chapters 11 and 21 are the designs of P4.1 and P4.2. |
 
 Standalone modules currently contain just `README.md` and `go.mod`, except `projects/raft`, which
 also has the finished test bench `raftsim` (no Raft in it):
@@ -101,37 +100,38 @@ race-clean tests, and failure injection; small chapter labs have a different bar
 
 ## Next curriculum entry point
 
-When asked to continue authoring, STATUS points to part 3 of
-[20 System Design](../docs/20-system-design/index.md). The learner agreed to write this module
-in three parts (2026-12-27), with one commit for each part. The order is fixed on the landing
-page, and links to chapters that aren't written yet must not be essential:
-
-- **Part 3, systems that act on people and money:** 16 notifications, 17 job scheduler, 18 chat,
-  19 booking, 20 payments, 21 API gateway (the design of P4.2, from the requirements page of the
-  hardening pass), 22 decision catalog, 23 interview perspective, 24 checkpoint with timed designs.
-- Parts 1 and 2 are written. Part 3 can build on them: the classes of the message log (Chapter 10,
-  "how old may a message be?"), preliminary and final numbers with versions of a rule (Chapter 13),
-  "first the bytes, then the row" (Chapter 14), and permissions inside an index (Chapter 15).
+When asked to continue authoring, STATUS points to
+[21 Production Engineering](../docs/21-production-engineering/index.md): how a change gets into
+production, how its mistakes are noticed, and how it gets back out. Its landing page has twelve
+planned chapters.
 
 The grand checkpoints of Stages 3 to 6 come after Module 23, by the learner's decision.
 
 Read targeted prerequisites rather than all previous modules:
 
-- For Module 20: read [Chapter 1](../docs/20-system-design/01-the-design-method.md) (method, design
-  sheet) and one case study first; all of them have the same sections in the same order: story,
-  "Attempt first" with predictions, the hard part in one italic sentence, a lab, design with
-  rejected alternatives, promises, five failures, attackers, 10× and 100×. Each case study needs a
-  hard part of its own that no other has. Numbers for building blocks and prices are in
-  [Chapter 2](../docs/20-system-design/02-building-blocks.md); link to them and to the measurements
-  of [08](../docs/08-databases/index.md) to [14](../docs/14-messaging/index.md) instead of deriving
-  them again. Case studies must not repeat the shops, banks and ticket sales of the checkpoints
-  listed below, and the payment system must not give away the ledger of the Stage 6 grand checkpoint.
+- For Module 21: graceful shutdown and configuration in
+  [06](../docs/06-go-production/index.md), the drain sequence of a load balancer in
+  [03](../docs/03-networking/index.md), locks and schema design in
+  [08](../docs/08-databases/index.md), changes as a source of outages, failure domains and the loss
+  of a region in [17](../docs/17-reliability/index.md), expand and contract with contracts in
+  [18](../docs/18-testing/index.md), the order of a key change in
+  [19](../docs/19-security/06-secrets.md). Module 20 has already treated flags
+  ([Chapter 6](../docs/20-system-design/06-feature-flags.md)), how large a first step must be
+  ([Chapter 16](../docs/20-system-design/16-notifications.md)), and deciding yesterday's requests
+  with a new table ([Chapter 21](../docs/20-system-design/21-api-gateway.md)): link to them, and
+  don't repeat them.
+- For more case studies in the style of Module 20: all have the same sections in the same order
+  (story, "Attempt first" with predictions, the hard part in one italic sentence, a lab, design
+  with rejected alternatives, promises, five failures, attackers, 10× and 100×), and each has a
+  hard part of its own that no other has.
 - For the grand checkpoints, later: their themes in
   [Milestones](../docs/00-orientation/04-milestones.md), the form of the
   [Stage 2 checkpoint](../docs/06-go-production/17-grand-checkpoint-stage-2.md), and the
   module checkpoints of the stage, whose incidents they must not repeat. Stage 4's theme
   includes duplicate charges and a rebalance, which the
   [Module 14 checkpoint](../docs/14-messaging/16-checkpoint.md) treats too: choose other causes.
+  Stage 6's ledger is left out of the [payments chapter](../docs/20-system-design/20-payments.md)
+  on purpose, and that chapter says so.
 - Used up as incidents: a slow database whose recovery is prevented by retries, checks, restarts
   and the autoscaler, and an announced release with an empty budget (17); a batcher whose old
   timer fires during `Close`, a payment provider that forgets its keys, a ticket shop, and a
@@ -140,8 +140,12 @@ Read targeted prerequisites rather than all previous modules:
   checks addresses, Knight Capital, the serial numbers of tanks, short links that were guessed,
   Kubernetes' lists of 5,000 addresses and Chubby's planned outages, a shared cache with a new
   feature of another team, a dead machine on a Friday, the busiest shopping day, payments with an
-  expired certificate, Facebook's video metric, S3 in February 2017, and a search that nobody
-  complained about (20); and those of Modules 15 and 16.
+  expired certificate, Facebook's video metric, S3 in February 2017, a search that nobody
+  complained about, Hawaii's false alarm, the lost job list of RBS in 2012, two chat answers in the
+  wrong order, a hotel that's full although a room is free every night, Santander's Christmas
+  payments, charging electric cars, Fastly's outage in June 2021, two teams with different search
+  systems, a passport office, exam results at 8:00, door codes of holiday flats, and price labels
+  in supermarkets (20); and those of Modules 15 and 16.
 
 ## Verification and environment pitfalls
 

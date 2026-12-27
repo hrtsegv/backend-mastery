@@ -59,7 +59,7 @@ The line about the reserve deserves a calculation. You need 96 vCPUs and want to
 | A timer: "every night at two" | runs ten times | a job queue, or one lease |
 | Counters and limits | ten times the limit | [Chapter 9](./09-rate-limiting-at-scale.md) |
 | A cache in the process | ten ages of the same value | [acceptable if limited](../09-caching/02-cache-placement.md) |
-| Open connections (WebSocket, streams) | the message arrives at an instance the user isn't connected to | a distribution layer, see below |
+| Open connections (WebSocket, streams) | the message arrives at an instance the user isn't connected to | a distribution layer, see below. In a [chat](../20-system-design/18-chat.md), a hint is enough |
 
 **2. A shared resource.** The instances are independent, but all of them use the same database. You add instances until this one is full, and then you are back in [Chapter 3](./03-bottleneck-analysis.md). *Stateless* services have usually only moved the problem to their database.
 

@@ -119,7 +119,7 @@ What if the process dies in between? Then there is a row that says "started", an
 
 In the lab, a quarter of the first attempts dies before the call and another quarter after it. For 400 payments, there were 500 calls to the provider, and **400 charges**.
 
-So the chain only works if the *last* system knows the key. If the provider has no support for keys, you can only choose between "perhaps twice" and "perhaps never". Then ask it before repeating ("is there a payment with the reference order-17?"), and accept a small gap that you know about.
+So the chain only works if the *last* system knows the key. If the provider has no support for keys, you can only choose between "perhaps twice" and "perhaps never". Then ask it before repeating ("is there a payment with the reference order-17?"), and accept a small gap that you know about. What a whole day of such payments looks like, and who finds the ones that nobody reports, is a [case study in Module 20](../20-system-design/20-payments.md).
 
 ## How long do you have to remember?
 

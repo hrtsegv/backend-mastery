@@ -82,7 +82,7 @@ DETAIL:  Key (room, during)=(1, ["2026-03-01 10:30:00+00","2026-03-01 11:30:00+0
          conflicts with existing key (room, during)=(1, ["2026-03-01 10:00:00+00","2026-03-01 11:00:00+00")).
 ```
 
-A booking from 11:00 to 12:00 is accepted, because the ranges are half-open: `[10:00, 11:00)` contains 10:00 but not 11:00. This is the opening story, solved in one line, for the service, the import script and the support tool. PostgreSQL 18 can also write it as a key: `PRIMARY KEY (room, during WITHOUT OVERLAPS)`.
+A booking from 11:00 to 12:00 is accepted, because the ranges are half-open: `[10:00, 11:00)` contains 10:00 but not 11:00. This is the opening story, solved in one line, for the service, the import script and the support tool. PostgreSQL 18 can also write it as a key: `PRIMARY KEY (room, during WITHOUT OVERLAPS)`. This fits if people book *this* room. A hotel usually sells *a* room, and then [counting is better](../20-system-design/19-booking.md).
 
 **Values that make sense.** `CHECK (amount > 0)`, `CHECK (ends_at > starts_at)`, `NOT NULL`. They cost almost nothing per row. An invalid value is rejected where it is created, instead of failing three services later.
 

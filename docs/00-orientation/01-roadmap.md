@@ -367,7 +367,7 @@ Projects: the [hardening pass](../19-security/14-project-hardening-pass.md) over
 
 ### 20 · System Design — *XL*
 
-The design method (requirements → scale → constraints → bottlenecks → architecture → alternatives → failure modes → consistency → scalability → observability → operational complexity → justification, then *what breaks this?* and *evolve to 10×/100×*); building blocks with numbers; nineteen case studies in three parts: small data that everybody needs (URL shortener, unique IDs, rate limiter, feature flags, service discovery, lock service), more data than one machine can hold (distributed cache, message log, metrics ingestion, log aggregation, event processing, object storage, search), and systems that act on people and money (notifications, job scheduler, chat, booking, payments, API gateway); a decision catalog (PostgreSQL vs. DynamoDB, Kafka vs. NATS, REST vs. gRPC, polling vs. SSE vs. WebSockets vs. streaming RPC, SQL vs. NoSQL, sync vs. async, monolith vs. microservices, strong vs. eventual, cache vs. database, queue vs. stream, Kubernetes vs. simpler, LB vs. service discovery); the interview perspective on system design.
+The design method (requirements → scale → constraints → bottlenecks → architecture → alternatives → failure modes → consistency → scalability → observability → operational complexity → justification, then *what breaks this?* and *evolve to 10×/100×*); building blocks with numbers; nineteen case studies in three parts: small data that everybody needs (URL shortener, unique IDs, rate limiter, feature flags, service discovery, lock service), more data than one machine can hold (distributed cache, message log, metrics ingestion, log aggregation, event processing, object storage, search), and systems that act on people and money (notifications, job scheduler, chat, booking, payments, API gateway); a decision catalog with the number at which each decision flips (function or server, a database per request or your own, cache or not, asking again or an open connection, collecting or a copy for each reader, reading through logs or an index, table or queue, one machine or a cluster, buying or running it yourself, one region or two); the design interview, with a program that interrupts you.
 
 By the end you should be able to:
 - Run the design method on an unfamiliar problem in 45 minutes, with numbers, and defend the result.
@@ -375,11 +375,14 @@ By the end you should be able to:
 - Estimate with CPU time per operation whether one machine is enough, and calculate a monthly bill at three sizes.
 - Decide how much agreement a problem needs: none, roughly the same number, a copy that's a little old, or exactly one.
 - Calculate what the weight of data does to a design: how long a repair takes, what traffic between zones costs, and whether the work belongs to the writer or to the reader.
-- Explain, for each decision in the catalog, the constraints that flip the answer.
+- Find the point after which nothing can be taken back (a message, a payout, a promised room), and put the checks in front of it.
+- Treat "unknown" as a third answer next to yes and no, and design the comparison that ends it.
+- Design the way of a change through a system: how it's checked, how far it reaches at first, and how it goes back.
+- Give each decision in the catalog the number that flips it, and write that number into the record and the monitoring.
 - Attack your own design: name its failure modes, scaling limit, and operational cost.
 - Evolve a design across three orders of magnitude of scale.
 
-Projects: none new; designs feed **P4.1**, **P4.2**, and the capstone. Checkpoints: timed design exercises at three scales.
+Projects: none new; designs feed **P4.1**, **P4.2**, and the capstone. Checkpoint: eight statements; two timed designs at three scales (the exam results of a country at 8:00, prices that change on the shelf and at the register); an attack on a finished design; a move that has only one attempt; five calculations.
 
 ### 21 · Production Engineering — *M*
 

@@ -24,7 +24,7 @@ Here you put the pieces of the module together: an elected leader, leases, epoch
 
 ## What are we deliberately NOT implementing?
 
-- **Workflows** with dependencies between jobs. That would be a saga engine ([Chapter 9](./09-sagas.md)).
+- **Workflows** with dependencies between jobs. That would be a saga engine ([Chapter 9](./09-sagas.md)). How a whole night of 10,000 jobs with deadlines is planned is the subject of a [case study in Module 20](../20-system-design/17-job-scheduler.md).
 - **Running foreign code safely.** Jobs are Go functions that are registered in the worker.
 - **Placement by CPU and memory.** Every worker can do everything.
 - **A user interface.** An API for the status is enough.

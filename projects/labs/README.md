@@ -94,7 +94,7 @@ environment:
 - [17 Reliability Engineering](17-reliability/README.md): simulations and small real services; one drill uses PostgreSQL in Docker. `internal/fault` is a proxy for your own chaos experiments.
 - [18 Testing & Verification](18-testing/README.md): searches with planted errors; two labs use PostgreSQL in Docker. `internal/disk` (a disk that forgets) and `internal/sched` (a scheduler for tests) are for your own projects. Much of the code is wrong on purpose.
 - [19 Security](19-security/README.md): each lab carries out its attacks itself, on this computer only; two use PostgreSQL in Docker. `reviewlab/bank.go` is flawed on purpose.
-- [20 System Design](20-system-design/README.md): simulations, calculations and small engines (a time series store, a log store, a code for pieces, a search engine) for the case studies; `blocklab` uses Redis, PostgreSQL and NATS in Docker. More labs follow with the third part of the module.
+- [20 System Design](20-system-design/README.md): simulations, calculations and small engines (a time series store, a log store, a code for pieces, a search engine) for the case studies, a gateway as a real process, real bookings of a hotel (`roomlab`, data under CC BY 4.0), and an interviewer (`drill`); `blocklab` uses Redis, PostgreSQL and NATS in Docker. `eightlab` contains the solution to a part of the checkpoint, so run it afterwards.
 
 The simulator of Modules 10 to 14 and 17 is in `internal/sim`. `internal/pg` starts PostgreSQL for
 Modules 18 and 19.
