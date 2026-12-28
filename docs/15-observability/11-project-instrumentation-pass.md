@@ -49,7 +49,7 @@ So the measure for this project isn't "there are metrics". It's a test: **somebo
 
 - Module 16 uses the metrics and profiles for the [performance pass](../16-performance/12-project-performance-pass.md).
 - [Module 17](../17-reliability/13-project-reliability-pass.md) adds error budgets as a basis for decisions, chaos experiments, and runbooks that somebody has practised with.
-- P4.1 replaces Prometheus with your own metrics database, and your projects are its first customers.
+- [P4.1](../22-advanced-projects/02-project-metrics-database.md) replaces Prometheus with your own metrics database, and your projects are its first customers.
 
 ---
 
@@ -217,7 +217,7 @@ Predict the first row beforehand, using the numbers from [Module 06](../06-go-pr
 
 ## A look ahead: the design for P4.1
 
-In Module 22, you'll build a metrics database. Its design belongs here, while the questions are fresh. Write two pages before you go on, and put them aside. They'll be wrong in interesting places. (Compare them later with [the case study in Module 20](../20-system-design/11-metrics-ingestion.md), which is twenty times as large. Not before.)
+In [Module 22](../22-advanced-projects/02-project-metrics-database.md), you'll build a metrics database. Its design belongs here, while the questions are fresh. Write two pages before you go on, and put them aside. They'll be wrong in interesting places. (Compare them later with [the case study in Module 20](../20-system-design/11-metrics-ingestion.md), which is twenty times as large. Not before.)
 
 Requirements: 500 instances with 2,000 series each, every 15 s. Queries over the last hour in under 100 ms, over 30 days in under 5 s. After a crash, at most the last few seconds may be missing.
 

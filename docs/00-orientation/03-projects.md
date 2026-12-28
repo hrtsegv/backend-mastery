@@ -89,7 +89,7 @@ Multi-component systems built to be operated, not just to run.
 
 | ID | Project | Module | Teaches | Builds on |
 |---|---|---|---|---|
-| P4.1 | **Metrics ingestion & query system** | 22 | High-write-rate ingestion, batching, time-series compression, retention, query engine basics, cardinality handling; built as multiple services with its own observability | P2.2, P2.3 |
+| P4.1 | **[Metrics database](../22-advanced-projects/02-project-metrics-database.md)** (ingestion and queries) | 22 | High-write-rate ingestion, batching, time-series compression, retention, query engine basics, cardinality handling; built as multiple services with its own observability | P2.2, P2.3 |
 | P4.2 | **API gateway** | 22 (with 19) | Routing, authn/authz, distributed rate limiting, circuit breaking, retry budgets, connection management at scale, observability, hardening | P1.2, P1.5 |
 | P4.3 | **Capstone — distributed event streaming platform** | 22 | Everything. See [Capstone](./05-capstone.md). | P2.2, P2.5, P3.2, P3.5, P4.1, P4.2 |
 

@@ -32,7 +32,7 @@ components; it is a proposal, not an existing service.
 | New chapter, project page, or checkpoint | [Style guide](STYLE_GUIDE.md) and the matching file in [templates/](templates/) |
 | Project IDs, purpose, dependencies, definition of done | [Project catalogue](../docs/00-orientation/03-projects.md), then the project's linked module chapter |
 | Go workspace and implementation conventions | [projects/README.md](../projects/README.md), [go.work](../projects/go.work), the affected `go.mod` and project README |
-| Lab commands and required kernel/container flags | The specific chapter and lab source comments; [labs/README.md](../projects/labs/README.md) covers Modules 01–02 and the two grand checkpoint labs; Modules 07 to 21 each have a lab guide `projects/labs/<NN-module>/README.md` |
+| Lab commands and required kernel/container flags | The specific chapter and lab source comments; [labs/README.md](../projects/labs/README.md) covers Modules 01–02 and the two grand checkpoint labs; Modules 07 to 22 each have a lab guide `projects/labs/<NN-module>/README.md` |
 | Learner progress or weak areas | [Knowledge map](../docs/00-orientation/08-knowledge-map.md); authoring completion does not mean learner mastery |
 | Design questions to carry forward | [Engineering checklist](../docs/00-orientation/09-engineering-checklist.md) |
 | Capstone direction and phases | [Capstone proposal](../docs/00-orientation/05-capstone.md) |
@@ -41,7 +41,8 @@ components; it is a proposal, not an existing service.
 ## State at exploration
 
 Orientation is reviewed. Modules 01–21 are fully drafted with checkpoints and
-self-review notes, awaiting learner review; Modules 22 and 23 have landing pages only. The grand checkpoints of [Stage 1](../docs/03-networking/19-grand-checkpoint-stage-1.md)
+self-review notes, awaiting learner review; of Module 22, part 1 (documents and P4.1) is
+written, and Module 23 has a landing page only. The grand checkpoints of [Stage 1](../docs/03-networking/19-grand-checkpoint-stage-1.md)
 and [Stage 2](../docs/06-go-production/17-grand-checkpoint-stage-2.md) are drafted. The learner
 wants those of Stages 3 to 6 only after Module 23. The graduation assessments are defined.
 Use STATUS for subsequent changes.
@@ -69,6 +70,7 @@ Use STATUS for subsequent changes.
 | [19 Security](../docs/19-security/index.md) | Threat models as an attack graph, sessions against tokens, OAuth with each defense alone and missing, mTLS and platform identity, forgotten permission checks and row-level security, order of a key change and envelopes, promises of cryptographic tools, ten kinds of injection, SSRF at the moment of connecting, differences between parsers, replay and expensive requests, whose code runs when, audit logs and base rates. `projects/labs/19-security/` (`rlslab` and `injectlab` need Docker; `reviewlab` is the spoiler for the checkpoint); the hardening pass over P2.1, P1.2 and P2.7 is specified. |
 | [20 System Design](../docs/20-system-design/index.md) | A method in twelve steps with a one-page design sheet, which questions are worth asking, building blocks with CPU time per operation, limits by contract, the bill at three sizes; case studies URL shortener, unique IDs, rate limiter, feature flags, service discovery, lock service (part 1), distributed cache, message log, metrics, logs, event processing, object storage, search (part 2), notifications, job scheduler, chat, booking, payments, API gateway (part 3); ten decisions with the number that flips each, the design interview. `projects/labs/20-system-design/` (`blocklab` needs Docker and Linux, `serieslab` Linux and 1 GB of disk, `gatelab` and `eightlab` Linux; `ranklab` searches the chapters of Modules 01 to 19; `roomlab` contains real data under CC BY 4.0; `eightlab` is the spoiler for the checkpoint, and the twelve problems of `drill` must stay unsolved). Chapters 11 and 21 are the designs of P4.1 and P4.2. |
 | [21 Production Engineering](../docs/21-production-engineering/index.md) | A readiness review that a program carries out, eight ways to bring out a version against six kinds of faults, canaries as arithmetic, eight changes with old and new versions at the same time, seven ways to move a column under load, configuration and flags as releases, stopping in a real Kubernetes, every way back at every moment, a new password and certificates, what an autoscaler's signal can't see and the bill at ten times the load, where data and backups really are, runbooks that can be started twice, repeated work and on-call turns. `projects/labs/21-production-engineering/` (`miglab`, `undolab`, `rotatelab` and `wronglab plan` need PostgreSQL in Docker; `k3slab` starts a privileged container with k3s, see below; `wronglab` is the spoiler for the checkpoint); the deployment pass over P2.1 and P3.1 is specified. |
+| [22 Advanced Projects](../docs/22-advanced-projects/index.md), part 1 | Templates for design, decisions, reports, runbooks and looking back; P4.1 metrics database: specification, taking in, blocks, questions, operation. Test bench: `projects/metricsdb/dbtest` (finished; `store_test.go` in it is a spoiler). Labs: `projects/labs/22-advanced-projects/`, no server needed. |
 
 Standalone modules currently contain just `README.md` and `go.mod`, except `projects/raft`, which
 also has the finished test bench `raftsim` (no Raft in it):
@@ -101,17 +103,16 @@ race-clean tests, and failure injection; small chapter labs have a different bar
 
 ## Next curriculum entry point
 
-When asked to continue authoring, STATUS points to
-[22 Advanced Projects & Capstone](../docs/22-advanced-projects/index.md): two larger systems
-(P4.1 metrics, P4.2 API gateway) and the capstone `sluice` in phases. It consists of project
-pages and not of chapters, and it's larger than one iteration: agree on parts with the learner
-first, as for Module 20.
+When asked to continue authoring, STATUS points to part 2 of
+[22 Advanced Projects & Capstone](../docs/22-advanced-projects/index.md): P4.2, the API gateway.
+Then the capstone `sluice` in phases. Write one part per request. Chapter 1 of the module has
+the templates for documents that P4.2 and the capstone use too.
 
 The grand checkpoints of Stages 3 to 6 come after Module 23, by the learner's decision.
 
 Read targeted prerequisites rather than all previous modules:
 
-- For Module 22: the designs of P4.1 and P4.2 already exist
+- For Module 22: the designs of P4.1 (already specified) and P4.2 exist
   ([20/11](../docs/20-system-design/11-metrics-ingestion.md),
   [20/21](../docs/20-system-design/21-api-gateway.md)), the gateway's security requirements come
   from the page that the [hardening pass](../docs/19-security/14-project-hardening-pass.md) asks
@@ -149,8 +150,9 @@ Read targeted prerequisites rather than all previous modules:
   Cloudflare in November and December 2025, Atlassian's deleted sites, O2 and Ericsson in 2018,
   Slack on January 4, 2021, the fires in Strasbourg and Paris, a payment that's charged twice
   during a rollout, a renamed column with three wrong orders, a team that can no longer automate,
-  shopping carts with a new form of discount, and one phone number that becomes several (21); and
-  those of Modules 15 and 16.
+  shopping carts with a new form of discount, and one phone number that becomes several (21);
+  Datadog in March 2023, a queue for a day behind a store that accepts ten minutes, a third of a
+  payment, and a cable in the sixth week (22); and those of Modules 15 and 16.
 
 ## Verification and environment pitfalls
 
@@ -178,7 +180,8 @@ breaks `06-go-production/serlab` for reasons unrelated to the change under test.
 Three measurement mistakes have reached published chapters or drafts. A tail percentile needs
 many samples beyond it (450 requests cannot support a p99.9). And with the
 `powersave` governor, whichever benchmark runs first looks slow; warm the CPU and
-interleave the candidates before claiming that one is faster. And a ratio measured on
+interleave the candidates before claiming that one is faster (it happened again in Module 22:
+`cutlab` without a warm-up showed a trend that was only the clock). And a ratio measured on
 battery can be wrong on mains power (PostgreSQL to Redis: 3× against 1.35×), so check
 `/sys/class/power_supply/*/online` first and name the power state.
 

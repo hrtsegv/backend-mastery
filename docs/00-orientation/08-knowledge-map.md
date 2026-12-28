@@ -121,7 +121,7 @@ Concept lists are the *key* concepts per module, not exhaustive ones; they are e
 ### Stage 7
 
 **22 Advanced Projects & Capstone** — ⬜
-⬜ P4.1 metrics system · ⬜ P4.2 API gateway · ⬜ capstone phases 0–10
+⬜ a thin version of everything first · ⬜ the page with the shared numbers · ⬜ a promise without a test is a wish · ⬜ a decision record with "I'd change my mind if" · ⬜ finding a series vs. storing a sample · ⬜ a log with numbers instead of labels, and what happens to the numbers when it's cut · ⬜ the start after a crash as a design goal · ⬜ one sync for everybody who's waiting · ⬜ agreements between two programs, and restarts · ⬜ refuse what's new, never what's known · ⬜ exactly once at every moment is impossible: choose twice · ⬜ content, name, directory, then delete · ⬜ blocks that never change · ⬜ the size of a compressed piece · ⬜ deleting whole blocks, by their end · ⬜ three meanings of an increase · ⬜ what can be added and what can't · ⬜ the seam between two blocks · ⬜ counting a question before answering it · ⬜ facts need copies, decisions need agreement · ⬜ a store with a gap behind a load balancer · ⬜ the present first, then the oldest; D / (f − 1) · ⬜ who watches the watcher · ⬜ P4.1 metrics database · ⬜ P4.2 API gateway · ⬜ capstone phases 0–10
 
 **23 Expert Practice** — ⬜
 ⬜ evaluating code and designs · ⬜ code review skill · ⬜ ADRs and design review · ⬜ source expeditions index · ⬜ grand checkpoints · ⬜ interview synthesis · ⬜ graduation assessments
@@ -167,7 +167,7 @@ Position on each cross-cutting thread from the [Dependency Graph](./02-dependenc
 | P3.4 | Distributed scheduler | ⬜ | |
 | P3.5 | Event processing system | ⬜ | |
 | P3.6 | Deterministic simulation harness | ⬜ | |
-| P4.1 | Metrics ingestion & query system | ⬜ | |
+| P4.1 | [Metrics database](../22-advanced-projects/02-project-metrics-database.md) | ⬜ | |
 | P4.2 | API gateway | ⬜ | |
 | P4.3 | Capstone | ⬜ | |
 

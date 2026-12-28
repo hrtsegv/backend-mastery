@@ -62,7 +62,7 @@ A sample has a time (8 bytes) and a value (8 bytes). Prometheus stores it in one
 
 Three practical conclusions. A series that never changes is almost free on the *disk* (but not in memory, where it's the series that counts). Punctuality matters. And random numbers with many digits can't be compressed: a gauge of 0.4372918 instead of 0.44 costs real money, for digits that nobody looks at.
 
-You'll need this encoder again in P4.1, together with the way back.
+You'll need this encoder again in [P4.1](../22-advanced-projects/04-metrics-on-disk.md), together with the way back.
 
 ## The levers, in the order of their effect
 

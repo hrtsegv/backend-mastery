@@ -114,6 +114,8 @@ flowchart TB
   M19 -.-> M21
   M20 --> M22
   M21 --> M22
+  M07 --> M22
+  M15 --> M22
   M22 --> M23
 ```
 
@@ -137,6 +139,7 @@ flowchart TB
 - **17 ⇢ 20:** the case studies on jobs, payments and the gateway use its promises, time limits, bulkheads and failure domains, and the catalog takes the price of a second region from it. The rest of Part 3 builds on 08, 11 and 13, which are required anyway.
 - **08 → 21, 17 → 21:** the online schema change of 21 uses the locks, the MVCC snapshots and the first version of *expand and contract* from 08. Its canaries, regions and runbooks continue the error budgets and the failure domains of 17.
 - **10 ⇢ 21, 18 ⇢ 21, 19 ⇢ 21:** single chapters of 21 go on where these stop: autoscaling after 10, the test with two versions after the contracts of 18, a new password and certificates after the key change of 19. They link to it and are readable without it.
+- **07 → 22, 15 → 22:** the metrics database of 22 is built from the log, the checksums and the merging of 07 and the encoder of 15, and it answers the questions about counters that 15 has asked.
 - **08 ⇢ 09:** a cache is a replica without a protocol. Invalidation (09) uses commits, replica lag and the outbox from 08, and the question "can the database refill the cache?" needs 08's throughput curve.
 
 ### Safe reorderings
@@ -171,13 +174,15 @@ flowchart LR
   P23 --> P36
   P22 --> P36
   P31 -.-> P36
+  P22 --> P41[P4.1 Metrics database]
+  P23 --> P41
   P22 --> CAP[P4.3 Capstone]
   P32 --> CAP
   P35 --> CAP
   P25 --> CAP
   P12 --> P42
   P42 --> CAP
-  P41[P4.1 Metrics ingestion] --> CAP
+  P41 --> CAP
 ```
 
 ## Concept threads

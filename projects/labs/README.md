@@ -76,7 +76,7 @@ when the checkpoint says so. Both need Linux and no container.
 Their tests pass as they are. With `-impl flawed` (Stage 2 also has `-impl pr`) they fail on
 purpose, for example `go test ./06-go-production/grandlab/flight -impl pr`.
 
-## Modules 07 to 21
+## Modules 07 to 22
 
 These have guides of their own, with setup, commands, running times and the recorded
 environment:
@@ -96,6 +96,7 @@ environment:
 - [19 Security](19-security/README.md): each lab carries out its attacks itself, on this computer only; two use PostgreSQL in Docker. `reviewlab/bank.go` is flawed on purpose.
 - [20 System Design](20-system-design/README.md): simulations, calculations and small engines (a time series store, a log store, a code for pieces, a search engine) for the case studies, a gateway as a real process, real bookings of a hotel (`roomlab`, data under CC BY 4.0), and an interviewer (`drill`); `blocklab` uses Redis, PostgreSQL and NATS in Docker. `eightlab` contains the solution to a part of the checkpoint, so run it afterwards.
 - [21 Production Engineering](21-production-engineering/README.md): releases, schema changes and new passwords under load; five labs use PostgreSQL or a small Kubernetes in Docker, the others need no server. `k3slab` starts a privileged container; its guide says what that means for your computer. `wronglab` contains the solutions to two parts of the checkpoint.
+- [22 Advanced Projects](22-advanced-projects/README.md): what the steps of a metrics database cost, all orders of moving data to the disk, what a question means, and two stores with outages. No server needed; `headlab` needs Linux and 4 GB of memory.
 
 The simulator of Modules 10 to 14 and 17 is in `internal/sim`. `internal/pg` starts PostgreSQL for
 Modules 18, 19 and 21.

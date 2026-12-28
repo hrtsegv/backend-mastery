@@ -46,7 +46,7 @@ The purpose of this project is to find out how good these opinions are. So you w
 ## How could we evolve it?
 
 - [Module 17](../17-reliability/02-error-budgets.md) turns the goals into promises (SLOs), and decides when performance is more important than features.
-- Module 22 (P4.1) needs all of it again: a metrics database lives on layout, compression and few allocations.
+- [P4.1 in Module 22](../22-advanced-projects/03-metrics-taking-in.md) needs all of it again: a metrics database lives on layout, compression and few allocations.
 - The benchmarks from this project remain as a gate in CI.
 
 ---

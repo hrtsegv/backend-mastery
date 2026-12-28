@@ -446,6 +446,20 @@ This list grows. Each module adds the questions it teaches you to ask (marked wi
 - Does the way back need anything that may be broken at that moment? *(20)*
 - Can this decision be reversed? If it can, why is there a meeting? *(20)*
 
+## Seams between parts
+
+- Which numbers do two parts share, and where is the one place in which each is written down? *(22)*
+- If we double this number, which parts have to change? *(22)*
+- After how many days did all parts run together for the first time? *(22)*
+- Which test stands behind this promise? *(22)*
+- When data moves from one place to another: is it in both for a moment, or in none, and do all readers know? *(07, 21, 22)*
+- How long does it take after a crash until the first request is answered, with the largest log that's possible? *(07, 22)*
+- What do two programs believe about each other after one of them has restarted? *(22)*
+- What does each part do with its backlog after an outage, and what does it send first? How many times the normal load can the receiver take? *(10, 22)*
+- Does this data ever change? If not, why should copies vote? *(12, 22)*
+- Which copy has a gap, and does the answer say so? *(22)*
+- What exactly does this number on the dashboard mean if only one event happened? *(15, 22)*
+
 ## Judgment
 
 - Why does this component exist? What problem does it solve? What does it assume? *(01)*
