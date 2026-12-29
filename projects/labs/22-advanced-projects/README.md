@@ -12,6 +12,12 @@ Run everything from `projects/labs`.
 | `go run ./22-advanced-projects/doorlab` | 9 | 12 s |
 | `go run ./22-advanced-projects/shapelab` | 10 | 1 s |
 | `go run ./22-advanced-projects/crowdlab` | 11 | 25 s, Linux, 1 GB of memory, 20,000 open files |
+| `go run ./22-advanced-projects/listlab` | 13 | 3 s |
+| `go run ./22-advanced-projects/filelab -dir ~` | 14 | 50 s, a real disk |
+| `go run ./22-advanced-projects/polllab` | 15 | 1 s |
+| `go run ./22-advanced-projects/takeoverlab -dir ~` | 16 | 3 s, a real disk |
+| `go run ./22-advanced-projects/epochlab` | 17 | 25 s, up to 4 GB of memory for a moment |
+| `go run ./22-advanced-projects/rememberlab` | 18 | 1 s |
 
 Notes:
 
@@ -20,6 +26,11 @@ Notes:
   `doorlab` and `crowdlab`; both warm up the processor first. The first table of `oncelab` uses
   real connections and changes a little from run to run. The rest counts or simulates with
   fixed seeds and always prints the same.
+- `filelab` and `takeoverlab` measure `Sync`. They make a directory in `-dir` and remove it at the
+  end. On a `tmpfs`, `Sync` costs nothing, and the tables say nothing.
+- `epochlab` looks at all orders of a small world and prints the shortest way to lose a confirmed
+  record, for nine wrong versions of the rules. `-show "name of the rule"` prints another story. If
+  you want to find the rules of P4.3 yourself first, don't read its source: it contains them.
 - `crowdlab` starts itself a second time as the gateway and connects from 50 addresses in
   `127.0.1.0/24`. Its "memory of the kernel" is an estimate from `/proc/meminfo`.
 - `headlab` writes real files and syncs them, so it depends on your disk.
