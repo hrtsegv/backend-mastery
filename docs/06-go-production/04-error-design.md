@@ -35,10 +35,11 @@ IsDepth5-16              22.27n ±  3%     0.00        0
 IsDepth10-16             39.39n ±  6%     0.00        0
 IsMiss-16                42.05n ±  4%     0.00        0
 AsDepth5-16              130.0n ±  2%     8.00        1
+AsTypeDepth5-16           19.4n ±  1%     0.00        0
 MessageFormat-16         2.017n ± 51%     0.00        0
 ```
 
-Four facts to build on.
+(`AsTypeDepth5` was added later, with `As` measured again next to it at 125 ns.) Four facts to build on.
 
 **Wrapping costs about 160 ns and 100 bytes per layer** (175 ns at depth 1, 777 at 5, 1.58 µs at 10 — roughly linear per layer, with the per-layer byte count growing as the message does). **Inspection is nearly free**: `errors.Is` is 8.8–42 ns with *zero* allocations, and even a complete miss walking ten layers is 42 ns. So the asymmetry runs the opposite way to most people's intuition: producing errors is the expensive half, examining them is not. Checking five sentinels in a handler costs ~200 ns; wrapping once costs more.
 
@@ -91,16 +92,27 @@ The lab's first demonstration, verbatim:
   errors.Unwrap of the %v version: <nil>
 ```
 
-Nothing in the message, the logs, a message-asserting test, or `go vet` distinguishes them. This is the strongest available argument for **tests that assert on `errors.Is`, never on message text** — a test comparing `err.Error()` to a string passes in both columns, and a test asserting `errors.Is(err, ErrNotFound)` fails exactly where behaviour changed.
+Nothing in the message, the logs, a message-asserting test, or `go vet` distinguishes them. (A separate linter does: [`errorlint`](https://github.com/polyfloyd/go-errorlint) with its `-errorf` check, which `golangci-lint` can run.) This is the strongest available argument for **tests that assert on `errors.Is`, never on message text** — a test comparing `err.Error()` to a string passes in both columns, and a test asserting `errors.Is(err, ErrNotFound)` fails exactly where behaviour changed.
 
 A second trap the lab provokes, with its real output:
 
 ```
   target **ValidationError: matched=true field=qty
-  target *ValidationError via an any parameter: panic: errors: *target must be interface or implement error
+  target *ValidationError via an any parameter: panic:
+    errors: *target must be interface or implement error
 ```
 
 `errors.As` requires a pointer to a type implementing `error`; `*ValidationError` implements it, `ValidationError` does not. Written directly, **`go vet` catches this** (`second argument to errors.As must be a non-nil pointer to either a type that implements error, or to any interface type`) — one of the better reasons to have vet in CI. Routed through a helper taking `any`, which is exactly how generic error-mapping helpers are written, vet cannot see the type and it panics in production, on a line that only runs once something has already gone wrong.
+
+**Go 1.26 removes the trap.** `errors.AsType` takes the type instead of a target and returns the value:
+
+```go
+if ve, ok := errors.AsType[*ValidationError](err); ok {
+    return ve.Field
+}
+```
+
+There is no pointer to get wrong, and a type that does not implement `error` does not compile, inside a generic helper either. It also needs no reflection: 19 ns and no allocation against 125 ns and one. Use it in new code, and keep `errors.As` for modules that still support older Go versions.
 
 ## One boundary decides; the others add context
 
@@ -137,8 +149,8 @@ func (h *Handler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 
 Two details that matter more than they look:
 
-- **Log the error, return the class.** The chain contains table names, SQL fragments, and internal hostnames; the caller gets `"not found"` and a status. Returning `err.Error()` to a client is the most common accidental information leak in Go services (Chapter 19 treats it as the security issue it is).
-- **Add context that the layer above does not already have.** `fmt.Errorf("repo.get: %w", err)` adds nothing a stack-aware logger could not infer, and 160 ns. `fmt.Errorf("get order %s for tenant %s: %w", id, tenant, err)` adds the two values you will want at 3 a.m. Identifiers, not layer names.
+- **Log the error, return the class.** The chain contains table names, SQL fragments, and internal hostnames; the caller gets `"not found"` and a status. Returning `err.Error()` to a client is the most common accidental information leak in Go services ([Module 19](../19-security/index.md) is about the rest of that problem).
+- **Add context that the layer above does not already have.** `fmt.Errorf("repo.get: %w", err)` adds nothing a stack-aware logger could not infer, and costs 160 ns. `fmt.Errorf("get order %s for tenant %s: %w", id, tenant, err)` adds the two values you will want at 3 a.m. Identifiers, not layer names.
 
 ## A taxonomy, so the mapping lives in one place
 
@@ -165,6 +177,8 @@ type Class int
 const (
     ClassInternal Class = iota // the zero value is the safe default: a bug, page someone
     ClassInvalid
+    ClassUnauthenticated
+    ClassForbidden
     ClassNotFound
     ClassConflict
     ClassThrottled
@@ -177,17 +191,21 @@ type Error struct {
     Class   Class
     Op      string // "orders.Load"
     Message string // safe to show a caller
-    err     error  // the cause, wrapped
+    err     error  // the cause, wrapped; nil if there is none
 }
 
-func (e *Error) Error() string { return e.Op + ": " + e.err.Error() }
+func (e *Error) Error() string {
+    if e.err == nil {
+        return e.Op + ": " + e.Message
+    }
+    return e.Op + ": " + e.err.Error()
+}
 func (e *Error) Unwrap() error { return e.err }
 
 // ClassOf is the only place a cause becomes a class, so adding a dependency
 // means editing one function.
 func ClassOf(err error) Class {
-    var e *Error
-    if errors.As(err, &e) {
+    if e, ok := errors.AsType[*Error](err); ok {
         return e.Class
     }
     switch {
@@ -255,20 +273,20 @@ Predict, then measure:
 
 ## Interview perspective
 
-"How do you handle errors in Go?" is an invitation to recite `if err != nil`; the strong answer reframes it as who decides. Saying that an error is handled exactly once, at a boundary, and that every other layer adds identifiers and returns, puts you immediately in a different category. Naming the retryable/not-retryable distinction as the contract a caller's retry policy depends on connects errors to resilience, which is where senior interviews go next. Knowing that `%w` and `%v` differ invisibly in the message and visibly in `errors.Is`, and that `go vet` catches the `errors.As` target mistake, are concrete signals of having maintained Go in production. Expect "how do you map errors to HTTP status codes" — the answer is a taxonomy with a single mapping function, not a switch per handler, and the follow-up worth volunteering is that unclassified must default to `Internal` so unknown errors get looked at rather than retried.
+"How do you handle errors in Go?" is an invitation to recite `if err != nil`; the strong answer reframes it as who decides. Saying that an error is handled exactly once, at a boundary, and that every other layer adds identifiers and returns, puts you immediately in a different category. Naming the retryable/not-retryable distinction as the contract a caller's retry policy depends on connects errors to resilience, which is where senior interviews go next. Knowing that `%w` and `%v` differ invisibly in the message and visibly in `errors.Is`, and that `errors.AsType` replaces `errors.As` since Go 1.26, are concrete signals of having maintained Go in production. Expect "how do you map errors to HTTP status codes" — the answer is a taxonomy with a single mapping function, not a switch per handler, and the follow-up worth volunteering is that unclassified must default to `Internal` so unknown errors get looked at rather than retried.
 
 ## Solution to the prediction
 
 (1) **~160 ns and ~100 B per layer** (175 ns/56 B at depth 1, 777 ns/376 B at 5, 1.58 µs/984 B at 10). (2) **2 ns and zero allocations** — `fmt.Errorf` already built the message at creation, which is why (1) is charged on every failing path whether or not anyone logs. (3) **39 ns** at depth 10, **42 ns** for a complete miss, both with zero allocations — inspection is effectively free. (4) **3 lines and 403 bytes** logging at every layer against **1 line and 157 bytes** at the boundary, 2.6×.
 
-Neither verb produces a longer message — they are **byte-identical** — and **nothing in the toolchain catches the difference**: not the compiler, not vet, and not a test that asserts on message text. Only a test asserting `errors.Is` does.
+Neither verb produces a longer message — they are **byte-identical** — and **nothing in the toolchain catches the difference**: not the compiler, not vet, and not a test that asserts on message text. A test asserting `errors.Is` does, and so does the separate linter `errorlint`.
 
 ## Summary
 
 - Producing errors is the expensive half (~160 ns and ~100 B per wrap, charged at creation); inspecting them is nearly free (`errors.Is` 8.8–42 ns, zero allocations). Return expected errors unwrapped; wrap what is unexpected, with identifiers rather than layer names.
 - `fmt.Errorf` formats eagerly, so a ten-deep `Error()` costs 2 ns — and the wrapping cost is paid even when nothing reads the message.
 - Sentinel for identity, typed for data a caller must act on, opaque when no caller should branch. `Unwrap` is a promise, and it makes your dependencies part of your API.
-- `%w` and `%v` give identical messages and opposite `errors.Is` results, and no tool catches it: assert on `errors.Is`, never on message text. `go vet` does catch the `errors.As` value-target mistake, unless an `any` parameter hides it.
+- `%w` and `%v` give identical messages and opposite `errors.Is` results, and neither the compiler nor vet catches it: assert on `errors.Is`, never on message text. `go vet` does catch the `errors.As` value-target mistake, unless an `any` parameter hides it. `errors.AsType` (Go 1.26) cannot be used wrongly in this way, and is six times faster.
 - Handle an error exactly once, at a boundary — measured, logging at every layer cost 2.6× the volume and tripled the apparent error rate. Log the chain; return the class.
 - Give the service one error taxonomy with a single `ClassOf`, carrying the retryable flag your callers' retry policy needs. Default unknown to `Internal`, and alert on the `Internal` ratio rather than the error rate.
 

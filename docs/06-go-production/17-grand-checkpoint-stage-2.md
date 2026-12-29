@@ -67,7 +67,8 @@ With `?debug=2`, every goroutine of the first group says `[chan receive]`. (The 
 **The error log of the pod** has one entry since the start, at second 10:
 
 ```
-http: panic serving 10.4.0.11:36124: runtime error: slice bounds out of range [:2052] with capacity 1000
+http: panic serving 10.4.0.11:36124: runtime error:
+    slice bounds out of range [:2052] with capacity 1000
 goroutine 269 [running]:
 net/http.(*conn).serve.func1()                net/http/server.go:1897
 panic(...)                                    runtime/panic.go:860
@@ -133,20 +134,30 @@ The heap profile at second 50 (`go tool pprof -top -inuse_space`), with its larg
   213.73MB  8.40% 91.56%   213.73MB  8.40%  catalog.main
 ```
 
-Lines from the GC trace (`GODEBUG=gctrace=1`). The service started at `@0s`:
+Lines from the GC trace (`GODEBUG=gctrace=1`). The service started at `@0s`. Each entry is one line in the log and is broken here:
 
 ```
-gc 12 @16.818s 0%: 0.036+22+0.003 ms clock, 0.14+0.59/22/59+0.012 ms cpu, 680->682->586 MB, 685 MB goal, 25 MB stacks, 0 MB globals, 4 P
-gc 13 @24.438s 0%: 0.044+46+0.003 ms clock, 0.17+1.3/46/124+0.014 ms cpu, 1188->1191->1030 MB, 1198 MB goal, 53 MB stacks, 0 MB globals, 4 P
-gc 14 @38.039s 0%: 3.1+83+0.003 ms clock, 12+10/83/214+0.013 ms cpu, 2091->2097->1813 MB, 2113 MB goal, 101 MB stacks, 0 MB globals, 4 P
-gc 15 @46.253s 0%: 0.10+122+0.003 ms clock, 0.43+5.6/122/321+0.015 ms cpu, 2451->2460->2285 MB, 2490 MB goal, 129 MB stacks, 0 MB globals, 4 P
-gc 16 @48.147s 0%: 0.091+132+0.015 ms clock, 0.36+4.6/132/357+0.063 ms cpu, 2425->2434->2391 MB, 2462 MB goal, 136 MB stacks, 0 MB globals, 4 P
-gc 17 @48.809s 0%: 0.055+126+0.003 ms clock, 0.22+24/126/315+0.012 ms cpu, 2436->2447->2430 MB, 2454 MB goal, 138 MB stacks, 0 MB globals, 4 P
+gc 12 @16.818s 0%: 0.036+22+0.003 ms clock, 0.14+0.59/22/59+0.012 ms cpu,
+    680->682->586 MB, 685 MB goal, 25 MB stacks, 0 MB globals, 4 P
+gc 13 @24.438s 0%: 0.044+46+0.003 ms clock, 0.17+1.3/46/124+0.014 ms cpu,
+    1188->1191->1030 MB, 1198 MB goal, 53 MB stacks, 0 MB globals, 4 P
+gc 14 @38.039s 0%: 3.1+83+0.003 ms clock, 12+10/83/214+0.013 ms cpu,
+    2091->2097->1813 MB, 2113 MB goal, 101 MB stacks, 0 MB globals, 4 P
+gc 15 @46.253s 0%: 0.10+122+0.003 ms clock, 0.43+5.6/122/321+0.015 ms cpu,
+    2451->2460->2285 MB, 2490 MB goal, 129 MB stacks, 0 MB globals, 4 P
+gc 16 @48.147s 0%: 0.091+132+0.015 ms clock, 0.36+4.6/132/357+0.063 ms cpu,
+    2425->2434->2391 MB, 2462 MB goal, 136 MB stacks, 0 MB globals, 4 P
+gc 17 @48.809s 0%: 0.055+126+0.003 ms clock, 0.22+24/126/315+0.012 ms cpu,
+    2436->2447->2430 MB, 2454 MB goal, 138 MB stacks, 0 MB globals, 4 P
   ...
-gc 21 @49.597s 1%: 47+144+0.003 ms clock, 189+77/144/257+0.014 ms cpu, 2454->2487->2484 MB, 2454 MB goal, 140 MB stacks, 0 MB globals, 4 P
-gc 22 @49.845s 1%: 0.031+142+0.028 ms clock, 0.12+18/142/348+0.11 ms cpu, 2485->2500->2493 MB, 2484 MB goal, 142 MB stacks, 0 MB globals, 4 P
-gc 23 @50.045s 1%: 0.055+187+0.025 ms clock, 0.22+42/186/290+0.10 ms cpu, 2493->2531->2523 MB, 2493 MB goal, 142 MB stacks, 0 MB globals, 4 P
-gc 24 @50.289s 1%: 0.032+195+0.021 ms clock, 0.13+33/194/301+0.084 ms cpu, 2523->2568->2553 MB, 2523 MB goal, 143 MB stacks, 0 MB globals, 4 P
+gc 21 @49.597s 1%: 47+144+0.003 ms clock, 189+77/144/257+0.014 ms cpu,
+    2454->2487->2484 MB, 2454 MB goal, 140 MB stacks, 0 MB globals, 4 P
+gc 22 @49.845s 1%: 0.031+142+0.028 ms clock, 0.12+18/142/348+0.11 ms cpu,
+    2485->2500->2493 MB, 2484 MB goal, 142 MB stacks, 0 MB globals, 4 P
+gc 23 @50.045s 1%: 0.055+187+0.025 ms clock, 0.22+42/186/290+0.10 ms cpu,
+    2493->2531->2523 MB, 2493 MB goal, 142 MB stacks, 0 MB globals, 4 P
+gc 24 @50.289s 1%: 0.032+195+0.021 ms clock, 0.13+33/194/301+0.084 ms cpu,
+    2523->2568->2553 MB, 2523 MB goal, 143 MB stacks, 0 MB globals, 4 P
 ```
 
 1. How much memory does one blocked request hold, in heap and in stack? What is it made of? Why can't the collector free it, although the client has left?
@@ -296,8 +307,10 @@ func (g *Group) run(ctx context.Context, key string, c *call, fetch Fetch) {
 	// released and the key is free again after a value, an error or a panic.
 	defer func() {
 		if p := recover(); p != nil {
-			slog.Error("flight: fetch panicked", "key", key, "panic", p, "stack", string(debug.Stack()))
-			c.val, c.err = nil, fmt.Errorf("flight: fetch of %q panicked: %v", key, p)
+			slog.Error("flight: fetch panicked", "key", key, "panic", p,
+				"stack", string(debug.Stack()))
+			c.val = nil
+			c.err = fmt.Errorf("flight: fetch of %q panicked: %v", key, p)
 		}
 		g.mu.Lock()
 		delete(g.calls, key)
@@ -322,7 +335,8 @@ The `recover` is not optional here. The fetch no longer runs in the handler's go
 ```go
 synctest.Test(t, func(t *testing.T) {
 	g := newGroup()
-	go try(g, t.Context(), "k", func(context.Context) ([]byte, error) { // try recovers, like net/http
+	// try recovers, like net/http
+	go try(g, t.Context(), "k", func(context.Context) ([]byte, error) {
 		time.Sleep(time.Millisecond)
 		panic("index out of range")
 	})
@@ -343,11 +357,13 @@ $ go test ./06-go-production/grandlab/flight -impl flawed
 --- FAIL: TestKeySurvivesPanic (0.00s)
     flight_test.go:110: a caller that was waiting: still blocked after 1m0s
     flight_test.go:115: a caller that came later: still blocked after 1m0s
-    flight_test.go:70: goroutines left behind: deadlock: main bubble goroutine has exited but blocked goroutines remain
+    flight_test.go:70: goroutines left behind: deadlock: main bubble
+        goroutine has exited but blocked goroutines remain
 --- FAIL: TestCallerStopsWaiting (0.00s)
     flight_test.go:136: returned after 1s with <nil>; want 100ms and the caller's deadline
 --- FAIL: TestLeaderLeaves (0.00s)
-    flight_test.go:160: a second caller got "", context canceled after the first one left
+    flight_test.go:160: a second caller got "", context canceled
+        after the first one left
 ```
 
 The three tests take a few milliseconds together, although they wait for more than two minutes of fake time. The third line is a present from `synctest`: a goroutine that is still blocked at the end of the bubble is a failure, so every test is also a leak test. On the corrected version, 300 runs under `-race` pass.
@@ -373,7 +389,7 @@ BenchmarkDo/fixed-16    1427 ns/op    629 B/op    10 allocs/op
 
 11 times slower is correct, and it is the wrong question. The goroutine, the timer and the context cost 1.3 µs per *fetch*, and a fetch takes 20 ms: 0.007%. Even at 3,000 per second, they are 4 ms of CPU per second out of 4,000. **Ship it.** A benchmark answers "what does it cost", and you have to supply "compared with what". The same 1.3 µs would matter in a function that is called ten million times per second.
 
-**(5) Yes, but not for free.** `singleflight` handles a panic: nobody hangs, and the key is released. What it does instead has to be known before you use it (**[Implementation detail]**, `x/sync` v0.23.0). With `Do`, the panic is raised again in *every* waiting caller, and `net/http` turns each into one failed request. With `DoChan`, it is raised in a new goroutine that nobody can recover, so it **ends the process**, on purpose.
+**(5) Yes, but not for free.** `singleflight` handles a panic: nobody hangs, and the key is released. What it does instead has to be known before you use it (**[Implementation detail]**, `x/sync` v0.25.0). With `Do`, the panic is raised again in *every* waiting caller, and `net/http` turns each into one failed request. With `DoChan`, it is raised in a new goroutine that nobody can recover, so it **ends the process**, on purpose.
 
 You need `DoChan` for callers that can stop waiting. So you still have to: recover inside your function and return an error; detach the context with `context.WithoutCancel` and add a timeout; and `select` on each caller's own context. The library prevents the hang. The two other defects of question 1 stay your job.
 

@@ -15,7 +15,7 @@ A service has one endpoint. The handler reads a small request body, calls one de
 
 Variant **N** has no request deadline, no client timeout, no bound on in-flight work, and retries three times on error. Variant **H** has a 400 ms request deadline, a 150 ms per-attempt timeout, one jittered retry under a 10% budget, and a 128-request in-flight limit that rejects with `503`.
 
-Write down, for each variant: how many of the ~3,000 callers get an answer at all; the **p50**; peak in-flight requests; how many requests the already-overloaded dependency receives; and how much work is still running when the load stops. Then: which variant opens more connections to the dependency, and why?
+Write down, for each variant: how many of the ~3,000 callers get an answer at all; the **p50** before and during the fault; peak in-flight requests; how many requests the already-overloaded dependency receives; and how much work is still running when the load stops. Then: which variant opens more connections to the dependency, and why?
 :::
 
 ## Two variants, one fault
@@ -28,7 +28,8 @@ Write down, for each variant: how many of the ~3,000 callers get an answer at al
 | Answered `200` | **749** | **749** |
 | Answered with an error | 1,186 (`502`) | 2,251 (`504`) |
 | **Got no answer at all** within the caller's 1 s | **1,064** | **0** |
-| Caller p50 | **26 ms** | 151 ms |
+| Caller p50, whole run | 26 ms | 151 ms |
+| Caller p50, before the fault → during it | 26 → **1.8 ms** | 26 → 151 ms |
 | Caller p99 / max | 1.001 s / 1.007 s | **320 ms / 323 ms** |
 | Peak in-flight requests | **1,034** | **80** |
 | Peak goroutines (whole process) | 6,159 | 714 |
@@ -44,7 +45,7 @@ The first row to read is the one that is *identical*: both variants answered exa
 
 Each number in that table is a mechanism, and each mechanism is a later chapter.
 
-**The p50 improved during the outage — 26 ms, down from 25 ms-ish healthy.** This is the single most dangerous number in the table. Variant N's fast path is now the *failure* path: the dependency sheds instantly with `503`, so N burns three attempts in under a millisecond and returns `502`. Half the requests are now faster than they were when the service worked. A dashboard showing p50 latency and a success-rate panel averaged over five minutes would show *improvement* in latency and a gentle dip in success. **[Approximation]** The general rule: whenever a failure path is cheaper than the success path, latency percentiles move the wrong way under failure, and any alert threshold on latency alone goes quiet exactly when it should fire. Chapter 11 makes the RED metrics (rate, errors, duration) separate per outcome for this reason; averaging a success-path latency with a failure-path latency produces a number that describes neither.
+**The p50 improved during the outage: 1.8 ms, down from 26 ms.** This is the single most dangerous number in the table. Variant N's fast path is now the *failure* path: once its queue is full, the dependency sheds instantly with `503`, so N burns three attempts in about two milliseconds and returns `502`. More than half of the requests that arrive during the fault are now faster than any request was when the service worked. The p50 of the whole run hides even that: it stays at 26 ms, because its middle request happens to come from the three healthy seconds. A percentile over a window that mixes two regimes describes neither. A dashboard showing p50 latency and a success-rate panel averaged over five minutes would show *improvement* in latency and a gentle dip in success. **[Approximation]** The general rule: whenever a failure path is cheaper than the success path, latency percentiles move the wrong way under failure, and any alert threshold on latency alone goes quiet exactly when it should fire. Chapter 11 makes the RED metrics (rate, errors, duration) separate per outcome for this reason; averaging a success-path latency with a failure-path latency produces a number that describes neither.
 
 **1,064 callers got no answer at all.** Not an error — nothing, until their own 1 s budget expired. Variant N has no deadline of its own, so its response time is whatever the dependency's queue decides; the caller's timeout became the only timeout in the system. That is the central asymmetry of a service with no deadline: **you have not avoided timing out, you have delegated the decision to your caller, who has less information than you do.** H answered all 3,000 within 323 ms — 2,251 of those answers were `504`, which is a *useful* answer: it is attributable, it is countable, it arrives in time for the caller to do something, and it does not hold a connection open. Chapters 6 and 10 own the deadline; Chapter 4 owns why `504` rather than `502` matters to whoever reads it.
 
@@ -92,7 +93,7 @@ This is the module's spine. Each row is a requirement, the mechanism that meets 
 | 11 | Behaviour is verified without the real world | table tests, fakes, integration tests, fuzzing, golden files | 12 |
 | 12 | What ships is known and reproducible | MVS, `go.sum`, `govulncheck`, stamped and reproducible builds, minimal images | 13, 14 |
 
-Twelve rows, eight of which the lab's hardened variant implements and four of which it ignores — it has no error taxonomy, no configuration, no instrumentation, and no build discipline. It is not production quality either. It is a demonstration that the first four rows alone change the failure mode from "destroys itself and its dependency, silently" to "degrades, visibly, within a bound."
+Twelve rows, and the lab's eight defaults cover only the first four. The hardened variant has no error taxonomy, no validated configuration, no shutdown sequence, no instrumentation and no build discipline. It is not production quality either. It is a demonstration that the first four rows alone change the failure mode from "destroys itself and its dependency, silently" to "degrades, visibly, within a bound."
 
 ## Cargo-cult classification
 
@@ -170,7 +171,7 @@ Predict, then measure:
 - **"Hardening costs throughput."** It cost none: 749 successes either way. What it costs is a *visible* error rate, which is often mistaken for a regression when it is in fact the same failure becoming measurable.
 - **"A timeout somewhere is enough."** The caller's 1 s timeout existed and did not help: 1,064 callers consumed it in full while the service kept working for them anyway. A timeout bounds *waiting*, not *work* (Module 05, Chapter 2).
 - **"Retries make a service more reliable."** They make it more reliable against independent, transient failures and less reliable against correlated ones. Measured: 1.79× load delivered to a dependency that was shedding because it was already overloaded.
-- **"Latency percentiles tell you the service is in trouble."** Not when failure is cheap. The p50 fell to 26 ms during the outage.
+- **"Latency percentiles tell you the service is in trouble."** Not when failure is cheap. The p50 fell from 26 to 1.8 ms during the outage.
 - **"Set tight timeouts everywhere."** A timeout near healthy latency turns a slowdown into a dial storm: 2,584 connections for 2,584 abandoned requests, each with a handshake.
 - **"A production checklist is bureaucracy."** It is a compressed failure history. Every row in the table above corresponds to an outage shape that is well documented and cheap to prevent — and each row is measurable, which is what separates it from a slogan.
 
@@ -180,7 +181,7 @@ Predict, then measure:
 
 ## Solution to the prediction
 
-**N:** 749 of 2,999 answered `200`, 1,186 answered `502`, and **1,064 received nothing at all** inside their 1 s. **p50 26 ms — faster than healthy**, because the failure path is a shed `503` from the dependency in under a millisecond, three times. Peak in-flight **1,034**, with 6,159 goroutines and 82 MiB. The dependency received **5,373 requests, 1.79× arrivals**. When the load stopped, **1,032 handlers were still running**, 1,024 of them queued at the dependency, and 1,064 dependency calls eventually completed for callers who had left.
+**N:** 749 of 2,999 answered `200`, 1,186 answered `502`, and **1,064 received nothing at all** inside their 1 s. **p50 1.8 ms during the fault, against 26 ms before it**, because the failure path is a shed `503` from the dependency, three times in a row, in two milliseconds. Peak in-flight **1,034**, with 6,159 goroutines and 82 MiB. The dependency received **5,373 requests, 1.79× arrivals**. When the load stopped, **1,032 handlers were still running**, 1,024 of them queued at the dependency, and 1,064 dependency calls eventually completed for callers who had left.
 
 **H:** the same **749** successes, 2,251 `504`s, **nothing unanswered**, p50 151 ms, **p99 320 ms**, peak in-flight **80**, 3,333 requests to the dependency (**1.11×**), and **zero** work left running.
 
@@ -190,7 +191,7 @@ Predict, then measure:
 
 - The same handler, with and without eight defaults, had **identical throughput** (749 successes) and completely different failure behaviour. Production quality is about the work you cannot do, not the work you can.
 - A service is production quality when every wait and resource is bounded by a chosen number, every outcome is attributable, and behaviour under partial failure is decided rather than inherited. Twelve requirements follow; each is owned by a later chapter and each is measurable.
-- Measured failure modes of the undefended variant: 1,064 callers answered by nobody; in-flight work at 1,034 because the dependency's queue chose it; 1,032 handlers still running for absent callers; 1.79× load amplification aimed at an already-shedding dependency; and a **p50 that improved during the outage**.
+- Measured failure modes of the undefended variant: 1,064 callers answered by nobody; in-flight work at 1,034 because the dependency's queue chose it; 1,032 handlers still running for absent callers; 1.79× load amplification aimed at an already-shedding dependency; and a **p50 that improved during the outage** (26 → 1.8 ms).
 - Two findings that cut the other way: the explicit concurrency limit never engaged because the deadline had already bounded concurrency (Little's Law), and per-attempt timeouts cost one connection per abandoned request (2,584 dials; isolated at 1 vs 50 in `reuseprobe`). Both are invisible to reasoning and obvious to a counter.
 - Classify checklist items before adopting them: timeouts on outbound calls are a production pattern; budgets and breakers are trade-offs; 12-factor config is a historical artifact; coverage targets are a convention.
 

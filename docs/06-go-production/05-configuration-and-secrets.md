@@ -1,7 +1,7 @@
 ---
 title: "Configuration is input, and unvalidated input is a vulnerability"
 sidebar_label: Configuration and secrets
-description: Why a zero value is the most dangerous configuration default, validate-all-at-startup with errors.Join, a measured table of which output paths leak a secret through which redaction method, and reload by pointer swap — 67% of reads saw a torn config when mutated in place.
+description: Why a zero value is the most dangerous configuration default, validate-all-at-startup with errors.Join, a measured table of which output paths leak a secret through which redaction method, and reload by pointer swap, because readers of a config that is changed in place see mixtures that never existed.
 ---
 
 # Configuration is input, and unvalidated input is a vulnerability
@@ -27,10 +27,12 @@ Chapter 3 argued for types whose zero value is usable. Configuration is the exce
 ```
   MaxConns unset (one typo in a manifest key):
     service starts happily, then: 0 accepted, 1000 rejected of 1000
-  RequestTimeout unset: every request waits 0s -- which is chapter 1's collapse
+  RequestTimeout unset: it is 0s. http.Client.Timeout reads that as "no limit",
+    which is chapter 1's collapse, and context.WithTimeout as "already over":
+    every request fails
 ```
 
-Two zero values, two opposite failures: `MaxConns: 0` rejects everything, `RequestTimeout: 0` bounds nothing. Both start cleanly, and both are the kind of outage that reads as a mystery for the first ten minutes because *the code is correct* — it is doing exactly what `0` means.
+The same zero has opposite meanings, and the code that reads it decides which one you get. This pool takes `MaxConns: 0` as "none" and rejects everything, while `database/sql` takes `SetMaxOpenConns(0)` as "unlimited". `RequestTimeout: 0` bounds nothing in an `http.Client` and fails every request at once in `context.WithTimeout`. All of them start cleanly, and all are the kind of outage that reads as a mystery for the first ten minutes because *the code is correct* — it is doing exactly what `0` means.
 
 The rule follows directly:
 
@@ -83,7 +85,7 @@ The 12-factor "store config in the environment" rule is worth classifying: it is
 
 ## Which paths leak a secret
 
-Redacting a secret is usually done by adding a `String()` method and moving on. `conflab`'s first section tests six type shapes against seven output paths and finds that nearly every single-method defence leaks:
+Redacting a secret is usually done by adding a `String()` method and moving on. `conflab`'s first section tests seven type shapes against seven output paths and finds that every single-method defence leaks:
 
 | type | `fmt %v` | `fmt %+v` in struct | `json.Marshal` | slog JSON, value | slog JSON, struct | slog text, value | slog text, struct |
 |---|---|---|---|---|---|---|---|
@@ -92,34 +94,45 @@ Redacting a secret is usually done by adding a `String()` method and moving on. 
 | `+ LogValue()` | **LEAK** | **LEAK** | **LEAK** | ok | **LEAK** | ok | **LEAK** |
 | `+ MarshalJSON()` | **LEAK** | **LEAK** | ok | ok | ok | **LEAK** | **LEAK** |
 | all three | ok | ok | ok | ok | ok | ok | ok |
-| **unexported field** | ok | ok | ok | ok | ok | ok | ok |
+| unexported field `+ String()` | ok | ok | ok | ok | ok | ok | ok |
+| behind a pointer `+ String()` | ok | ok | ok | ok | ok | ok | ok |
 
 The mechanism, which is what makes the table predictable rather than something to memorize: **each method defends only the paths that call it.** `fmt` calls `String`; `encoding/json` calls `MarshalJSON`; `slog`'s text handler falls back to `fmt` and its JSON handler to `encoding/json`. **[Implementation detail]** Go 1.26: `LogValue` is consulted for a top-level attribute *value* and **not** for a field inside a struct that `slog` is formatting, which is why the `LogValue`-only row leaks on both `struct` columns — and why a `LogValuer` secret is still exposed the moment someone logs the config object rather than the field.
 
-So there are exactly two defences worth using:
+Three shapes pass all seven columns. Two more output paths separate them:
+
+| type | `fmt %#v` | `fmt %+v`, secret in a lower-case field | slog text, the same struct |
+|---|---|---|---|
+| all three methods | **LEAK** | **LEAK** | **LEAK** |
+| unexported field `+ String()` | **LEAK** | **LEAK** | **LEAK** |
+| behind a pointer `+ String()` | ok | ok | ok |
+
+`%#v` never calls `String`; it prints Go syntax, values included. The lower-case field is the more common accident: somebody logs a `client` whose field `password` holds the secret. It is a widespread belief that `fmt` cannot see unexported fields. It prints them, by reflection. What it cannot do is call a *method* on a value that it found in one, so the redaction is skipped exactly there. (`encoding/json` really does ignore them.)
+
+So use a type that is harmless even when nobody calls its methods:
 
 ```go
-// 1. Three methods, for a type that must be a named string.
-type Secret string
+type Secret struct{ v *string }
 
-func (Secret) String() string               { return "[REDACTED]" }
-func (Secret) LogValue() slog.Value         { return slog.StringValue("[REDACTED]") }
-func (Secret) MarshalJSON() ([]byte, error) { return []byte(`"[REDACTED]"`), nil }
-func (s Secret) Reveal() string             { return string(s) }   // the only way out, and it is greppable
+func NewSecret(s string) Secret { return Secret{v: &s} }
 
-// 2. An unexported field, which needs no methods because nothing can reach it.
-type Secret struct{ v string }
+func (Secret) String() string { return "[REDACTED]" }
 
-func (Secret) String() string   { return "[REDACTED]" }
-func (s Secret) Reveal() string { return s.v }
+// Reveal is the only way out, and it is greppable.
+func (s Secret) Reveal() string {
+    if s.v == nil {
+        return ""
+    }
+    return *s.v
+}
 ```
 
-Prefer the second. It redacted all seven paths in the table *by construction* — `fmt`, `encoding/json` and `slog` cannot print an unexported field — so it is immune to the next output path someone adds, which the three-method version is not. The named type is the right choice only when the value must already be a string for an existing API.
+Where `fmt` does not call `String`, it prints the address of the string, and `encoding/json` writes `{}`. The named string type with three methods is the right choice only when the value must already be a string for an existing API. Neither is a proof: a dumper that follows pointers, like `go-spew`, still prints the secret, so keep a test that runs your real config type through your real output paths.
 
 Two further rules that the table does not show:
 
 - **`Reveal()` is the audit surface.** One greppable method name means "where does this secret reach the outside" is a code search, which is the question you want answerable during an incident.
-- **Secrets do not belong in the config struct's own `String()`.** Writing a custom `String()` for the whole config to hide one field is how a *new* secret field gets exposed six months later: the redaction lives on the field's type, where it cannot be forgotten.
+- **Secrets do not belong in the config struct's own `String()`.** Writing a custom `String()` for the whole config to hide one field is how a *new* secret field gets exposed six months later: the redaction lives on the field's type, where a new field of that type gets it for free.
 
 Beyond redaction, the two things that matter most are boring: **keep secrets out of the image and out of the command line** (`/proc/<pid>/cmdline` is world-readable, so a flag is visible to every process on the host — Module 02), prefer a mounted file or a secret manager over an environment variable (the environment is inherited by every child process and dumped by many crash handlers), and **support rotation from the start**, which is the reload problem below. [Module 19](../19-security/06-secrets.md) takes up key management properly.
 
@@ -132,19 +145,19 @@ A reloadable config has two readers' requirements that are easy to miss: a reque
   swap a pointer:  2874017 reads, 0 of them a mix of two generations (0.00%)
 ```
 
-**Two thirds of reads saw a configuration that was never real** — host from one generation, port from the other. And it is a data race, reported immediately under `-race`:
+**In this run, two thirds of the reads saw a configuration that was never real**: host from one generation, port from the other. The share depends on how the goroutines happen to be scheduled; twelve later runs gave between 2% and 41%. The pointer had none in any run. And it is a data race, reported immediately under `-race`:
 
 ```
 WARNING: DATA RACE
-Write at 0x00c000130030 by goroutine 16:
+Write at 0x00c000016048 by goroutine 16:
   main.reload.func2()
-      .../conflab/main.go:251
-Previous read at 0x00c000130030 by goroutine 11:
+      .../conflab/main.go:282
+Previous read at 0x00c000016048 by goroutine 10:
   main.reload.func1()
-      .../conflab/main.go:238
+      .../conflab/main.go:269
 ```
 
-Be honest about what the 66% is: the writer in that lab reloads in a tight loop, so it is an upper bound chosen to make the window measurable, not a rate you would see in production. A real reload happens once a minute, and the probability that a given read is torn is then negligible — which is precisely what makes it dangerous. It is a rare, silent, unreproducible wrong answer: a request served against half of the old config and half of the new, with no error, no log line, and nothing to find afterwards. "Unlikely per read" multiplied by millions of reads and a year is not a small number.
+Be honest about what these percentages are: the writer in that lab reloads in a tight loop, to make the window measurable. They are not a rate you would see in production. A real reload happens once a minute, and the probability that a given read is torn is then negligible — which is precisely what makes it dangerous. It is a rare, silent, unreproducible wrong answer: a request served against half of the old config and half of the new, with no error, no log line, and nothing to find afterwards. "Unlikely per read" multiplied by millions of reads and a year is not a small number.
 
 The fix is three lines and has no performance cost worth discussing ([Module 04, atomics](../04-go-runtime/08-atomics-and-the-memory-model.md) measured `atomic.Pointer` loads as indistinguishable from unshared reads):
 
@@ -182,7 +195,7 @@ And the hard part, which pointer-swapping does not solve: **not everything can b
 
 ## Experiment
 
-The claims under test: *one unset field starts the service and rejects every request; `errors.Join` reports all bad fields at once; a redaction method defends only the paths that call it, and an unexported field defends all of them; mutating a shared config tears two thirds of reads and is a data race, while a pointer swap tears none.*
+The claims under test: *one unset field starts the service and rejects every request; `errors.Join` reports all bad fields at once; a redaction method defends only the paths that call it, and no method defends `%#v` or a lower-case field; mutating a shared config tears reads and is a data race, while a pointer swap tears none.*
 
 ```bash
 cd projects
@@ -192,8 +205,8 @@ go run -race ./labs/06-go-production/conflab -reload
 
 Predict, then measure:
 
-1. Add an eighth output path to the table: `fmt.Sprintf("%#v", …)` on the struct. Predict which rows leak, then run it. Does the three-method defence still hold?
-2. Add a `Secret` field to the `Config` struct in section 2 and print the whole config with `%+v` on a validation failure — the real-world leak. Confirm the unexported-field version stays redacted.
+1. Give the type with all three methods a `GoString` method as well. Predict which of the three leaks in the second table it closes, then run it. Which cells can no method close?
+2. Add a secret field to the `Config` struct in section 2 and print the whole config with `%+v` on a validation failure — the real-world leak. Then rename the field to lower case and print again, with each of the three types.
 3. Reduce the reload writer to one swap per 10 ms. Predict the torn-read percentage, then measure it. At what writer interval does the mutate-in-place version start to look safe, and why is that the most dangerous possible result?
 4. In the pointer-swap version, make the reader call `cfg.Load()` twice — once for the host, once for the port. Predict the torn-read count before running. This is the bug that survives adopting `atomic.Pointer`.
 5. Add a startup-only field (`Addr`) and implement the rule from this chapter: a reload that changes it is rejected with a named error. Then decide what the service should do if the operator does it anyway, and defend the choice.
@@ -204,17 +217,18 @@ Predict, then measure:
 2. **Design.** Design the config type for a service with 20 settings of which 6 are reloadable, 2 are secrets, and 3 have cross-field constraints. Give the type, the precedence order, the validation entry point, and how a reload rejects a change to a startup-only field.
 3. **Debugging.** A service works in staging and rejects every request in production. Both run the same image. Give the four-step sequence to find the cause in under five minutes, and the single log line at startup that would have made it a ten-second diagnosis.
 4. **Estimation.** A fleet of 200 pods reloads config from a file every 30 s. Each pod serves 150 requests/s, and the reload writes 6 fields non-atomically with a tearing window of roughly 100 ns. Estimate torn requests per day across the fleet. Then say why the number being small does not settle the question.
-5. **Implementation.** Implement `Secret` as an unexported-field struct with `String`, `LogValue`, `MarshalJSON`, `UnmarshalJSON` and `Reveal`, plus a test that asserts the secret appears in none of the seven output paths from the table. The test is the deliverable: it fails when someone adds a path.
+5. **Implementation.** Implement `Secret` behind a pointer, with `String`, `LogValue`, `MarshalJSON`, `UnmarshalJSON` and `Reveal`, plus a test that asserts the secret appears in none of the output paths from the two tables. The test is the deliverable: extend it whenever someone finds a new path.
 6. **Failure injection.** In a service you have, set one numeric config field to zero and start it. Record how far it gets, what it logs, and how long you would need to diagnose it from the logs alone. That gap is the chapter's argument.
 
 ## Common misconceptions
 
 - **"A sensible zero value makes config robust."** The opposite: for configuration, zero means "absent", and `MaxConns: 0` rejected 1000 of 1000 requests while the service reported itself healthy.
 - **"Validation at first use is good enough."** It converts a failed deploy into a production incident. The listener should not open before the config is known good.
-- **"Adding `String()` redacts a secret."** It leaks through `json.Marshal` and `slog`'s JSON handler — measured. Only all three methods, or an unexported field, cover every path.
+- **"Adding `String()` redacts a secret."** It leaks through `json.Marshal` and `slog`'s JSON handler — measured. Even all three methods leave `%#v` and lower-case fields open.
+- **"`fmt` cannot print an unexported field."** It can, and it then skips your `String` method, because reflection may not call methods on such a value. Keep the secret behind a pointer.
 - **"`LogValue` is the modern way to redact."** It is consulted for a top-level attribute value and skipped for the same secret inside a struct, on both handlers. Logging `cfg` instead of `cfg.Password` defeats it.
 - **"Environment variables are the secure place for secrets."** They are inherited by children, visible in many crash dumps and process inspectors, flat, and untyped. They are a *deployment* mechanism, not a security one.
-- **"Reload is just assigning new values."** Measured: 66% of reads saw a configuration that never existed, and the race detector flags it. Swap an immutable snapshot.
+- **"Reload is just assigning new values."** Measured: between 2% and 66% of reads saw a configuration that never existed, and the race detector flags it. Swap an immutable snapshot.
 - **"A rare race is an acceptable race."** A rare, silent wrong answer with no error and no log is worse than a frequent loud one, because nothing will ever lead you to it.
 
 ## Interview perspective
@@ -223,17 +237,17 @@ Configuration rarely gets a question of its own, which is why volunteering it in
 
 ## Solution to the prediction
 
-Adding `String()` leaves the secret visible to **`json.Marshal`, `slog`'s JSON handler as a value, and `slog`'s JSON handler as a struct field** — three of seven paths. It does protect `fmt %v`, `fmt %+v`, and both `slog` *text* paths, because the text handler falls back to `fmt`. `LogValue()` alone protects only the two top-level `slog` cases and leaks the struct cases on both handlers; `MarshalJSON()` alone protects the three JSON paths and leaks every `fmt` path. Only all three methods, or **an unexported field**, redact all seven.
+Adding `String()` leaves the secret visible to **`json.Marshal`, `slog`'s JSON handler as a value, and `slog`'s JSON handler as a struct field** — three of seven paths. It does protect `fmt %v`, `fmt %+v`, and both `slog` *text* paths, because the text handler falls back to `fmt`. `LogValue()` alone protects only the two top-level `slog` cases and leaks the struct cases on both handlers; `MarshalJSON()` alone protects the three JSON paths and leaks every `fmt` path. All three methods together redact all seven, and so does a struct with a `String` method, but `%#v` and a lower-case field defeat both. A secret **behind a pointer** survives those as well.
 
-The reload: **66% of 1.77M reads** saw a mix of two generations (0 of 2.87M with a pointer swap), and the race detector reports it as a data race. The rate is an upper bound from a tight-looping writer; at a realistic cadence it becomes rare, silent, and unreproducible, which is worse.
+The reload: **66% of 1.77M reads** saw a mix of two generations in the recorded run and 2% to 41% in later ones (0 of 2.87M with a pointer swap), and the race detector reports it as a data race. The writer runs in a tight loop; at a realistic cadence it becomes rare, silent, and unreproducible, which is worse.
 
 ## Summary
 
 - Configuration is input. Parse it into typed fields, validate every field and every cross-field relationship, and fail before the listener opens — one mistyped key left `MaxConns` at 0 and rejected 1000 of 1000 requests with the service reporting healthy.
 - Use `errors.Join` so one restart reports all five bad fields instead of one per deploy, and always name the field and show the value.
 - Precedence, decided once: defaults in code, then file, then environment, then flags. `os.Getenv` appears only in the config package.
-- A redaction method defends only the paths that call it: `String()` leaks `json.Marshal` and slog-JSON; `LogValue` leaks the same secret inside a struct; `MarshalJSON` leaks every `fmt` path. Prefer an **unexported field**, which redacted all seven paths by construction, with one greppable `Reveal()`.
-- Reload by swapping an immutable snapshot into an `atomic.Pointer`, validated before publication, keeping the last good config on failure. Mutating in place tore 66% of reads and is a data race; a handler must `Load()` once and use that snapshot.
+- A redaction method defends only the paths that call it: `String()` leaks `json.Marshal` and slog-JSON; `LogValue` leaks the same secret inside a struct; `MarshalJSON` leaks every `fmt` path, and no method protects `%#v` or a lower-case field. Keep the secret **behind a pointer**, with a `String()` and one greppable `Reveal()`, and test it against your real output paths.
+- Reload by swapping an immutable snapshot into an `atomic.Pointer`, validated before publication, keeping the last good config on failure. Mutating in place tore 2% to 66% of the reads and is a data race; a handler must `Load()` once and use that snapshot.
 - Split reloadable from startup-only fields explicitly, and reject (loudly) a reload that changes a startup-only one.
 
 ## Further reading

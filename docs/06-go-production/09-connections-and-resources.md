@@ -36,7 +36,11 @@ A query takes 5 ms and 64 goroutines issue queries continuously.
 
 Throughput tracks `MaxOpenConns / query_latency` at 87–93% of theory across six doublings. This is [Little's Law](../01-engineering-foundations/04-littles-law-and-queues.md) and nothing more, and it gives the only sizing formula worth remembering:
 
-> **`MaxOpenConns` = target throughput × query latency.** A service needing 2,000 queries/s at 5 ms needs 10 connections. The missing 8–13% is the pool's own bookkeeping — a mutex and a wait queue, which [Module 05, chapter 6](../05-go-concurrency/06-lock-scope-and-contention.md) would recognize.
+> **Busy connections = throughput × mean query latency. `MaxOpenConns` = that ÷ 0.6 to 0.7.** A service needing 2,000 queries/s at 5 ms keeps 10 connections busy on average, so give it about 15.
+
+The division is not caution for its own sake. With exactly 10 connections the pool is 100% busy, and [Module 01's](../01-engineering-foundations/04-littles-law-and-queues.md) queue applies: real arrivals are random, and at full utilization the wait for a connection has no limit. The lab's callers hide this, because each one waits for its answer before it asks again.
+
+The missing 7–13% is mostly the lab's own clock: `time.Sleep(5 * time.Millisecond)` takes about 5.4 ms on this machine, which alone explains 93%. The pool's mutex is a small part, at the largest sizes.
 
 Two things that formula makes obvious, which the opening story got wrong in both directions:
 
@@ -56,7 +60,16 @@ The two knobs people forget: `MaxOpenConns` is per `*sql.DB`, so two `sql.Open` 
 
 **[Implementation detail]** Go 1.26: `MaxIdleConns` defaults to **2**. Above that, a connection handed back to the pool is *closed* rather than kept, so a busy service dials continuously — 54 opens and 52 closes for work that needs 32 connections, with **zero errors** and a 7% throughput difference that no dashboard would attribute to this.
 
-This is exactly [Module 03's `http.Transport` finding](../03-networking/11-connection-management.md) (`MaxIdleConnsPerHost = 2`, producing 630 dials for 2,000 requests) in the standard library's other pool, and it is the same lesson: **a pool misconfiguration produces silent churn, not errors.** Against a real database each of those dials is a TCP handshake, a TLS handshake and an authentication round trip — single-digit milliseconds, charged to a request that looks like it is "just doing a query".
+52 closes are not many, and that is the lab's fault again: 32 callers without a pause use 32 connections, and a returned connection goes straight to a waiter. Real arrivals come at random. The lab's second table sends 2,000 queries per second in that way, which keeps about 5 connections busy (added on 2026-12-29, same machine, on battery):
+
+```
+  configuration              queries    opens      closes    errors
+  open 32, idle 2            3881       1629       1627      0
+  open 32, idle 8            4019       212        204       0
+  open 32, idle 32           4004       14         0         0
+```
+
+**With the default, four queries in ten open a new connection.** This is exactly [Module 03's `http.Transport` finding](../03-networking/11-connection-management.md) (`MaxIdleConnsPerHost = 2`, producing 630 dials for 2,000 requests) in the standard library's other pool, and it is the same lesson: **a pool misconfiguration produces silent churn, not errors.** Against a real database each of those dials is a TCP handshake, a TLS handshake and an authentication round trip — single-digit milliseconds, charged to a request that looks like it is "just doing a query".
 
 Set `MaxIdleConns` equal to `MaxOpenConns` unless you have a reason. `SetConnMaxIdleTime` is the right tool for releasing capacity after a quiet period; a low `MaxIdleConns` is not.
 
@@ -239,13 +252,13 @@ Predict, then measure:
 
 ## Interview perspective
 
-"How do you size a connection pool?" is a question with an actual answer, and most candidates do not give it: target throughput × query latency, with the fleet multiplication done out loud and the database's connection limit named as the constraint. Following it with "and the pool size is the service's concurrency limit against the database, so it is also a load-shedding mechanism" connects it to the resilience material. The highest-signal specifics: that `MaxIdleConns` defaults to 2 and produces silent churn, that a transaction holds a connection so querying `db` inside one deadlocks at pool size, and that `InUse` at maximum looks the same for an undersized pool and a leak — with the database's own activity as the discriminator. Expect "what does `ConnMaxLifetime` protect you from" (failover, DNS, credential rotation, idle-dropping proxies) and "why jitter it" (synchronized fleet-wide re-dialling).
+"How do you size a connection pool?" is a question with an actual answer, and most candidates do not give it: target throughput × query latency, divided by the utilization you want (0.6 to 0.7), with the fleet multiplication done out loud and the database's connection limit named as the constraint. Following it with "and the pool size is the service's concurrency limit against the database, so it is also a load-shedding mechanism" connects it to the resilience material. The highest-signal specifics: that `MaxIdleConns` defaults to 2 and produces silent churn, that a transaction holds a connection so querying `db` inside one deadlocks at pool size, and that `InUse` at maximum looks the same for an undersized pool and a leak — with the database's own activity as the discriminator. Expect "what does `ConnMaxLifetime` protect you from" (failover, DNS, credential rotation, idle-dropping proxies) and "why jitter it" (synchronized fleet-wide re-dialling).
 
 ## Solution to the prediction
 
 (1) **187, 1,453 and 11,207 queries/s** for `MaxOpenConns` 1, 8 and 64 — `MaxOpenConns / query_latency`, at 87–93% of theory.
 
-(2) **54 opens and 52 closes, with zero errors**, because `MaxIdleConns` defaults to 2 and everything above that is closed on return rather than kept. Throughput was ~7% lower than with `MaxIdleConns` at 32.
+(2) **54 opens and 52 closes, with zero errors**, because `MaxIdleConns` defaults to 2 and a connection that returns while two are idle is closed rather than kept. With arrivals at random times instead of 32 busy callers, the same setting opens 1,629 connections for 3,881 queries.
 
 (3) **It depends on the context, which is the interesting part.** With a request-scoped context that is cancelled afterwards, the connection returns each time (`InUse 0, Idle 1`) because `database/sql` closes the `Rows` when its context is done. With `context.Background()`, `InUse` climbs 1, 2, 3, 4 and the pool is exhausted; the next correct query waits out its 300 ms deadline and fails.
 
@@ -253,9 +266,9 @@ Predict, then measure:
 
 ## Summary
 
-- `MaxOpenConns` = target throughput × query latency, measured at 87–93% of theory over six doublings. The pool size is the service's concurrency limit against the database, and `instances × MaxOpenConns` must fit under the database's limit.
+- Busy connections = target throughput × query latency, measured at 87–93% of theory over six doublings. Divide by 0.6 to 0.7 for `MaxOpenConns`, or random arrivals wait. The pool size is the service's concurrency limit against the database, and `instances × MaxOpenConns` must fit under the database's limit.
 - Raising the pool past the database's capacity moves the queue rather than removing it: `WaitDuration` in your process becomes a connection-limit outage in the database.
-- `MaxIdleConns` defaults to 2 and churns silently — 54 opens for work needing 32, zero errors. Set it to `MaxOpenConns`; use `ConnMaxIdleTime` to release capacity instead.
+- `MaxIdleConns` defaults to 2 and churns silently: with random arrivals, 1,629 opens for 3,881 queries against 14 when it equals `MaxOpenConns`, and zero errors. Set it to `MaxOpenConns`; use `ConnMaxIdleTime` to release capacity instead.
 - `ConnMaxLifetime` buys survival of failover, DNS changes and rotation, and costs dials in proportion (4.1 → 402 opens per 1,000 queries from unlimited to 5 ms). Minutes, and jitter it across a fleet.
 - An unclosed `Rows` leaks until its context ends: harmless-looking in a handler, permanent on `context.Background()`. `database/sql` sets no finalizer, so `defer rows.Close()` is the only rule that does not require reasoning about lifetimes.
 - A transaction holds a connection; querying `db` inside one waits for itself and deadlocks at pool size, under load only. Pass `tx` through a consumer-declared `querier` interface so the bug cannot compile.
@@ -263,7 +276,7 @@ Predict, then measure:
 
 ## Further reading
 
-- [`database/sql/sql.go`: `conn`, `putConn`, `connRequests`, `maybeOpenNewConnections`](https://github.com/golang/go/blob/go1.26.6/src/database/sql/sql.go) — the Go source (source). The pool is a mutex, a free list and a FIFO map of waiters; reading it makes every number in this chapter obvious.
+- [`database/sql/sql.go`: `conn`, `putConn`, `connRequests`, `maybeOpenNewConnections`](https://github.com/golang/go/blob/go1.26.6/src/database/sql/sql.go) — the Go source (source). The pool is a mutex, a free list and a set of waiters, from which a *random* one gets the next connection (`TakeRandom`), so a long wait is bad luck and not a place in a queue.
 - [`database/sql` package documentation — `SetMaxOpenConns`, `SetMaxIdleConns`, `SetConnMaxLifetime`, `DBStats`](https://pkg.go.dev/database/sql#DB.SetMaxOpenConns) — Go team (docs). The documented contracts, including that a connection returns when `Rows` is closed or exhausted.
 - [Configuring `sql.DB` for better performance](https://www.alexedwards.net/blog/configuring-sqldb) — Alex Edwards (blog). The clearest short treatment of the four knobs together, with the fleet-multiplication point made explicitly.
 - [`pgxpool`](https://pkg.go.dev/github.com/jackc/pgx/v5/pgxpool) — pgx documentation (docs). What changes when you skip `database/sql`: `MinConns`, lifetime jitter, and why the numbers here do not transfer.

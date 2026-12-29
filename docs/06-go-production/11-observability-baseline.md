@@ -6,7 +6,7 @@ description: The whole baseline measured at 1.88 µs and 9 allocations per reque
 
 # Instrumentation is cheap; the wrong instrumentation is expensive
 
-Three incidents from the same service. A `customer_id` label is added to the request histogram "for debugging" and the metrics backend runs out of memory a week later. A debug log line left at `Info` level with a `fmt.Sprintf` of the request body costs 9 allocations per request for a string that is discarded, because the level filter runs *after* the arguments are built. And during a real outage the latency dashboard shows the p50 improving, so the alert never fires — Chapter 1's measured failure, arriving a second time.
+Three incidents from the same service. A `customer_id` label is added to the request histogram "for debugging" and the metrics backend runs out of memory a week later. A forgotten debug log line builds its message with a `fmt.Sprintf` of the request body and costs 9 allocations per request for a string that is discarded, because the level filter runs *after* the arguments are built. And during a real outage the latency dashboard shows the p50 improving, so the alert never fires — Chapter 1's measured failure, arriving a second time.
 
 None of those is caused by instrumentation being expensive. This chapter measures what the baseline actually costs, so that the budget argument is settled, and then spends the rest of its length on the three ways instrumentation is got wrong: evaluated-but-discarded work, unbounded cardinality, and aggregates that average outcomes together.
 
@@ -66,7 +66,7 @@ log := slog.New(slog.NewJSONHandler(os.Stdout, &slog.HandlerOptions{Level: level
 
 // Per request, in middleware: the fields for this request, bound once.
 reqLog := log.With("request_id", id, "route", route)
-ctx := slogctx.With(ctx, reqLog)   // so inner layers log with the same fields
+ctx := withLogger(ctx, reqLog)   // your own helper: inner layers log with the same fields
 
 // At the boundary (Chapter 4: handled exactly once), typed and allocation-free.
 reqLog.LogAttrs(ctx, slog.LevelInfo, "request complete",
@@ -96,7 +96,7 @@ Every metrics library keeps a counter and a histogram per label combination. `ob
   + request_id (100,000)                 300000        70.6 MiB          247
 ```
 
-**~250 bytes per series**, linear, and it is held for the lifetime of the process (and far longer in the backend, which stores every series it has ever seen). The arithmetic that matters is multiplicative: a label's cardinality multiplies *every other label's*. Three statuses × 10,000 customers is 30,000 series from one innocent-looking addition, and in a real backend that is multiplied again by instance count.
+**~250 bytes per series**, linear, and it is held for the lifetime of the process (and far longer in the backend, which stores every series it has ever seen). The arithmetic that matters is multiplicative: a label's cardinality multiplies *every other label's*. Three statuses × 10,000 customers is 30,000 series from one innocent-looking addition, and in a real backend that is multiplied again by instance count. Prometheus also counts differently: every bucket of a classic histogram is a series there, plus `_sum` and `_count`, so these 30,000 combinations are about 480,000 series.
 
 The rules that follow are mechanical:
 
@@ -228,5 +228,5 @@ Observability questions reward specificity about *what you record and why*, not 
 
 - [`log/slog` package documentation](https://pkg.go.dev/log/slog) — Go team (docs). `LogAttrs`, `LogValuer`, `Enabled`, and the handler contract; short, and it explains every number in the slog table.
 - [OpenTelemetry Go: sampling and the tracer SDK](https://opentelemetry.io/docs/languages/go/sampling/) — OpenTelemetry (docs). What a sampler decides and when, which is why an unsampled span is not free.
-- [The RED Method](https://grafana.com/blog/the-red-method-how-to-instrument-your-services/) — Tom Wilkie, Weaveworks (blog). Rate, errors, duration as the minimum service-level set, and why it is per-service rather than per-resource.
+- [The RED Method](https://grafana.com/blog/the-red-method-how-to-instrument-your-services/) — Tom Wilkie, Grafana Labs (blog). Rate, errors, duration as the minimum service-level set, and why it is per-service rather than per-resource.
 - [Prometheus: naming and cardinality guidance](https://prometheus.io/docs/practices/naming/) — Prometheus (docs). The bounded-label rule stated by the people who have to store the result.

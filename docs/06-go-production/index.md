@@ -31,8 +31,8 @@ This module is about the difference between a Go program and a Go *service*: the
 ## Chapters
 
 1. [Production quality is a set of defaults, not a degree of care](./01-production-quality.md) — the same service with and without eight defaults, under one injected fault; the module's twelve requirements derived from what collapsed.
-2. [A package is a dependency boundary, not a folder](./02-package-design.md) — dependency direction measured in test link sets and cold build time, the three fixes for an import cycle, `internal/` as the only enforced boundary.
-3. [An API is a promise about what you will not change](./03-api-design.md) — construction shapes (all one allocation), usable zero values, and the ten-change compatibility table the compiler decides.
+2. [A package is a dependency boundary, not a folder](./02-package-design.md) — dependency direction measured in test link sets and cold build time, the three fixes for an import cycle, `internal/` as the only import rule that the toolchain enforces.
+3. [An API is a promise about what you will not change](./03-api-design.md) — construction shapes (all one allocation), usable zero values, and nine API changes tried on a real caller.
 4. [An error is a value someone has to make a decision with](./04-error-design.md) — what wrapping costs, `%w` versus `%v`, one boundary that handles, and a service error taxonomy mapped to HTTP and gRPC.
 5. [Configuration is input, and unvalidated input is a vulnerability](./05-configuration-and-secrets.md) — fail-fast validation, which output paths leak a secret through which redaction method, and reload by pointer swap.
 6. [Every server timeout covers exactly one failure, and the default covers none](./06-http-services.md) — the four `net/http` timeouts against four misbehaving clients, body limits, routing precedence, middleware, `httptest`.
@@ -55,10 +55,10 @@ Fifteen runnable experiments under `projects/labs/06-go-production/` (plus two s
 |---|---|
 | `prodlab`, `reuseprobe` | the same service with and without eight production defaults; what a cancelled request costs the connection pool |
 | `pkglab` | test link sets, cold build time, and three toolchain errors including the fake that cannot be injected |
-| `apilab`, `apilab/compat` | seven construction shapes; ten API changes against a real consumer |
+| `apilab`, `apilab/compat` | seven construction shapes; nine API changes against a real consumer |
 | `errlab`, `errlab/boundary` | error creation, wrapping and inspection costs; `%w` vs `%v`, `errors.As` targets, log amplification |
-| `conflab` | zero-valued config, six secret types against seven output paths, torn reads on reload |
-| `httplab` | four server timeouts against four misbehaving clients; whether a timeout stops the handler; router precedence |
+| `conflab` | zero-valued config, seven secret types against ten output paths, torn reads on reload |
+| `httplab` | four server timeouts against four misbehaving clients; whether a timeout stops the handler; router precedence; middleware order |
 | `grpclab` | protobuf decoded by hand, the HTTP/2 request a call becomes, deadline propagation, streams vs unary |
 | `serlab` | JSON, protobuf and hand-written encoders on identical data, plus `encoding/json/v2` |
 | `poollab` | `database/sql`'s pool, via a driver with no database behind it |
@@ -74,7 +74,7 @@ Fifteen runnable experiments under `projects/labs/06-go-production/` (plus two s
 
 ## Source expedition
 
-As actually done: `net/http/server.go` — `(*conn).readRequest`, where the deferred `SetWriteDeadline` explains why `WriteTimeout` is measured from the moment the header was read; `net/http/transport.go` — why a cancelled request's connection cannot return to the idle pool; `database/sql/sql.go` — the pool as a mutex, a free list and a FIFO of waiters, and the absence of any finalizer on `Rows`; `encoding/json` — two complete implementations selected by build tag (`decode.go` under `!goexperiment.jsonv2`, `v2_decode.go` under it); `grpc-go` — the deadline becoming a `grpc-timeout` header and cancellation becoming `RST_STREAM`, which is why a server sees `Canceled` even past its own deadline.
+As actually done: `net/http/server.go` — `(*conn).readRequest`, where the deferred `SetWriteDeadline` explains why `WriteTimeout` is measured from the moment the header was read; `net/http/transport.go` — why a cancelled request's connection cannot return to the idle pool; `database/sql/sql.go` — the pool as a mutex, a free list and a set of waiters, and the absence of any finalizer on `Rows`; `encoding/json` — two complete implementations selected by build tag (`decode.go` under `!goexperiment.jsonv2`, `v2_decode.go` under it); `grpc-go` — the deadline becoming a `grpc-timeout` header and cancellation becoming `RST_STREAM`, which is why a server sees `Canceled` even past its own deadline.
 
 ## Interview perspective
 

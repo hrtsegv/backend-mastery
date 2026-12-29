@@ -135,16 +135,16 @@ Treat this as a free design review — *useful abstraction*, not an inconvenienc
 
 What is *not* a fix: moving a type into a third package purely to break the cycle while the call graph stays circular; adding an `interface{}`-typed field; or using reflection to defer the dependency to runtime. Each converts a compile error into a runtime one.
 
-## `internal/` is the only boundary the compiler enforces
+## `internal/` is the only import rule the toolchain enforces
 
-Everything above is a convention the compiler cannot check — except this one:
+Everything above is a convention that the toolchain does not check, except this one:
 
 ```
 package intl/other
 	other/other.go:3:8: use of internal package intl/lib/internal/secret not allowed
 ```
 
-A package under `internal/` is importable only by code rooted at `internal/`'s parent. **[Guaranteed]** — it is specified in the Go module reference, not an implementation detail. Two consequences worth acting on:
+A package under `internal/` is importable only by code rooted at `internal/`'s parent. **[Guaranteed]** by the documentation of the `go` command, which does the check; the compiler never gets to see the import. Two consequences worth acting on:
 
 - **Default to `internal/` for a service.** A service has no external API surface; putting everything under `internal/` means a future `pkg/` or exported package is a deliberate act rather than an accident, and nobody can import your service's guts from another module.
 - **It is a module-level boundary, not a privacy system within one.** Inside the same module, `internal/a` can import `internal/b` freely, so `internal/` does not stop the tangle this chapter is about. It bounds your *compatibility obligations* (Chapter 3), which is a different problem.
@@ -206,14 +206,14 @@ Predict, then measure:
 
 - **"Packages are for organizing files."** They are units of dependency and compilation. The question a package answers is "what may depend on this, and what may this depend on" — a folder answers neither.
 - **"Interfaces go next to their implementation."** That is the Java-shaped instinct, and in Go it widens dependencies and produces 14-method interfaces with one implementation. Declare the interface where it is called, as small as the call site needs; `io.Reader` is one method for this reason.
-- **"`pkg/` and `internal/` are the standard pair."** `internal/` is enforced by the compiler and specified; `pkg/` means nothing to the toolchain and nothing to the standard library.
+- **"`pkg/` and `internal/` are the standard pair."** `internal/` is documented and enforced by the `go` command; `pkg/` means nothing to the toolchain and nothing to the standard library.
 - **"Splitting packages speeds up builds."** Measured here, the one-package design recompiles fewer packages on every edit. What splitting buys is small test binaries and testable rules — 126 vs 211 packages, 4.08 s vs 7.13 s for the test you run constantly.
 - **"A `common` or `util` package is a pragmatic compromise."** It is a package with no criterion for rejecting anything, imported by everything. It will accrete, and because everything imports it, everything it imports becomes a universal dependency.
 - **"If the tests pass after a refactor, the refactor is safe."** Measured: a behavioural handler edit invalidated nothing in the tangled design, because no test exercised that code. A green run can mean "nothing relevant ran."
 
 ## Interview perspective
 
-"How would you structure this service?" is a question about dependency direction, and the strong answer leads with it rather than with folder names: what imports what, where the interface is declared, and which single package does the wiring. Saying "the domain package imports no infrastructure, so the pricing rules are tested without a database" demonstrates the point in one sentence. Mentioning that Go's structural typing lets the consumer declare the interface — and that this is why there is no DI framework in idiomatic Go — is a strong signal. Expect the follow-up "where do you put shared types?", where the trap is answering `common`; the better answer names the concept and says that if it cannot be named, the cycle is a design problem. "Why is `internal/` different from `pkg/`?" separates people who have read the module reference from people repeating a layout blog post. Weak answers recite hexagonal/clean architecture diagrams without being able to say what breaks if a dependency points the other way.
+"How would you structure this service?" is a question about dependency direction, and the strong answer leads with it rather than with folder names: what imports what, where the interface is declared, and which single package does the wiring. Saying "the domain package imports no infrastructure, so the pricing rules are tested without a database" demonstrates the point in one sentence. Mentioning that Go's structural typing lets the consumer declare the interface — and that this is why there is no DI framework in idiomatic Go — is a strong signal. Expect the follow-up "where do you put shared types?", where the trap is answering `common`; the better answer names the concept and says that if it cannot be named, the cycle is a design problem. "Why is `internal/` different from `pkg/`?" separates people who have read the documentation from people repeating a layout blog post. Weak answers recite hexagonal/clean architecture diagrams without being able to say what breaks if a dependency points the other way.
 
 ## Solution to the prediction
 
@@ -226,12 +226,12 @@ Predict, then measure:
 - Measured on one service in two layouts: the money rules' test binary links 126 vs 211 packages and compiles in 4.08 s vs 7.13 s; the handler test is six lines vs impossible. The last of those is the cost that matters.
 - Two honest counter-results: the rebuild-blast-radius metric favours the god package, and Go's content-based cache invalidated nothing when the tangled handler changed — because no test called it. Tooling measures what it can see.
 - Import cycles have exactly three fixes (invert with a consumer interface, extract a *named* concept, merge). `common`/`util`/`models` is not one of them.
-- `internal/` is the only compiler-enforced boundary and is specified; `pkg/` is a historical artifact. Default a service to `internal/`.
+- `internal/` is the only import rule that the toolchain enforces; `pkg/` is a historical artifact. Default a service to `internal/`.
 - Organize by feature at the top and by layer inside, forbid feature-to-feature imports, and check it in CI with `go list -deps` rather than in review.
 
 ## Further reading
 
-- [Go Modules Reference — `internal` directories](https://go.dev/doc/go1.4#internalpackages) — Go team (docs). The guarantee, stated precisely, including that it is rooted at the parent of `internal/`.
+- [`go` command documentation — Internal packages](https://pkg.go.dev/cmd/go#hdr-Internal_packages) — Go team (docs). The rule, stated precisely, including that it is rooted at the parent of `internal/`.
 - [Organizing a Go module](https://go.dev/doc/modules/layout) — Go team (docs). The official position, which is notably more modest about layout than most blog posts.
 - [`database/sql` and `database/sql/driver`](https://pkg.go.dev/database/sql/driver) — the Go source (source). The textbook dependency inversion in the standard library: a stable consumer-facing package, a tiny interface package, and drivers that import neither each other nor the pool.
 - [A Philosophy of Software Design](https://web.stanford.edu/~ouster/cgi-bin/book.php), ch. 4–6 — John Ousterhout (book). Deep vs. shallow modules and information hiding; the best available articulation of why a narrow interface over substantial behaviour is the unit worth designing.

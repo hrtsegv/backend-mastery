@@ -52,7 +52,7 @@ The commands that follow, and what each means:
 | `go get example.com/m@v1.4.2` | raise one requirement to an exact version |
 | `go get example.com/m` | raise it to the latest release |
 | `go mod tidy` | add missing requirements, drop unused ones, keep existing versions |
-| `go get -u ./...` | **raise every requirement to its latest**, which is the command in the opening story |
+| `go get -u ./...` | **raise every requirement to its latest minor or patch release**, which is the command in the opening story |
 | `go mod graph` | every requirement edge, so you can see who forced a version |
 
 **[Common practice]** `go get -u ./...` is not an upgrade policy. A defensible one: `go mod tidy` in every PR (so the file is always accurate), scheduled upgrades of direct dependencies one at a time with tests, immediate targeted upgrades for a reachable vulnerability, and a deliberate quarterly sweep of indirect ones. The property worth protecting is that **you can say why every version in `go.mod` is the version it is.**
@@ -120,7 +120,7 @@ Two programs, identical vulnerable module version:
 
 Same version, **1 finding versus 3**, because `govulncheck` builds the call graph and reports vulnerable *symbols your code can reach*. That is what makes its output triageable rather than a backlog: a scanner reading `go.mod` would file the same tickets for both programs, and would be wrong about both.
 
-Note the direction of the surprise, which is why this is worth measuring rather than assuming: **the program I expected to be unaffected reaches more vulnerabilities, not fewer.** "We depend on a vulnerable version" and "we are vulnerable" differ in both directions.
+Note the direction of the surprise, which is why this is worth measuring rather than assuming: **the program that was meant to be the unaffected one reaches more vulnerabilities, not fewer.** "We depend on a vulnerable version" and "we are vulnerable" differ in both directions.
 
 Using it well:
 

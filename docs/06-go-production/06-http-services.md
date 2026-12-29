@@ -6,7 +6,7 @@ description: "The four net/http server timeouts measured against four misbehavin
 
 # Every server timeout covers exactly one failure, and the default covers none
 
-A service is reported as "hanging". It is not: it is serving everything normally, with 14,000 goroutines and 28,000 open descriptors, climbing slowly, and it will die at the descriptor limit in about three hours. The cause is a mobile client on a bad network that opens connections, sends most of a request header, and vanishes. No timeout is set on the server, because `http.ListenAndServe(addr, mux)` does not set any and nothing complained.
+A service is reported as "hanging". It is not: it is serving everything normally, with 14,000 goroutines and as many open connections, climbing slowly, and it will die at the descriptor limit in about three hours. The cause is a mobile client on a bad network that opens connections, sends most of a request header, and vanishes. No timeout is set on the server, because `http.ListenAndServe(addr, mux)` does not set any and nothing complained.
 
 Chapter 1 measured what happens when a service has no deadline of its own. This chapter is the server side of that: the four timeouts `net/http` offers, exactly what each one covers, what none of them cover, and the rest of the surface a production HTTP server needs — body limits, routing precedence, middleware that composes, and tests that exercise all of it.
 
@@ -22,12 +22,13 @@ First, correcting the folklore. The classic slowloris attack starves thread- or 
 
 ```
   ReadHeaderTimeout unset  goroutines 2 -> 202 (held) -> 205 (after 1s); fds 7 -> 407 -> 409
+                           of the 400 new descriptors, 200 are the clients' own ends
                            a normal request meanwhile: 200 in 1ms
   ReadHeaderTimeout 500ms  goroutines 2 -> 202 (held) -> 5 (after 1s); fds 7 -> 407 -> 209
                            a normal request meanwhile: 200 in 1ms
 ```
 
-**The server stays perfectly responsive** — a normal request returns in 1 ms either way — and instead accumulates one goroutine and two descriptors per stalled connection, indefinitely. So the threat model for a Go server is not request starvation but **resource exhaustion**: `RLIMIT_NOFILE` is the wall ([Module 02, file descriptors](../02-operating-systems/03-file-descriptors.md)), and the symptom when you hit it is `accept: too many open files` on *every* connection at once, including health checks. That is a cliff, not a slope, which is why the slow accumulation is dangerous: nothing degrades until everything does.
+**The server stays perfectly responsive** — a normal request returns in 1 ms either way — and instead accumulates one goroutine and one descriptor per stalled connection, indefinitely. (The lab counts 400 because its clients live in the same process. After the timeout, 200 descriptors are left: the clients' ends.) So the threat model for a Go server is not request starvation but **resource exhaustion**: `RLIMIT_NOFILE` is the wall ([Module 02, file descriptors](../02-operating-systems/03-file-descriptors.md)), and the symptom when you hit it is `accept: too many open files` on *every* connection at once, including health checks. That is a cliff, not a slope, which is why the slow accumulation is dangerous: nothing degrades until everything does.
 
 `ReadHeaderTimeout` returns the goroutines in 500 ms. It is the single most important field on `http.Server` and the one most often left zero.
 
@@ -47,7 +48,7 @@ Reading it:
 - **Each timeout covers one failure, and the default (`0`, meaning no limit) covers none.** There is no single field that bounds a connection's whole life — **[Guaranteed]** by the documented semantics of each field, and it is why "I set a timeout" is not an answer to "is the server bounded".
 - **`ReadTimeout` is a superset of `ReadHeaderTimeout`** and also closes idle connections, because it bounds the whole read side including the wait for the next request. Setting `ReadTimeout` alone is the cheapest big improvement; setting `ReadHeaderTimeout` *as well* lets you be strict about headers and lenient about bodies, which is what you want for uploads.
 - **`WriteTimeout` only bites when the server's writes actually block**, which took two corrections in the lab to observe at all. A 1 MB response never blocked, because loopback socket buffers autotune to **4 MB** here (`tcp_wmem` max 4 MiB), so the handler wrote the whole response into buffers and returned — and the `EOF after 4.0 MB of 32 MB` row is the buffer size made visible. This is [Module 03's](../03-networking/04-tcp-data-flow.md) rule restated: a successful `Write` means "the kernel took it", never "the client got it".
-- **`IdleTimeout` is about connection inventory**, not about any single request: it decides how long an idle keep-alive connection occupies a descriptor. **[Implementation detail]** Go 1.26: if `IdleTimeout` is zero, `ReadTimeout` is used — which is why the `ReadTimeout` column closes idle connections too.
+- **`IdleTimeout` is about connection inventory**, not about any single request: it decides how long an idle keep-alive connection occupies a descriptor. **[Guaranteed]** by the field's documentation: if `IdleTimeout` is zero, `ReadTimeout` is used — which is why the `ReadTimeout` column closes idle connections too.
 
 The row that is a bug rather than a timeout:
 
@@ -74,7 +75,7 @@ srv := &http.Server{
 }
 ```
 
-Two traps in that block. **`WriteTimeout` and streaming are incompatible**: an SSE or long-poll endpoint writing for ten minutes is killed by a 30-second `WriteTimeout`, so streaming endpoints need their own server on a different port, or `ResponseController.SetWriteDeadline` to extend it per response ([Module 05, chapter 10](../05-go-concurrency/10-graceful-shutdown.md) handled the shutdown half of the same endpoints). And **`ErrorLog` defaults to the standard logger**, so your structured logs lose every connection-level error unless you route it.
+Two traps in that block. **`WriteTimeout` and streaming are incompatible**: an SSE or long-poll endpoint writing for ten minutes is killed by a 30-second `WriteTimeout`, so streaming endpoints need their own server on a different port, or `ResponseController.SetWriteDeadline` to extend it per response ([Module 05, chapter 10](../05-go-concurrency/10-graceful-shutdown.md) handled the shutdown half of the same endpoints). And **`ErrorLog` defaults to the standard logger**, so your structured logs lose every connection-level error unless you route it, or call `slog.SetDefault`, which redirects the standard logger too, at level `Info`.
 
 ## A server timeout does not stop the handler
 
@@ -115,7 +116,7 @@ func (h *Handler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 }
 ```
 
-`r.Context()` *is* cancelled when the **client** disconnects — that part works, and it is what makes abandoning work possible. What it is not is a response to the server's own timeouts.
+`r.Context()` *is* cancelled when the **client** disconnects — that part works, and it is what makes abandoning work possible. With HTTP/1.1 there is a condition: the server notices the disconnect by reading from the connection, and it can only do that after the handler has read the request body to its end (**[Implementation detail]**, Go 1.26). A handler that ignores the body of a `POST` is not told that its client has left. What the cancellation never is, is a response to the server's own timeouts.
 
 ## Bodies: limit, and limit before you read
 
@@ -156,7 +157,13 @@ And ambiguity is rejected at registration, not resolved arbitrarily:
 
 A panic at startup, naming both patterns and the reason. That is a *production pattern* worth recognizing: the router refuses to be ambiguous rather than picking one, so an ambiguous route set fails the deploy instead of behaving differently under load. The trap is that `GET /items/{id}` plus `/items/special` is a very natural pair to write — the fix is to make both method-specific or both method-less.
 
-What `ServeMux` still does not give you: per-route middleware, route groups, typed parameter extraction (`r.PathValue("id")` returns a string), or `405` responses with an `Allow` header for a path that exists under another method. Those are the real reasons to choose a third-party router, and they are *conveniences* rather than capabilities — classify accordingly.
+A path that exists only under another method gets a proper answer as well:
+
+```
+    only GET /orders/{id} registered, DELETE /orders/7 -> 405, Allow: GET, HEAD
+```
+
+What `ServeMux` still does not give you: route groups, middleware attached to a group, or typed parameter extraction (`r.PathValue("id")` returns a string). Those are the real reasons to choose a third-party router, and they are *conveniences* rather than capabilities — classify accordingly.
 
 ## Middleware: one shape, composed once
 
@@ -176,16 +183,26 @@ func Chain(h http.Handler, ms ...Middleware) http.Handler {
 
 mux.Handle("/orders/{id}", Chain(ordersHandler,
     RequestID,     // outermost: everything below can log the id
-    Recover,       // must be outside Logging, or a panic skips the log line
     Logging,
+    Recover,       // inside Logging, or a panic skips the log line
     Timeout(400*time.Millisecond),
     MaxBody(1<<20),
 ))
 ```
 
-The order matters in ways that are not obvious, so it is worth stating the invariants rather than the list: **recovery goes outside logging** (otherwise a panic produces no log line), **request-ID generation goes outside everything that logs**, **metrics go outside the timeout** (so timed-out requests are counted), and **the timeout goes outside the handler's own work** but inside anything that must still run afterwards.
+The order matters in ways that are not obvious, so it is worth stating the invariants rather than the list: **recovery goes inside logging and metrics**, **request-ID generation goes outside everything that logs**, **metrics go outside the timeout** (so timed-out requests are counted), and **the timeout goes outside the handler's own work** but inside anything that must still run afterwards.
 
-Two details that bite in practice. A middleware that wraps `http.ResponseWriter` to capture the status code **must forward the optional interfaces** — `http.Flusher`, `http.Hijacker`, `io.ReaderFrom` — or it silently breaks streaming and WebSocket upgrade; since Go 1.20 the supported way to reach them through a wrapper is `http.ResponseController`. And a middleware must not write a response *after* the handler may have written one: track whether `WriteHeader` was called, because the second call logs `superfluous response.WriteHeader call` and is ignored.
+The first one is often written the other way round, "recovery outermost, to catch everything". The lab shows what that does to the access log:
+
+```
+    recover(log(handler))                    client gets 500, access log: (no line)
+    recover(log(handler)), log in a defer    client gets 500, access log: status=200
+    log(recover(handler))                    client gets 500, access log: status=500
+```
+
+A panic unwinds straight through the logging middleware to whoever recovers. The code after `next.ServeHTTP` is skipped, and a `defer` runs too early to see the `500`. If the logging code itself could panic, `net/http`'s own recovery is still behind it.
+
+Two details that bite in practice. A middleware that wraps `http.ResponseWriter` to capture the status code **must forward the optional interfaces** — `http.Flusher`, `http.Hijacker`, `io.ReaderFrom` — or it silently breaks streaming and WebSocket upgrade; since Go 1.20 the supported way to reach them through a wrapper is `http.ResponseController`, which finds the original through a method `Unwrap() http.ResponseWriter` that your wrapper has to have. And a middleware must not write a response *after* the handler may have written one: track whether `WriteHeader` was called, because the second call logs `superfluous response.WriteHeader call` and is ignored.
 
 ## Testing: `httptest` exercises the real server
 
@@ -219,7 +236,7 @@ func TestHandler_RejectsOversizedBody(t *testing.T) {
 - **Streaming endpoints break every rule in this chapter.** No `WriteTimeout`, no response buffering, different shutdown handling, and no middleware that buffers. Keeping them on a separate server with its own settings is usually cheaper than making one server satisfy both.
 - **Descriptor exhaustion is a cliff.** Timeouts reduce accumulation; they do not bound concurrent connections. Nothing in `net/http` limits them — you need a `netutil.LimitListener`, a listen backlog you have reasoned about (Module 02), or an upstream proxy. Without one, a connection flood is still a cliff, just a later one.
 - **`r.Context()` cancellation is unreliable as a liveness signal.** It fires on client disconnect, which includes clients that disconnected because *we* were slow — so cancellation cannot distinguish "caller left" from "caller gave up on us", and counting cancellations as client errors hides your own latency problem (Chapter 11).
-- **Middleware order is a global invariant with no enforcement.** Nothing stops a new route from composing recovery inside logging. The only durable defence is one `Chain` used everywhere and a test that asserts a panicking handler still produces a log line and a `500`.
+- **Middleware order is a global invariant with no enforcement.** Nothing stops a new route from composing recovery outside logging. The only durable defence is one `Chain` used everywhere and a test that asserts a panicking handler still produces a log line and a `500`.
 - **HTTP/2 changes several of these answers.** `WriteTimeout` and `IdleTimeout` apply differently to multiplexed streams, and `MaxConcurrentStreams` becomes the concurrency bound ([Module 03, HTTP/2](../03-networking/09-http2.md)). A server that is correct under HTTP/1.1 is not automatically correct under h2.
 
 ## Experiment
@@ -245,13 +262,13 @@ Predict, then measure:
 1. **Code review.** Name every production defect: `http.ListenAndServe(":8080", mux)`; a handler doing `b, _ := io.ReadAll(r.Body)`; middleware that wraps `ResponseWriter` to record the status and forwards nothing else; a `/export` endpoint streaming 500 MB on the same server as the API; `log.Fatal` inside a handler.
 2. **Design.** Specify the server settings for a service with three endpoint classes: JSON API (p99 80 ms), file upload (up to 200 MB), and SSE event stream (hours). Give the number of `http.Server` instances, every timeout on each, and the reasoning for each number.
 3. **Debugging.** A service's descriptor count climbs 400/hour and never falls. Requests are normal. Give the three measurements that identify the cause and the one server field that fixes it. Then: why did the latency dashboard show nothing?
-4. **Estimation.** A client on a flaky mobile network opens 3 connections/s that stall. Each costs one goroutine (≈8 KB stack) and 2 descriptors. With `RLIMIT_NOFILE` at 65,536, how long until the service dies, and how much memory is in stalled connections at that point? Then recompute with `ReadHeaderTimeout` at 5 s.
+4. **Estimation.** A client on a flaky mobile network opens 3 connections/s that stall. Each costs one goroutine (≈8 KB of stack and buffers) and one descriptor. With `RLIMIT_NOFILE` at 65,536, how long until the service dies, and how much memory is in stalled connections at that point? Then recompute with `ReadHeaderTimeout` at 5 s.
 5. **Implementation.** Write the middleware chain from this chapter — `RequestID`, `Recover`, `Logging`, `Timeout`, `MaxBody` — with a test that asserts a panicking handler yields `500` *and* a log line containing the request ID, and that the wrapped `ResponseWriter` still satisfies `http.Flusher`.
 6. **Failure injection.** Point the dribbling-body client at an endpoint of your own that uses `io.ReadAll` without checking the error. Record the status code it returns. That status code is the exercise.
 
 ## Common misconceptions
 
-- **"`http.ListenAndServe` is fine for production."** It sets no timeouts at all, so a stalled client holds a goroutine and two descriptors forever — measured, 200 of them, with the server reporting itself healthy.
+- **"`http.ListenAndServe` is fine for production."** It sets no timeouts at all, so a stalled client holds a goroutine and a descriptor forever — measured, 200 of them, with the server reporting itself healthy.
 - **"Go is immune to slowloris."** It is immune to *worker starvation* — normal requests were served in 1 ms throughout — and vulnerable to descriptor exhaustion, which fails as a cliff rather than a slope.
 - **"One timeout bounds the connection."** Each of the four covers exactly one failure; the matrix has no column that stops all four clients.
 - **"`WriteTimeout` bounds how long a handler may take."** Measured: the handler ran all 20 steps, `r.Context()` was never cancelled, and its `Write` returned `nil`. The client got `EOF` after the *handler's* 1 s, not after the 300 ms timeout.
@@ -271,13 +288,13 @@ The `WriteTimeout` 300 ms / 1 s handler case: (a) the client got **`EOF` after 1
 
 ## Summary
 
-- `net/http`'s defaults set no timeouts. 200 stalled clients cost 200 goroutines and 400 descriptors while the server served normal requests in 1 ms: the failure mode is descriptor exhaustion, which is a cliff.
+- `net/http`'s defaults set no timeouts. 200 stalled clients cost 200 goroutines and 200 descriptors while the server served normal requests in 1 ms: the failure mode is descriptor exhaustion, which is a cliff.
 - Each timeout covers exactly one failure: `ReadHeaderTimeout` the stalled header, `ReadTimeout` that plus a slow body plus idle connections, `WriteTimeout` only a client that stops reading, `IdleTimeout` only connection inventory. Set all four, plus `MaxHeaderBytes`, `BaseContext` and `ErrorLog`.
 - A server timeout does not stop the handler, does not cancel `r.Context()`, and does not make `Write` return an error — measured. Handlers that must be bounded take a deadline of their own and pass the context to every call.
 - `WriteTimeout` only bites when writes block; a response smaller than the socket buffers (4 MB here) never blocks. A successful `Write` means the kernel took the bytes.
 - Bound bodies with `http.MaxBytesReader` per route, and treat a body read error as a failed request — the measured default was `200` with 10 of 100 bytes.
 - Go 1.22+ routing resolves by specificity, not registration order, and rejects ambiguous pattern sets with a panic at registration.
-- Middleware is `func(http.Handler) http.Handler`; recovery outside logging, request ID outermost, metrics outside the timeout; wrappers must forward `Flusher`/`Hijacker` or use `ResponseController`.
+- Middleware is `func(http.Handler) http.Handler`; request ID outermost, recovery inside logging, metrics outside the timeout; wrappers must have an `Unwrap` method, so that `ResponseController` reaches `Flusher` and `Hijacker`.
 - Test handler logic with `httptest.NewRecorder` and anything connection-related with `httptest.NewServer` — the recorder cannot observe any behaviour in this chapter's matrix.
 
 ## Further reading

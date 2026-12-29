@@ -1,7 +1,7 @@
 ---
 title: "The artifact should be able to tell you what it is"
 sidebar_label: Build and release
-description: Reproducibility decided by comparing hashes (-trimpath is the difference), -s -w saving 31% and your stack traces, static versus dynamic linking and what breaks a scratch image, cross-compilation as two variables, and base images spanning 22×.
+description: Reproducibility decided by comparing hashes (-trimpath is the difference), -s -w saving 31% and what it does not cost, static versus dynamic linking and what breaks a scratch image, cross-compilation as two variables, and base images spanning 22×.
 ---
 
 # The artifact should be able to tell you what it is
@@ -49,7 +49,25 @@ Deliberate non-determinism is still available and desirable: the version stamp a
   -buildvcs=false                    5.00 MiB   +0.0%
 ```
 
-**31% from `-s -w`** — `-s` drops the symbol table, `-w` the DWARF debug information. The honest trade: that is precisely the data a debugger needs, that `pprof` needs to symbolize a profile, and that turns a production stack trace into function names. **[Trade-off]** For a service you profile and debug in production — which this module has spent fourteen chapters arguing for — **keep them**. A 1.5 MiB saving on an image you pull once per deploy is worth less than being able to read a profile. Use `-s -w` for a CLI shipped to users, where download size is the user-visible cost.
+**31% from `-s -w`** — `-s` drops the symbol table, `-w` the DWARF debug information. It is often said that this costs you readable stack traces and profiles. It does not. The lab builds a stripped program that profiles itself and then panics:
+
+```
+  panic: runtime error: integer divide by zero
+
+  goroutine 1 [running]:
+  main.applyDiscount({0x0?, 0x0, 0x242?})
+      crasher/main.go:16 +0x9d
+  main.main()
+      crasher/main.go:25 +0x91
+  go tool pprof -top:
+        flat  flat%   sum%        cum   cum%
+       270ms 90.00% 90.00%      290ms 96.67%  main.applyDiscount
+  go tool nm: reading crasher: no symbol section
+```
+
+**[Implementation detail]** Go 1.26: the runtime carries its own table of functions, files and lines (the *pclntab*), because it has to walk stacks for the garbage collector and for `runtime.Callers`. The linker keeps that table, and `runtime/pprof` writes the names into the profile. What you lose is everything that reads the ELF symbols or DWARF from the file: Delve, `go tool nm` and `objdump`, `pprof`'s assembly view, and `perf`, whose frames become bare addresses.
+
+**[Trade-off]** So the question is only whether you will ever attach a debugger, open a core dump, or run `perf` against this binary. If you might, keep the symbols: 1.5 MiB on an image that you pull once per deploy is cheap. If not, stripping costs a service nothing. A middle way is to ship the stripped binary and to store the unstripped one of the same commit next to the build.
 
 The sizes also say something about Go binaries generally: a program importing `net/http` is 5 MiB before you write any logic, because the runtime, the scheduler, the GC and the whole `net/http` tree are statically included. There is no 500 KB Go service, and chasing one is not a productive use of time — Chapter 2's dependency-count measurements are the useful lever, not link flags.
 
@@ -111,8 +129,8 @@ And, when built inside a repository rather than a temp directory, the part that 
 
 Two things it does *not* contain, worth knowing precisely:
 
-- **`-ldflags -X` values are not in the build info.** `-X main.Version=1.4.2` sets a variable, which the program can print; it does not appear in `go version -m`. If you want a human-readable version, stamp it *and* expose it (a `/version` endpoint, a startup log line, a metric label from Chapter 11).
-- **The module version is `(devel)`** for anything not built from a tagged module download, which is every service. The VCS revision is the real identifier.
+- **`-ldflags -X` values are not in the build info of a `-trimpath` build.** `-X main.Version=1.4.2` sets a variable, which the program can print. `go version -m` shows the whole `-ldflags` line only without `-trimpath`, because the flags may contain paths. If you want a human-readable version, stamp it *and* expose it (a `/version` endpoint, a startup log line, a metric label from Chapter 11).
+- **The module version is `(devel)` here because of the repository's shape.** Since Go 1.24, `go build` derives the main module's version from Git: `v1.2.3` on a tagged commit, a pseudo-version like `v0.0.0-20261002225847-fa6502d71eb9` otherwise, each with `+dirty` for a modified tree. **[Implementation detail]** It does so only if the root of the repository has a `go.mod`, and this book's does not. In a normal service repository you get the version for free. The VCS revision is there in both cases.
 
 The release-metadata shape that follows:
 
@@ -156,7 +174,7 @@ The identical static binary, three bases, **22× between the extremes**. What ea
 The multi-stage Dockerfile that produces the first of these:
 
 ```dockerfile
-FROM golang:1.26 AS build
+FROM golang:1.26.6 AS build
 WORKDIR /src
 # Dependencies first, so a code change does not re-download the module cache.
 COPY go.mod go.sum ./
@@ -172,20 +190,22 @@ USER nonroot:nonroot
 ENTRYPOINT ["/app"]
 ```
 
+A tag can move, even `1.26.6`; add the digest (`golang:1.26.6@sha256:…`) if you need the same bytes next year. And check that `.dockerignore` does not exclude `.git`, or the VCS stamps from the last section are missing in the image.
+
 Four details that matter and are usually missing: **`go mod download` before `COPY . .`** so the layer cache works; **`CGO_ENABLED=0`** so the binary runs in a base with no libc; **`-trimpath`** so the image is reproducible; and **a non-root user**, because the default is root and nothing requires it. Module 02's PID 1 rules apply to `ENTRYPOINT` — exec form, so the process receives `SIGTERM` and Module 05's shutdown sequence runs.
 
 ## What breaks this design?
 
 - **A reproducible binary is not a reproducible image.** Base-image tags move, `apt-get` resolves differently by the day, and layer timestamps vary. Pinning a base by digest and using a build tool with reproducible layers (`ko`, Buildah with `--timestamp`, Bazel) is a separate project from `-trimpath`.
 - **`scratch` and distroless make debugging an architectural decision.** With no shell, `kubectl exec` is useless; you need ephemeral debug containers, a sidecar, or good enough telemetry (Chapter 11) that you do not need to get inside. Teams discover this during their first incident.
-- **Stripping symbols and profiling in production are mutually exclusive.** Pick one deliberately rather than inheriting `-s -w` from a blog post.
+- **A stripped binary cannot be debugged later.** Profiles and stack traces survive `-s -w`; Delve, core dumps and `perf` do not. If you strip, archive the unstripped build of the same commit.
 - **`CGO_ENABLED=0` is not always available.** SQLite, some crypto libraries, and anything wrapping a C API force cgo, and then libc compatibility, cross-compilation and image choice all become constrained together.
 - **Version stamping is a convention with no enforcement.** Nothing fails a build that forgets `-ldflags -X`, so the artifact quietly says `dev`. The VCS stamps are automatic and therefore more trustworthy than the stamp you remembered to pass.
-- **`GOAMD64=v3` is a cliff, not a slope.** A binary built for it crashes with `SIGILL` on an older CPU rather than degrading, which makes it a poor default for a heterogeneous fleet.
+- **`GOAMD64=v3` is a cliff, not a slope.** A binary built for it refuses to start on an older CPU (`This program can only be run on AMD64 processors with v3 microarchitecture support.`) rather than degrading, which makes it a poor default for a heterogeneous fleet.
 
 ## Experiment
 
-The claims under test: *`-trimpath` is what makes a build reproducible across directories; `-s -w` saves ~31% and your symbols; `CGO_ENABLED` decides static versus dynamic; cross-compilation needs no toolchain; and the same binary spans 22× across base images.*
+The claims under test: *`-trimpath` is what makes a build reproducible across directories; `-s -w` saves ~31% and keeps stack traces and profiles readable; `CGO_ENABLED` decides static versus dynamic; cross-compilation needs no toolchain; and the same binary spans 22× across base images.*
 
 ```bash
 cd projects
@@ -194,17 +214,17 @@ go run ./labs/06-go-production/buildlab
 
 Predict, then measure:
 
-1. Build with `-ldflags "-s -w"` and take a CPU profile of the result. What do the frames look like? That is the cost of the 31%.
+1. Build with `-ldflags "-s -w"` and take a CPU profile of the result. What do the frames look like? Then try `go tool pprof -disasm`, `go tool nm` and Delve on the same binary. That is the cost of the 31%.
 2. Build with `CGO_ENABLED=1` and copy the binary into a `scratch` image. Predict the error message before you run it; it is the one you will meet in a real pipeline.
 3. Build the same commit under two toolchain versions (`GOTOOLCHAIN=go1.26.5` and `go1.26.6`) with `-trimpath` and compare hashes. Predict the result, then say what that implies for a reproducible-build claim in a compliance document.
-4. Add `-ldflags "-X main.Version=1.0.0"` and check whether it appears in `go version -m`. Then find where it *is* readable.
+4. Add `-ldflags "-X main.Version=1.0.0"` and check whether it appears in `go version -m`, with and without `-trimpath`. Then find where it is always readable.
 5. Copy CA certificates into the `scratch` image and make the program perform an HTTPS request. Confirm it fails without them and succeeds with them.
 6. Build with `GOAMD64=v3` and run it on the oldest machine you have access to. Record the failure mode, not just whether it works.
 
 ## Exercises
 
 1. **Design.** Specify the release pipeline for a Go service: build flags, artifact naming, how the version and commit reach the binary, the base image with a justification, and how an operator determines what is running in production at 3 a.m.
-2. **Code review.** Name the defect: a Dockerfile with `COPY . .` before `go mod download`; `FROM golang:latest`; `ENTRYPOINT sh -c "/app"`; a build without `-trimpath` in a pipeline claiming reproducibility; `USER` omitted; `-ldflags "-s -w"` on a service with a `/debug/pprof` endpoint.
+2. **Code review.** Name the defect: a Dockerfile with `COPY . .` before `go mod download`; `FROM golang:latest`; `ENTRYPOINT sh -c "/app"`; a build without `-trimpath` in a pipeline claiming reproducibility; `USER` omitted; `-ldflags "-s -w"` on a service whose runbook says "attach Delve to the core dump".
 3. **Estimation.** 40 services deploy 12 times a day each, pulling images across a region. Compute daily bytes pulled for `debian:bookworm-slim` versus distroless, assuming only the app layer changes and the base is cached on 70% of nodes. State what dominates.
 4. **Debugging.** A binary works in CI and exits immediately in production with no log output. The only difference is the base image. Give the two most likely causes, the command that distinguishes them, and the fix for each.
 5. **Implementation.** Add to a service of yours: `-trimpath`, VCS-stamped build info exposed at `/version` and as a metric label (Chapter 11), and a startup log line reporting revision and dirty state. Then verify with `go version -m` on the built artifact.
@@ -214,7 +234,7 @@ Predict, then measure:
 
 - **"Go builds are not reproducible."** They are deterministic by default; the usual difference is the absolute build directory, and `-trimpath` removes it — measured, identical hashes across directories with it and different without.
 - **"`-trimpath` is a size optimization."** It saved 0.9%. It is a reproducibility and privacy flag (it also keeps your home directory out of stack traces).
-- **"Always strip binaries with `-s -w`."** It costs 31% of the size and every symbol a profiler or stack trace needs. For a service you profile in production, keep them.
+- **"`-s -w` makes stack traces and profiles unreadable."** It does not: both use the runtime's own table, which stays. Debuggers, core dumps and `perf` are what you lose.
 - **"`CGO_ENABLED=0` is a micro-optimization."** It is the difference between a statically linked binary that runs anywhere and a dynamically linked one that needs a matching libc — the most common cause of a binary that works in CI and not in a `scratch` image.
 - **"`scratch` is simply the best base image."** It has no CA certificates, no timezone data, no `/etc/passwd` and no shell. Distroless fixes the first three for about nothing.
 - **"A reproducible binary means a reproducible image."** Base tags move and layer metadata varies; image reproducibility is a separate problem with separate tools.
@@ -222,13 +242,13 @@ Predict, then measure:
 
 ## Interview perspective
 
-Build and release questions are a quick way to show operational experience. The strongest specifics: that `-trimpath` is what makes builds reproducible across machines and that the toolchain version must be pinned too; that `-s -w` trades 31% of size for your ability to read a profile; that `CGO_ENABLED=0` is what lets a binary run in a base image with no libc, and that importing `net` is enough to make a build cgo; and that `go version -m` reads the commit and the dirty flag out of a deployed artifact. The question behind all of them is usually "how do you know what is running in production", where the strong answer is the artifact itself rather than a deploy log. Expect a follow-up on debugging a distroless container, where the honest answer names ephemeral debug containers and says that the real mitigation is telemetry good enough that you do not need a shell.
+Build and release questions are a quick way to show operational experience. The strongest specifics: that `-trimpath` is what makes builds reproducible across machines and that the toolchain version must be pinned too; that `-s -w` trades 31% of the size for debuggers and `perf`, and not for stack traces or `pprof`, which many people get wrong; that `CGO_ENABLED=0` is what lets a binary run in a base image with no libc, and that importing `net` is enough to make a build cgo; and that `go version -m` reads the commit and the dirty flag out of a deployed artifact. The question behind all of them is usually "how do you know what is running in production", where the strong answer is the artifact itself rather than a deploy log. Expect a follow-up on debugging a distroless container, where the honest answer names ephemeral debug containers and says that the real mitigation is telemetry good enough that you do not need a shell.
 
 ## Solution to the prediction
 
 (1) **Two builds in the same directory are identical; the same source in a different directory is identical only with `-trimpath`** and different without it. `-trimpath` is the flag, because the compiler otherwise records the absolute build path.
 
-(2) **31.3%** — 5.00 MiB to 3.44 MiB. What you give up is the symbol table and DWARF: debugger support, symbolized profiles, and readable production stack traces.
+(2) **31.3%** — 5.00 MiB to 3.44 MiB. What you give up is the symbol table and DWARF: Delve, core dumps, `go tool nm`, `perf`. Stack traces and `pprof` profiles stay readable, because the runtime has its own table.
 
 (3) **`CGO_ENABLED=0` is statically linked** (4.89 MiB), `=1` is dynamically linked (4.96 MiB). The dynamic binary needs a compatible libc in the image, so it will not run in `scratch` and will not run on musl if built against glibc.
 
@@ -237,10 +257,10 @@ Build and release questions are a quick way to show operational experience. The 
 ## Summary
 
 - Go builds are deterministic; `-trimpath` plus a pinned toolchain version is what makes them reproducible across machines. Measured: identical hashes across directories with it, different without.
-- `-s -w` saves 31% and removes the symbols a profiler and stack traces need. Keep them for a service; strip a shipped CLI.
+- `-s -w` saves 31% and removes what debuggers and `perf` need. Stack traces and `pprof` keep working. Strip a shipped CLI; for a service, decide whether you will ever need Delve or a core dump.
 - `CGO_ENABLED=0` yields a static binary that runs in any base image and cross-compiles to anything; `=1` needs a matching libc and a cross C toolchain. Importing `net` is enough to make a Linux build cgo when a C compiler is present.
 - Cross-compilation is `GOOS` and `GOARCH`, with no toolchain to install — one of Go's largest operational advantages, and one that cgo removes.
-- `go version -m` reads build settings, dependency versions and VCS stamps (`vcs.revision`, `vcs.modified`) out of any Go binary, so "what is deployed" is answerable from the artifact. `-ldflags -X` values are *not* there — stamp them and expose them.
+- `go version -m` reads build settings, dependency versions and VCS stamps (`vcs.revision`, `vcs.modified`) out of any Go binary, so "what is deployed" is answerable from the artifact. `-ldflags -X` values are not there in a `-trimpath` build — stamp them and expose them.
 - The same binary spans 22× across base images. Distroless is the usual right default; `scratch` costs CA certificates, timezones, `/etc/passwd` and a shell; `alpine` buys a shell and a package manager you may not want in production.
 - Multi-stage build, dependencies downloaded before source is copied, `CGO_ENABLED=0`, `-trimpath`, a non-root user, and exec-form `ENTRYPOINT` so signals reach the process.
 

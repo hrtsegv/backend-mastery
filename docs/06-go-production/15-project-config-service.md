@@ -124,7 +124,7 @@ type SDKHealth struct {
 }
 ```
 
-Three deliberate shapes to notice. **`BoolValue` returns no error**, because a caller who must handle an error on every flag check will not check flags; the error channel is `Health`, consumed once by the service's own telemetry. **`Attributes` is passed per call** rather than configured once, because the same process evaluates flags for different users. And **`Snapshot` is immutable and swapped with an `atomic.Pointer`** — Chapter 5 measured the alternative at 66% torn reads.
+Three deliberate shapes to notice. **`BoolValue` returns no error**, because a caller who must handle an error on every flag check will not check flags; the error channel is `Health`, consumed once by the service's own telemetry. `JSONValue` is the exception: it returns an error if the value does not fit into `out`, which is a bug in the caller's type and not a state of the service, and it leaves `out` unchanged then. **`Attributes` is passed per call** rather than configured once, because the same process evaluates flags for different users. And **`Snapshot` is immutable and swapped with an `atomic.Pointer`** — Chapter 5 measured the alternative at up to 66% torn reads.
 
 ### Guarantees
 
@@ -133,7 +133,7 @@ Three deliberate shapes to notice. **`BoolValue` returns no error**, because a c
 | Evaluation is deterministic for the same snapshot and attributes | always | `TestEvaluate_Deterministic` (table) |
 | Percentage rollout is consistent: the same bucket key always gets the same variant | for a fixed percentage and flag | `TestRollout_StableBucketing` |
 | Percentage rollout is within ±1% of the target over 100k keys | uniform bucket keys | `TestRollout_Distribution` |
-| A caller never blocks and never sees an error from a value lookup | always, including with the service down | `TestSDK_NeverBlocks` (with a failing transport) |
+| A caller never blocks, and never sees an error that comes from the service's state | always, including with the service down | `TestSDK_NeverBlocks` (with a failing transport) |
 | A cold-start SDK with the service down returns caller-supplied defaults and reports `UsingDefault` | no cached file available | `TestSDK_ColdStartServiceDown` |
 | A cold-start SDK with a cached file serves the cached snapshot | file present and valid | `TestSDK_ColdStartFromDisk` |
 | An invalid rule set is rejected without affecting the snapshot in use | any validation failure | `TestStore_RejectInvalidKeepsCurrent` |

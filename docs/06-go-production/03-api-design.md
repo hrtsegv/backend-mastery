@@ -1,14 +1,14 @@
 ---
 title: "An API is a promise about what you will not change"
 sidebar_label: API design
-description: Construction shapes measured (all seven cost one allocation, so it is not a performance decision), zero values that work, where generics pay in a signature, and the ten-change compatibility table the compiler decides — including the breaking change nothing catches.
+description: Construction shapes measured (all seven cost one allocation, so it is not a performance decision), zero values that work, where generics pay in a signature, and nine API changes tried on a real caller — including the one that compiles and swaps two values.
 ---
 
 # An API is a promise about what you will not change
 
 Three teams depend on your package. You add a field to a `Config` struct — additive, surely safe — and two of them stop compiling, because they used an unkeyed literal. You rename a field to something clearer and the third breaks. You add a method to an interface you own and a team that implemented it outside your package breaks. Then you swap two adjacent string fields into a more logical order, everything compiles, every test passes, and a service writes the hostname into the service-name column for a week.
 
-The last one is the only real incident in that list, and it is the one no tool reported. This chapter is about designing Go APIs so that the changes you will want to make later are the ones that do not break anyone — and about knowing precisely which changes those are, because the compiler will tell you if you ask it.
+The last one is the only real incident in that list, and it is the one that the compiler and the tests let through. This chapter is about designing Go APIs so that the changes you will want to make later are the ones that do not break anyone — and about knowing precisely which changes those are, because the compiler will tell you if you ask it.
 
 :::tip[Predict first]
 Rank these by allocations per construction: positional arguments; a config struct; functional options built at the call site; functional options built once and reused; a struct whose zero value is usable. Write down how many allocations the four-option version costs over the positional one.
@@ -85,7 +85,7 @@ Chapter 2 established where an interface is declared and why. The API-design con
 - **Accept interfaces, return concrete types.** Accepting an interface lets callers substitute; returning a concrete type lets them use everything you offer and lets you add methods later without breaking anyone (the compatibility table below confirms adding a method to a concrete type is safe). Returning an interface narrows the caller to what you anticipated and makes every later addition a breaking change to that interface.
 - **One-method interfaces are the goal, not a curiosity.** `io.Reader` is the shape to aim for. A fourteen-method `Repository` is a dependency with extra steps.
 - **Do not export an interface for one implementation.** Callers who want a seam can declare their own; `go doc` readers do not benefit from indirection that has no second case.
-- **An exported interface is the most expensive promise in the table.** You can never add a method without breaking every external implementation. If you expect to grow it, either keep it unexported, or document that only your types may implement it — the standard library enforces this with an unexported method in the interface, as `ast.Node`-style sealed interfaces do.
+- **An exported interface is the most expensive promise in the table.** You can never add a method without breaking every external implementation. If you expect to grow it, either keep it unexported, or document that only your types may implement it — the standard library enforces this with an unexported method in the interface, as `testing.TB` does with its method `private()`.
 
 ## Generics in a signature: three places they pay
 
@@ -101,30 +101,29 @@ They do not pay as a way to avoid writing two small functions, and they actively
 
 ## What actually breaks a caller
 
-Opinions about compatibility are unnecessary — the compiler decides. `apilab/compat` applies ten changes to a library in a throwaway module and reports whether the consumer still builds and still behaves:
+Opinions about compatibility are unnecessary — the compiler decides. `apilab/compat` applies nine changes to a library in a throwaway module and reports whether the consumer still builds and still behaves:
 
-```
-change to the library                          consumer  what the caller sees
- baseline, no change                           compiles  host=localhost name=orders port=8080 ...
- add a field to an exported struct             BREAKS    too few values in struct literal of type lib.Config
- add a method to an exported interface         BREAKS    myStore does not implement lib.Store (missing method Set)
- add a parameter to an exported func           BREAKS    not enough arguments in call to lib.Connect
- add a variadic parameter to an exported func  compiles  same behaviour
- add a method to an exported concrete type     compiles  same behaviour
- add a new exported function                   compiles  same behaviour
- return an interface instead of a concrete type compiles  same behaviour
- rename an exported field                      BREAKS    cfg.Name undefined (type lib.Config has no field or method Name)
- swap two same-typed exported fields           compiles  SILENT CHANGE: host=orders name=localhost port=8080
-```
+| Change to the library | Consumer | What the caller sees |
+|---|---|---|
+| Baseline, no change | compiles | `host=localhost name=orders port=8080` |
+| Add a field to an exported struct | **breaks** | `too few values in struct literal of type lib.Config` |
+| Add a method to an exported interface | **breaks** | `myStore does not implement lib.Store (missing method Set)` |
+| Add a parameter to an exported func | **breaks** | `not enough arguments in call to lib.Connect` |
+| Add a variadic parameter to an exported func | compiles | same behaviour |
+| Add a method to an exported concrete type | compiles | same behaviour |
+| Add a new exported function | compiles | same behaviour |
+| Return an interface instead of a concrete type | compiles | same behaviour |
+| Rename an exported field | **breaks** | `cfg.Name undefined (type lib.Config has no field or method Name)` |
+| Swap two same-typed exported fields | compiles | **silent change:** `host=orders name=localhost port=8080` |
 
 Reading the table into rules:
 
 - **Adding a struct field breaks unkeyed literals.** This is why `go vet`'s `composites` check exists and why the standard library's own structs are routinely extended: callers are expected to use keyed literals. **[Common practice]** If you publish a struct, document that it must be constructed with field names; if you cannot rely on that, add an unexported zero-width field so an unkeyed literal cannot compile at all.
 - **Adding a variadic parameter is safe for call sites** (existing calls still compile) but changes the function's *type*, so anyone storing it in a variable or passing it as a value breaks. A narrow, useful escape hatch.
 - **Returning an interface instead of a concrete type compiled here** — because this consumer only called a method both shapes have. It breaks the moment a caller uses anything else on the concrete type, which is why "accept interfaces, return structs" is about preserving your own freedom as much as the caller's.
-- **The last row is the one to remember.** Swapping `Host` and `Name` compiled, passed vet, and produced `host=orders name=localhost`. No tool in the Go toolchain catches it; the consumer's unkeyed literal silently means something new. The defence is not a tool — it is never reordering exported fields, and not accepting positional construction for same-typed arguments. Two `string` parameters next to each other in a function signature have the same hazard, which is the argument for a named type (`type Hostname string`) or for options.
+- **The last row is the one to remember.** Swapping `Host` and `Name` compiled and produced `host=orders name=localhost`: the consumer's unkeyed literal silently means something new. Nothing reports the *change*. `go vet` does report the consumer's *literal* (`struct literal uses unkeyed fields`), in the same words before and after the swap, and `go test` does not run that check. So a consumer is protected by `go vet ./...` as a step of its own in CI. The library's author cannot know who runs it, and is protected only by never reordering exported fields. Two `string` parameters next to each other in a function signature have the same hazard and no check at all, which is the argument for a named type (`type Hostname string`) or for options.
 
-**[Guaranteed]** None of this is Go-specific policy: the module system's compatibility rule is that an import path with the same major version must remain backward compatible, and the Go 1 compatibility promise is the standard library's own version of it. What the table shows is which *source* changes satisfy that rule.
+**[Guaranteed]** The rule behind the table is the module system's: an import path with the same major version must remain backward compatible, and the Go 1 compatibility promise is the standard library's own version of it. What the table shows is which *source* changes satisfy that rule.
 
 ## Versioning: v2 is a different import path
 
@@ -147,7 +146,7 @@ The practical consequences:
 
 ## Experiment
 
-The claims under test: *all seven construction shapes cost one allocation and the differences are inside the noise; option closures do not escape even when the constructor is not inlined; and of ten API changes, four break the caller, five are safe, and one changes behaviour silently.*
+The claims under test: *all seven construction shapes cost one allocation and the differences are inside the noise; option closures do not escape even when the constructor is not inlined; and of nine API changes, four break the caller, four are safe, and one changes behaviour silently.*
 
 ```bash
 cd projects
@@ -171,7 +170,7 @@ Predict, then measure:
 3. **Debugging.** A service upgrades a dependency from v1.4.0 to v1.5.0 and starts writing the wrong value into one column. The library's changelog says "no breaking changes" and the build was clean. Name the change class, and the two code-level habits on the *consumer* side that would have prevented it.
 4. **Estimation.** A published package has 40 external consumers. You want to add a required parameter to one function. Estimate the cost of (a) a v2, (b) a new function alongside the old, (c) a variadic parameter with runtime validation. State the assumption that dominates and which you would choose.
 5. **Implementation.** Take a type in your own code with a `New` that only sets defaults and convert it to a usable zero value, resolving defaults at use. Count the lines removed and the call sites changed; then say whether the zero value is now constructible in an invalid state.
-6. **Reasoning.** `http.Server` has 15 exported fields, a usable zero value, no constructor, and has stayed compatible since Go 1. Explain how those four facts are connected, and what it implies about structs as API.
+6. **Reasoning.** `http.Server` has 16 exported fields (Go 1.26), a usable zero value, no constructor, and has stayed compatible since Go 1. Explain how those four facts are connected, and what it implies about structs as API.
 
 ## Common misconceptions
 
@@ -179,7 +178,7 @@ Predict, then measure:
 - **"Adding a field to a struct is backward compatible."** It breaks unkeyed composite literals — measured, `too few values in struct literal`. It is compatible only for callers using keyed literals, which is a convention you must state.
 - **"Adding a method to an interface is additive."** It breaks every implementation outside your package. Adding a method to a concrete *type* is the safe one.
 - **"Return an interface so callers are not coupled to your type."** It couples them to the methods you guessed at, and makes every later addition breaking. Accept interfaces; return concrete types.
-- **"If it compiles, the upgrade is safe."** The silent field swap compiled, passed vet, and wrote the wrong column.
+- **"If it compiles, the upgrade is safe."** The silent field swap compiled, passed the tests, and wrote the wrong column. Only `go vet` had something to say, and it said it about the literal, before the upgrade as well as after.
 - **"Generics make an API more flexible."** They make it more *precise*. Added where `any` was not actually required, they make signatures harder to read with no gain to the caller.
 - **"`New` is the Go way to construct things."** The standard library's most-used types have no constructor at all. `New` is for types with invariants that a zero value cannot satisfy.
 
@@ -191,7 +190,7 @@ API design questions are usually posed as "how would you design this client libr
 
 **Construction:** all five shapes are **one allocation** — the object — at 55–73 ns, differences inside the noise. The four option closures cost **zero** extra allocations, because nothing retains them; this holds even with the constructor marked `//go:noinline`.
 
-**Compatibility:** adding a struct field **breaks** (unkeyed literals); adding an interface method **breaks**; adding a parameter **breaks**; adding a *variadic* parameter is **safe for call sites** (but changes the function's type); adding a method to a concrete type is **safe**; returning an interface instead of a concrete type **compiled here** and breaks as soon as a caller touches anything else; renaming a field **breaks** at any keyed use; swapping two adjacent same-typed fields **compiles, passes vet, and silently swaps the values.**
+**Compatibility:** adding a struct field **breaks** (unkeyed literals); adding an interface method **breaks**; adding a parameter **breaks**; adding a *variadic* parameter is **safe for call sites** (but changes the function's type); adding a method to a concrete type is **safe**; returning an interface instead of a concrete type **compiled here** and breaks as soon as a caller touches anything else; renaming a field **breaks** at any keyed use; swapping two adjacent same-typed fields **compiles and silently swaps the values.** `go vet` reports the caller's unkeyed literal, with or without the swap.
 
 ## Summary
 
@@ -199,12 +198,12 @@ API design questions are usually posed as "how would you design this client libr
 - Required arguments are positional; optional ones are options or fields. If everything is optional, prefer a usable zero value and no constructor — resolve zero at use, and never let zero mean invalid.
 - Accept interfaces, return concrete types; declare interfaces at the consumer; one method is the target. An exported interface is the most expensive promise you can make.
 - Add a type parameter only when its absence would force `any` plus a type assertion on the caller.
-- Of ten API changes, the compiler accepts five and rejects four. The tenth — swapping two same-typed exported fields — compiles, passes vet, and silently changes behaviour. Never reorder exported fields; avoid positional construction of same-typed values.
+- Of nine API changes, the compiler rejects four and accepts five. One of the five, swapping two same-typed exported fields, silently changes behaviour. Never reorder exported fields; avoid positional construction of same-typed values, and run `go vet` in CI, which reports unkeyed literals.
 - `v2` is a different import path, which makes breaking changes possible and expensive. Stay additive while the design is merely ugly; use `v0` while it is still wrong; skip all of it for packages under `internal/`.
 
 ## Further reading
 
 - [Go Modules Reference — major version suffixes and compatibility](https://go.dev/ref/mod#major-version-suffixes) — Go team (docs). The `/vN` rule and what "backward compatible" formally obliges you to.
 - [Keeping Your Modules Compatible](https://go.dev/blog/module-compatibility) — Jean de Klerk & Jonathan Amsterdam, Go blog (blog). The change-by-change version of this chapter's table, including the zero-width-field trick for structs.
-- [`net/http`'s `Server`, `Transport`, and `bytes.Buffer`](https://pkg.go.dev/net/http#Server) — the Go source (source). Fifteen exported fields, a usable zero value, no constructor, compatible since Go 1: the design this chapter argues for, in the code that proves it works.
-- [Go Proverbs](https://go-proverbs.github.io/) — Rob Pike (talk). "Accept interfaces, return structs" and "the bigger the interface, the weaker the abstraction", from the people who had to maintain the consequences.
+- [`net/http`'s `Server`, `Transport`, and `bytes.Buffer`](https://pkg.go.dev/net/http#Server) — the Go source (source). Sixteen exported fields, a usable zero value, no constructor, compatible since Go 1: the design this chapter argues for, in the code that proves it works.
+- [Go Proverbs](https://go-proverbs.github.io/) — Rob Pike (talk). "The bigger the interface, the weaker the abstraction" and "a little copying is better than a little dependency". ("Accept interfaces, return structs" is a later saying and not on this list.)

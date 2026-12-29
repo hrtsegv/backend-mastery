@@ -45,7 +45,7 @@ Three consequences, measured:
   the same data as JSON:      71 bytes (4.2x)
 ```
 
-- **Zero values cost nothing in proto3** — they are omitted, not encoded. This is why proto3 has no way to distinguish "absent" from "zero" without `optional` (restored in proto3 in 2020, generating a pointer) and why `bool` fields that default to the wrong meaning are a recurring bug. Chapter 5's "zero means absent" problem, transplanted into your API's data model.
+- **Zero values cost nothing in proto3** — they are omitted, not encoded. This is why proto3 has no way to distinguish "absent" from "zero" without `optional` (back in proto3 since protobuf 3.15 of 2021, generating a pointer) and why `bool` fields that default to the wrong meaning are a recurring bug. Chapter 5's "zero means absent" problem, transplanted into your API's data model.
 - **Field numbers 1–15 use a one-byte tag; 16 and above use two.** Put the fields written on every message in 1–15 and leave the range for growth. **[Guaranteed]** by the encoding — the tag is `(field_number << 3) | wire_type` as a varint, so 15 is the last number fitting in 7 bits.
 - **Renaming a field is free; renumbering is a silent data corruption.** The number is the identity. This is the same hazard as Chapter 3's same-typed field swap, with the same property: it compiles, passes tests that round-trip through your own code, and means something different to the other side. Reserve retired numbers (`reserved 7;`) so nobody reuses them.
 - **4.2× smaller than JSON here**, on a small message. Hold that number lightly: it is the best case (short field names would narrow it, compression narrows it further), and Chapter 8 measures encoding *time*, which matters more than size for most services.
@@ -79,7 +79,7 @@ Everything gRPC adds to HTTP/2 is visible there, and worth naming because it exp
   client with no deadline -> server sees remaining = -1 (-1 means no deadline)
 ```
 
-The deadline arrives essentially intact (2 ms of transit), and **a client with no deadline leaves the server with nothing to work from**. A gRPC server cannot invent a deadline for a client who did not set one, which makes "every outbound call carries a deadline" a stronger obligation here than over HTTP: an unset deadline is not merely unbounded for the caller, it also strips the server of the information it needs to shed the work.
+The deadline arrives essentially intact (2 ms of transit), and **a client with no deadline leaves the server with nothing to work from**. The server can still impose a maximum of its own (an interceptor with `context.WithTimeout`, and it should), but it cannot know what the caller had left. That makes "every outbound call carries a deadline" a stronger obligation here than over HTTP: an unset deadline is not merely unbounded for the caller, it also strips the server of the information it needs to shed the work.
 
 Now the result worth knowing before you rely on it:
 
@@ -113,11 +113,11 @@ So the decision rule is about *shape*, not speed: use a stream when there is gen
 
 Three settings that are wrong by default for a production service, each for a reason worth knowing:
 
-**Keepalive.** An idle HTTP/2 connection through a NAT or a cloud load balancer is silently dropped after an idle timeout ([Module 03, NAT](../03-networking/02-ip-routing-mtu-nat.md)), and because nothing is flowing, neither side notices until the next call fails. `keepalive.ClientParameters{Time: 30s, Timeout: 10s, PermitWithoutStream: true}` makes the client send HTTP/2 PINGs. **[Common practice]** The server must agree: `keepalive.EnforcementPolicy{MinTime: ...}` rejects pings it considers too frequent with `GOAWAY ENHANCE_YOUR_CALM`, and a client-server pair configured independently produces exactly that failure.
+**Keepalive.** An idle HTTP/2 connection through a NAT or a cloud load balancer is silently dropped after an idle timeout ([Module 03, NAT](../03-networking/02-ip-routing-mtu-nat.md)), and because nothing is flowing, neither side notices until the next call fails. `keepalive.ClientParameters{Time: 30s, Timeout: 10s, PermitWithoutStream: true}` makes the client send HTTP/2 PINGs. The server must agree. **[Implementation detail]** A grpc-go 1.84 server that is not configured accepts one ping per 5 minutes, counts every earlier one as a strike, and closes the connection with `GOAWAY ENHANCE_YOUR_CALM` at the third. So the client setting above, alone, breaks its own connection every few minutes. Set `keepalive.EnforcementPolicy{MinTime: 20 * time.Second, PermitWithoutStream: true}` on the server first.
 
 **Message size limits.** The default maximum *receive* size is 4 MiB and the send size is unlimited **[Implementation detail]** (grpc-go), so a service can send a message its peer will refuse — a failure that appears only once data grows. Set both ends explicitly, and treat a limit that must be raised past a few MiB as a design signal: use a stream.
 
-**Load balancing.** A gRPC connection is long-lived and multiplexed, so an L4 load balancer pins all of a client's traffic to one backend and new backends receive nothing ([Module 03's](../03-networking/12-proxies-and-load-balancers.md) gRPC balancing problem). The fixes are client-side balancing with a resolver (`round_robin` over the addresses a DNS or custom resolver returns), an L7 proxy that understands HTTP/2, or a service mesh. This is the most common operational surprise when a team adopts gRPC, and it is not visible in a test environment with one backend.
+**Load balancing.** A gRPC connection is long-lived and multiplexed, so an L4 load balancer pins all of a client's traffic to one backend and new backends receive nothing ([Module 03's](../03-networking/12-proxies-and-load-balancers.md) gRPC balancing problem). The fixes are client-side balancing with a resolver (`round_robin` over the addresses a DNS or custom resolver returns), an L7 proxy that understands HTTP/2, or a service mesh. DNS has a catch: grpc-go looks the name up again only when a connection breaks, and at most every 30 seconds, so clients do not find *new* backends by themselves. `keepalive.ServerParameters{MaxConnectionAge: ...}` on the server closes connections gracefully from time to time and forces the lookup. This is the most common operational surprise when a team adopts gRPC, and it is not visible in a test environment with one backend.
 
 ## Error model
 
@@ -129,9 +129,9 @@ gRPC's 17 codes are a better-designed version of Chapter 4's taxonomy, and the m
 | `NotFound` | `NotFound` | |
 | `Conflict` | `AlreadyExists` / `Aborted` | `Aborted` for a lost optimistic-concurrency race |
 | `Throttled` | `ResourceExhausted` | the retryable one callers must back off on |
-| `Unavailable` | `Unavailable` | **[Guaranteed]** the only code gRPC's own retry policy treats as safe by default |
+| `Unavailable` | `Unavailable` | the usual entry in `retryableStatusCodes`. gRPC retries nothing on its own, except a call that never reached the server's application |
 | `Timeout` | `DeadlineExceeded` | may mean the work completed — see below |
-| `Internal` | `Internal` | plus `Unknown`, which is what a panic becomes |
+| `Internal` | `Internal` | `Unknown` is what a handler's plain `error` becomes if it is not a `status` |
 
 Two things to get right. `status.Error(codes.X, msg)` with `status.FromError` on the client is the whole API, and `status.WithDetails` carries structured payloads (typed messages) rather than parsed strings — the typed-error idea from Chapter 4 with transport support. And **`DeadlineExceeded` is ambiguous about effects**: the call may have completed on the server after the client gave up. That is [Module 01's](../01-engineering-foundations/06-failure-first.md) timeout ambiguity, and it is why retrying a non-idempotent gRPC call needs an idempotency key (Chapter 10), exactly as over HTTP.
 
@@ -168,12 +168,12 @@ The thing to resist is adopting gRPC for performance without a measurement. The 
 
 ## What breaks this design?
 
-- **Field numbers are forever, and nothing enforces it.** A renumbered or reused field is silent corruption across a deploy boundary. Reserve retired numbers, and review `.proto` diffs for number changes specifically — it is the one review rule that cannot be delegated to a tool.
+- **Field numbers are forever, and `protoc` does not enforce it.** A renumbered or reused field is silent corruption across a deploy boundary. The compiler sees one version of the file at a time and cannot notice. Reserve retired numbers, and let CI compare each `.proto` change with the released version (`buf breaking` does this).
 - **Trailers break middleboxes.** Any proxy, WAF, or observability sidecar that buffers responses or does not implement trailers will break gRPC in ways that look like random `Unknown` errors.
 - **One connection concentrates failure.** All of a client's calls share a connection, so `GOAWAY`, a keepalive mismatch, or a flow-control stall affects everything at once rather than one request.
 - **Deadline propagation is only as good as the weakest hop.** A service that receives a 100 ms deadline and calls a dependency with `context.Background()` discards it, and gRPC cannot detect that. The defence is a lint rule or an interceptor that refuses outbound calls on a context with no deadline.
 - **A server cannot distinguish cancellation from deadline expiry** — measured. Any logic branching on *why* the caller left needs its own comparison against `ctx.Deadline()`.
-- **gRPC assumes you can regenerate everything.** A client you cannot redeploy pins your `.proto` permanently, and the compatibility rules then bind exactly as Chapter 3 described, with a worse failure mode because the wire format is positional.
+- **gRPC assumes you can regenerate everything.** A client you cannot redeploy pins your `.proto` permanently, and the compatibility rules then bind exactly as Chapter 3 described, with a worse failure mode, because the wire carries only numbers and an old client reads the wrong field without an error.
 
 ## Experiment
 

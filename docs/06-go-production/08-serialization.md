@@ -60,7 +60,7 @@ A detail worth noticing: protobuf decoding makes **more** allocations than JSON 
 
 **2. How you call the encoder outweighs which encoder you call.** The same protobuf data, marshalled as one message with a repeated field, costs **129 µs and 1 allocation**. Marshalled as a thousand messages framed by hand: **243 µs and 1,019 allocations** — *no faster than JSON*. The error bars on those two rows overlap, so a second run alternated the benchmarks on a warmed-up machine: JSON took 338 µs, hand-framed protobuf 346 µs and the single batch 210 µs. A team that migrated to protobuf and wrote the second loop would measure no gain at all and conclude the format makes no difference.
 
-The generalization covers most real serialization wins: one pass and one buffer beat N passes and N buffers, in any format. `json.Encoder` writing straight to the `ResponseWriter` avoids materializing the whole response; `proto.MarshalOptions{}.MarshalAppend(buf, m)` reuses a buffer across calls; a `sync.Pool` of buffers removes the allocation entirely ([Module 04, chapter 7](../04-go-runtime/07-sync-internals.md) measured `sync.Pool` at 67× for exactly this).
+The generalization covers most real serialization wins: one pass and one buffer beat N passes and N buffers, in any format. `json.Encoder` writing straight to the `ResponseWriter` avoids materializing the whole response; `proto.MarshalOptions{}.MarshalAppend(buf, m)` reuses a buffer across calls; a `sync.Pool` of buffers removes the allocation entirely ([Module 04, chapter 7](../04-go-runtime/07-sync-internals.md) measured 22 ns with a `sync.Pool` against 1.5 µs for allocating a 4 KiB buffer).
 
 **3. Streaming is a memory decision, not a CPU decision.** The streaming decoder is **9% slower** than `json.Unmarshal` (1.551 ms against 1.418 ms) and makes more allocations. What it buys is in the B/op column: `ReadAll` then `Unmarshal` costs **404 KiB** against the streamed **270 KiB**, because it holds the entire document *and* the parsed result simultaneously.
 
@@ -110,7 +110,9 @@ Go 1.26 ships a second JSON implementation behind `GOEXPERIMENT=jsonv2`. Re-runn
 | `JSONv2UnmarshalLarge` (v2 API) | — | **651.3µ** ± 1% |
 | `JSONv2MarshalLarge` (v2 API) | — | 310.7µ ± 1% |
 
-The headline is not the v2 API. It is that **`encoding/json`'s own numbers improve by about 1.9× under the flag, with no code change** — 1.418 ms to 762 µs for the large decode. The reason is visible in the toolchain source: `encoding/json` ships two complete implementations selected by build tag, `decode.go` under `//go:build !goexperiment.jsonv2` and `v2_decode.go` under `//go:build goexperiment.jsonv2`, so enabling the experiment reimplements the v1 API on the v2 engine. **[Implementation detail]** Go 1.26.6; this is an experiment, so both the flag and the numbers are subject to change.
+The headline is not the v2 API. It is that **`encoding/json`'s own numbers improve by about 1.9× under the flag, with no code change** — 1.418 ms to 762 µs for the large decode. The reason is visible in the toolchain source: `encoding/json` ships two complete implementations selected by build tag, `decode.go` under `//go:build !goexperiment.jsonv2` and `v2_decode.go` under `//go:build goexperiment.jsonv2`, so enabling the experiment reimplements the v1 API on the v2 engine. **[Implementation detail]** Go 1.26.6, where it is an experiment.
+
+Go 1.27 ended the experiment: `encoding/json/v2` is a normal package there, the v1 API runs on the new engine by default, and `GOEXPERIMENT=nojsonv2` is the way back, for a limited time. So an upgrade from 1.26 to 1.27 brings this gain without a flag, together with the small differences in behaviour that the release notes list. This book stays on 1.26.6; the lab for v2 uses the API of the experiment, and part of that changed before the release.
 
 Using the v2 API on top of that adds a further ~15% on the large decode (651 µs against 762 µs) — real but secondary. The reasons to reach for v2 are its *semantics*, which fix long-standing v1 behaviours: case-sensitive field matching by default, errors on duplicate object keys, `omitzero` distinguished from `omitempty`, and options passed as values rather than encoded in struct tags.
 
@@ -127,7 +129,7 @@ Change the shape, and the answer changes: 500 requests/s each decoding a 1 MB do
 3. **Reuse buffers** for encoding (`MarshalAppend`, a pooled `bytes.Buffer`). Removes allocations from the hot path.
 4. **Turn on the faster engine** if your payloads benefit (measured, in CI, with your suite).
 5. **Change format** — last, because it is a cross-service migration with a schema, a codegen step, and a compatibility policy (Chapter 7), for roughly 1.6× on encode and 5× on decode.
-6. **Compress**, which trades CPU for bytes and belongs with the network measurement, not here: at 2.81× smaller, protobuf is often *less* effective than gzipping JSON, which routinely reaches 8–10× on repetitive payloads while costing more CPU than either codec.
+6. **Compress**, which trades CPU for bytes and belongs with the network measurement, not here: protobuf makes the thousand orders 2.81× smaller, and gzip makes their JSON 11.8× smaller (7,313 bytes; protobuf with gzip, 5,635). It costs more CPU than either codec: 0.88 ms per response, against 0.37 ms for `json.Marshal` (same machine as above, on battery). These orders are generated and very repetitive; real ones compress less, so measure your own.
 
 Where other formats fit, briefly and honestly. **msgpack** and **CBOR** are self-describing like JSON and compact like protobuf, which makes them a reasonable choice when you want smaller payloads without a schema or codegen; they do not approach protobuf's decode speed because they still carry field names. **Avro** and **Parquet** are for data pipelines and columnar analytics, where the schema registry and column layout are the point. **`gob`** is Go-only and version-fragile; it is a convenience for a cache or a test fixture, not an interchange format. None of these is worth adopting on a size argument alone, which is the argument people usually make for them.
 
@@ -137,7 +139,7 @@ Where other formats fit, briefly and honestly. **msgpack** and **CBOR** are self
 - **Streaming changes error semantics.** A document that fails validation at item 900 of 1,000 has already had 899 items processed. Streaming forces you to decide between transactional buffering (which gives back the memory you saved) and partial application with a resumption contract.
 - **`RawMessage` defers validation rather than removing it.** The bytes you pass through unparsed may be malformed, oversized, or hostile. A gateway that forwards unvalidated payloads is making a security decision ([Module 19](../19-security/10-two-parsers.md#json-which-value-counts)), not just a performance one.
 - **A faster codec raises the bound on everything else.** Make decoding 5× faster and the next constraint appears immediately — usually allocation rate and therefore GC ([Module 04, chapter 4](../04-go-runtime/04-garbage-collector.md)), since decoding is one of the largest allocation sources in a typical service. Expect to re-measure, not to bank the win.
-- **An experiment is not a dependency you can rely on.** `GOEXPERIMENT=jsonv2` may change or be removed, and it affects every package that touches JSON, including ones you do not own.
+- **An experiment is not a dependency you can rely on.** `GOEXPERIMENT=jsonv2` did change before it became the default, and it affects every package that touches JSON, including ones you do not own.
 - **Code generation is a build dependency with a lifetime.** `protoc` versions, plugin versions and generated files all have to be reproducible (Chapters 13 and 14), which is part of the cost of the 5× and is usually left out of the comparison.
 
 ## Experiment
@@ -178,7 +180,7 @@ Predict, then measure:
 - **"Fewer allocations means faster."** Protobuf decoding makes 20% more allocations than JSON and is 5× faster.
 - **"`map[string]any` is a reasonable default when the schema is flexible."** 1.5× the time, 2.8× the allocations, and no compile-time checking. Prefer a narrow struct, or `RawMessage` if you truly do not care.
 - **"`encoding/json` is as fast as Go can parse JSON."** 1.9× faster with a build flag and no code change, because the package ships two implementations.
-- **"Protobuf makes payloads small enough that compression is unnecessary."** 2.81× here; gzip on repetitive JSON routinely does better. These are different trade-offs (CPU for bytes), measured separately.
+- **"Protobuf makes payloads small enough that compression is unnecessary."** 2.81× here, against 11.8× for gzip on the JSON. These are different trade-offs (CPU for bytes), and they combine: protobuf with gzip is the smallest.
 
 ## Interview perspective
 
@@ -197,7 +199,7 @@ Predict, then measure:
 - Streaming costs ~9% CPU and bounds memory; `ReadAll` plus `Unmarshal` holds the document *and* the parse, which is Chapter 1's unbounded-in-flight problem per concurrent request.
 - Parse only what you read: `RawMessage` is 1.5× cheaper than full parsing, and `map[string]any` costs 1.5× the time and 2.8× the allocations of a struct.
 - Allocation count is not a cost model: protobuf decoding allocates 20% more than JSON and is 5× faster.
-- `GOEXPERIMENT=jsonv2` makes the existing `encoding/json` API ~1.9× faster with no code change, because the package ships two implementations selected by build tag. The v2 API adds ~15% more; its real attraction is the corrected semantics.
+- `GOEXPERIMENT=jsonv2` makes the existing `encoding/json` API ~1.9× faster with no code change, because the package ships two implementations selected by build tag. The v2 API adds ~15% more; its real attraction is the corrected semantics. Go 1.27 makes the new engine the default.
 - Fix in this order: stop decoding unused data, stream, reuse buffers, try the faster engine, then change format, and treat compression as a separate measurement.
 
 ## Further reading

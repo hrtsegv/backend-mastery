@@ -33,8 +33,10 @@ retry x3, no backoff             83.9%    11ms    401ms    1.24x        0       
 retry x3, fixed 20ms             83.7%    11ms    401ms    1.21x        0        0s
 retry x3, exponential            84.8%    11ms    401ms    1.21x        0        0s
 retry x3, exp + jitter           85.1%    11ms    401ms    1.22x        0        0s
-retry x3, jitter + 10% budget    81.0%    11ms    102ms    1.06x        0        0s  budget denied 567
-breaker + retry x3 jitter        75.3%    11ms    102ms    0.79x        0        0s  breaker rejected 782 (9 while healthy)
+retry x3, jitter + 10% budget    81.0%    11ms    102ms    1.06x        0        0s
+    budget denied 567
+breaker + retry x3 jitter        75.3%    11ms    102ms    0.79x        0        0s
+    breaker rejected 782 (9 while healthy)
 hedge at 25ms, no retry          79.6%    11ms     37ms    1.05x        0        0s
 ```
 
@@ -143,7 +145,7 @@ The order to apply them: **timeouts and deadline propagation first** (they are u
 
 ## What breaks this design?
 
-- **Every mechanism here is client-side, and the problem is usually systemic.** A budget per service does not bound a chain: three services each retrying twice is 8× at the leaf. Deadline propagation and budgets have to hold across the whole call graph, which is an architectural property (Modules 10 and 17), not a library setting.
+- **Every mechanism here is client-side, and the problem is usually systemic.** A budget per service does not bound a chain: three services that each try twice make 8 calls at the leaf. Deadline propagation and budgets have to hold across the whole call graph, which is an architectural property (Modules 10 and 17), not a library setting.
 - **Shedding moves the problem up.** Chapter 1's hardened variant answered 2,251 requests with `504`; if its caller retries those without a budget, the amplification reappears one level up and is worse because it is spread across a fleet.
 - **Breakers need a failure signal they can trust.** Tripping on timeouts conflates "the dependency is broken" with "we are slow", and a breaker that opens because *our* pool is exhausted (Chapter 9) will keep a healthy dependency unreachable.
 - **Hedging multiplies load exactly when load is the problem.** Under overload every request becomes slow, so every request hedges, and the hedge rate goes from 5% to 100% at the worst moment. Production hedging needs its own budget.

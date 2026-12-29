@@ -1,7 +1,7 @@
 ---
 title: "Coverage measures execution; only an assertion measures behaviour"
 sidebar_label: Testing in Go
-description: A 17-case table test and 35 million fuzz executions both missed a boundary bug that 24 enumerated cases found instantly — why coverage-guided search has no gradient toward a scalar, what 75% coverage from a suite asserting nothing looks like, and fakes, golden files and integration tests that stay fast.
+description: A 17-case table test and 35 million fuzz executions both missed a boundary bug that 24 enumerated cases found instantly — why coverage-guided search has no gradient toward a scalar, the seed that finds it in under a second, what 75% coverage from a suite asserting nothing looks like, and fakes, golden files and integration tests that stay fast.
 ---
 
 # Coverage measures execution; only an assertion measures behaviour
@@ -63,7 +63,16 @@ Four sizes (0 through 3) × six header forms, in a nested loop.
 
 ### Why 24 beat 35,000,000
 
-The explanation is the useful part, and it generalizes. **Go's fuzzing is coverage-guided**: it keeps inputs that reach new code and mutates those, which is what lets it explore the *structure* of an input space enormously faster than random search. The bug here requires `size == 0` exactly — and when `size` is 0 the parser takes **precisely the same branches** as when `size` is 500 and the suffix is clamped. Hitting the bug produces no new coverage, so the fuzzer has no signal that it is getting warmer, and the corpus never retains a step toward it. Narrowing to 65,536 values did not help because the search is not uniform: mutations that change nothing observable are not kept. **[Implementation detail]** Go 1.26's `testing` fuzzing engine.
+The explanation is the useful part, and it generalizes. **Go's fuzzing is coverage-guided**: it keeps inputs that reach new code and mutates those, which is what lets it explore the *structure* of an input space enormously faster than random search. The bug here requires `size == 0` exactly — and when `size` is 0 the parser takes **precisely the same branches** as when `size` is 500 and the suffix is clamped. Hitting the bug produces no new coverage, so the fuzzer has no signal that it is getting warmer, and the corpus never retains a step toward it. Narrowing to 65,536 values did not help because the search is not uniform: mutations that change nothing observable are not kept.
+
+There is a second half to it, and it is the half you can use. **Go's fuzzer changes an integer by at most 100 per step.** All seeds above have size 1,000. Size 0 is ten steps away, every step looks like the one before, and none is kept. So move the seed. `FuzzParseRangeNear` is the same target with the single seed `("bytes=-500", 90)`:
+
+```
+--- FAIL: FuzzParseRangeNear (0.37s)
+    ParseRange("bytes=-1", 0) returned {First:0 Last:-1}: Last = -1 < First = 0
+```
+
+Found in 0.4 seconds, in each of four runs. With the seed at 100 it took 0.8 seconds, at 150 three, and at 300 nothing came up in 25 seconds. A fuzzer searches the neighbourhood of its seeds, so the seeds are where your knowledge goes in: give it one near every boundary that you can name (0, 1, the maximum, the length of a buffer). **[Implementation detail]** Go 1.26's fuzzing engine (`internal/fuzz/mutator.go`).
 
 That gives a decision rule worth more than a tool preference:
 
@@ -196,14 +205,14 @@ func TestStore_Integration(t *testing.T) {
 
 - **Boundary sweeps need you to know the boundaries.** Four sizes found this bug; a bug at size 4096 would need the right guess. The sweep is cheap insurance over the *standard* boundaries (0, 1, 2, max), not a proof.
 - **Fuzzing has a maintenance cost people underestimate.** A corpus grows, seeds go stale as the API changes, and a target that skips too much input silently stops testing. A fuzz target that has not found anything in six months may be working or may be broken, and nothing distinguishes those. ([Module 18](../18-testing/06-fuzzing.md) counts how many inputs get past the first check, which does.)
-- **Property-based testing is the missing middle and is not in the standard library.** The sweep above is a hand-rolled, exhaustive version of what a property-based library generates and shrinks. [Module 18](../18-testing/05-properties-and-models.md) takes this up properly; until then the hand-rolled loop is the pragmatic answer.
+- **Property-based testing is the missing middle, and the standard library has only a frozen version of it.** `testing/quick` generates random values, but it does not shrink a failing one, and it accepts no new features. The sweep above is a hand-rolled, exhaustive version of what a modern property-based library generates and shrinks. [Module 18](../18-testing/05-properties-and-models.md) takes this up properly; until then the hand-rolled loop is the pragmatic answer.
 - **Fakes drift from the real thing.** A fake store that never returns a unique-constraint violation makes a code path untestable, and a fake that is too faithful becomes a second implementation to maintain. The resolution is that fakes verify *your* logic and integration tests verify the dependency's, and neither substitutes for the other. [Module 18](../18-testing/03-the-fake-that-lies.md#the-same-tests-for-both) runs one suite against both.
 - **Integration tests buy confidence with wall-clock time**, and a suite that takes 20 minutes stops being run before a push. Keeping `-short` genuinely fast is the only thing that protects the inner loop.
 - **Tests are code with no tests.** The weak suite above is a working demonstration: 75% coverage, green, worthless. The only check on a test is whether it has ever failed for a real defect — which argues for deliberately breaking the code and confirming the suite notices (the last exercise below).
 
 ## Experiment
 
-The claims under test: *a 17-case table test misses the bug; 35 million fuzz executions across two targets miss it; 24 enumerated cases find it immediately; a suite asserting nothing reaches 75% coverage.*
+The claims under test: *a 17-case table test misses the bug; 35 million fuzz executions across two targets miss it; 24 enumerated cases find it immediately, and so does the fuzzer with a seed near the boundary; a suite asserting nothing reaches 75% coverage.*
 
 ```bash
 cd projects
@@ -236,7 +245,7 @@ Predict, then measure:
 ## Common misconceptions
 
 - **"High coverage means well tested."** A suite whose only assertion is "it does not panic" reached **75.0%**, against 79.5% for the real tests. Coverage counts executed lines, not verified behaviour.
-- **"Fuzzing will find edge cases for you."** Measured: 35 million executions across two targets missed a boundary bug that 24 enumerated cases found immediately, because the bug needed one scalar value and produced no new coverage.
+- **"Fuzzing will find edge cases for you."** Measured: 35 million executions across two targets missed a boundary bug that 24 enumerated cases found immediately, because the bug needed one scalar value, produced no new coverage, and lay ten steps from the nearest seed.
 - **"A bigger fuzz budget would have found it."** The narrowed target ran twice as long over a 65,536-value domain and still missed it. Coverage-guided search does not accumulate progress on inputs that change no coverage.
 - **"Fuzzing is therefore not worth it."** It is excellent at structural bugs, panics and round-trip properties, its corpus becomes free regression tests, and the target that missed this bug will catch the next parsing bug.
 - **"Table tests are thorough."** They are thorough in the dimension you enumerate. Seventeen header forms at one fixed size tested one of two parameters.
@@ -254,14 +263,14 @@ Testing questions are a good place to be specific and unfashionable. The stronge
 
 (2) **No.** 12,009,339 executions in 30 seconds, all passing.
 
-(3) The instinctive fix — narrowing `size` from `int64` to `uint16` so the domain is 65,536 values — **also fails**, after 22,623,687 more executions. The real answer is not a fuzzing change at all: the bug needs `size == 0` exactly and produces no new coverage when hit, so coverage-guided search has no gradient toward it. **24 enumerated cases** (sizes 0–3 × six forms) find it instantly.
+(3) The instinctive fix — narrowing `size` from `int64` to `uint16` so the domain is 65,536 values — **also fails**, after 22,623,687 more executions. The real answer is not a fuzzing change at all: the bug needs `size == 0` exactly and produces no new coverage when hit, so coverage-guided search has no gradient toward it. **24 enumerated cases** (sizes 0–3 × six forms) find it instantly. The change that does help the fuzzer is a seed within 100 of the boundary: 0.4 seconds.
 
 (4) The assertion-free suite reaches **75.0%** statement coverage; the table plus golden tests reach **79.5%**.
 
 ## Summary
 
 - Coverage measures lines executed. A suite asserting nothing reached 75.0% against the real suite's 79.5% — so use coverage to find *un*covered code and as a trend, never as a gate or a target.
-- Fuzzing is coverage-guided: it excels at bugs in the *shape* of input and is structurally poor at bugs needing one specific value that changes no coverage. Measured, 35 million executions missed what 24 enumerated cases found immediately.
+- Fuzzing is coverage-guided: it excels at bugs in the *shape* of input and is structurally poor at bugs needing one specific value that changes no coverage. Measured, 35 million executions missed what 24 enumerated cases found immediately. Seeds near the boundaries repair part of that, because an integer moves by at most 100 per step.
 - Keep both. A fuzz target that states invariants earns its place through the next structural bug and a free regression corpus; a nested loop over small numeric domains (0, 1, 2, max−1, max) is the cheapest test most code lacks.
 - A table test is thorough only in the dimension it enumerates. For a function with two interesting parameters, take the product of their small domains.
 - Name subtests with `t.Run`, assert errors with `errors.Is` on sentinels, never on message text.
