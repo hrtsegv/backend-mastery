@@ -19,7 +19,7 @@ Go 1.26 ships an experimental profile that finds leaked goroutines automatically
 
 ## Baseline
 
-Concurrency is structuring a program as independently executing pieces; parallelism is executing more than one of them at the same instant. Go gives you cheap concurrency (a goroutine starts with a 2 KiB stack and costs about 8 KiB in practice — Module 04, Chapter 3) and gets parallelism from `GOMAXPROCS` Ps (Chapter 5). You already know that. The part that is not obvious is what the `go` statement *doesn't* give you.
+Concurrency is structuring a program as independently executing pieces; parallelism is executing more than one of them at the same instant. Go gives you cheap concurrency (a goroutine starts with a stack of 2 KiB on Linux, 8 KiB on Windows — Module 04, Chapter 3) and gets parallelism from `GOMAXPROCS` Ps (Chapter 5). You already know that. The part that is not obvious is what the `go` statement *doesn't* give you.
 
 ## What `go` does not give you
 
@@ -34,7 +34,7 @@ So ownership has to be a convention. The convention is four questions, and a gor
 3. **Who waits for it?** Which code blocks until it has actually exited — a `WaitGroup`, an `errgroup`, a `done` channel? If nobody waits, what stops the program from exiting (or the request from completing) while it is still running?
 4. **What does it hold, and what happens to that on cancellation?** Connections, file handles, locks, buffers, semaphore slots. A goroutine that stops but does not release is still a leak — of the resource instead of the goroutine.
 
-Most production goroutine bugs are a missing answer to question 2 or 3. Most production *outages* from goroutines are question 4: the goroutine itself costs 8 KiB, but it is holding the last connection in the pool.
+Most production goroutine bugs are a missing answer to question 2 or 3. Most production *outages* from goroutines are question 4: the goroutine itself costs a few KiB, but it is holding the last connection in the pool.
 
 ## The goroutine-per-request model, and its implicit bound
 
@@ -48,7 +48,7 @@ One goroutine per connection, and — for HTTP/1.1 — requests on that connecti
 
 Answer the four questions for `c.serve`: `Serve` starts it; the connection closing (or `Shutdown` — Chapter 10) stops it; `Shutdown` waits for it; it holds a connection and the request's resources. All four answered — **by the library**.
 
-What the library does *not* answer is how many. `net/http.Server` has no limit on concurrent connections **[Guaranteed]** — there is no `MaxConns` field. The number of goroutines is bounded only by how many connections the kernel will accept (Module 02, Chapter 5's backlog and `RLIMIT_NOFILE`). Module 03 showed what the timeouts on those connections should be; Chapter 3 of this module is about bounding the work they fan out into. The point here: even the canonical example has one of its four answers ("how many?") delegated to something else, and you should know what that something is.
+What the library does *not* answer is how many. `net/http.Server` has no limit on concurrent connections: there is no such field in Go 1.26. (`golang.org/x/net/netutil.LimitListener` adds one around the listener.) The number of goroutines is bounded only by how many connections the kernel will accept (Module 02, Chapter 5's backlog and `RLIMIT_NOFILE`). Module 03 showed what the timeouts on those connections should be; Chapter 3 of this module is about bounding the work they fan out into. The point here: even the canonical example has one of its four answers ("how many?") delegated to something else, and you should know what that something is.
 
 ## Eight ways to leak
 
@@ -94,11 +94,11 @@ The goroutine is the cheap part. `leaklab` leaks 10,000 goroutines that each clo
 
 ```
 cost of 10000 leaked goroutines, each holding a 64 KiB buffer:
-  stacks in use  +  77.0 MiB  (7.9 KiB each)
-  heap in use    + 632.1 MiB  (retained by the goroutines, not collectable)
+  stacks in use  +  19.2 MiB  (2.0 KiB each)
+  heap in use    + 632.0 MiB  (retained by the goroutines, not collectable)
 ```
 
-The stacks are Module 04's 8 KiB per goroutine, exactly. The heap is the real cost: **a blocked goroutine's stack is a GC root** (Module 04, Chapter 4), so everything reachable from it is live forever. The GC cannot help you; from its point of view that memory is in use.
+(Linux, Go 1.26.6.) The stacks are the 2 KiB every goroutine starts with, exactly; these goroutines never needed more, and a real one that has made a few calls holds 4 or 8. The heap is the real cost: **a blocked goroutine's stack is a GC root** (Module 04, Chapter 4), so everything reachable from it is live forever. The GC cannot help you; from its point of view that memory is in use.
 
 And memory is the *best* case. Rank what a leaked goroutine can hold by how fast it takes a service down:
 
@@ -223,7 +223,7 @@ Predict, then measure:
 
 ## Common misconceptions
 
-- **"Goroutines are cheap, so leaking a few is fine."** The goroutine is 8 KiB. What it retains is unbounded — measured at 632 MiB for 10,000 goroutines holding 64 KiB each — and what it *holds* (a lock, a pool slot) can take the service down at a count of one.
+- **"Goroutines are cheap, so leaking a few is fine."** The goroutine is 2 to 8 KiB of stack. What it retains is unbounded — measured at 632 MiB for 10,000 goroutines holding 64 KiB each — and what it *holds* (a lock, a pool slot) can take the service down at a count of one.
 - **"The GC will clean up blocked goroutines."** A blocked goroutine's stack is a GC root. It is never collected, and neither is anything it references.
 - **"`-race` would have caught it."** Leaks are not races. A leaking program can be perfectly race-free, and usually is.
 - **"The new leak profile finds leaks."** It finds goroutines blocked on primitives that are *unreachable* from anything runnable. Anything reachable from a global or a long-lived struct, and anything alive-but-unwanted like an unstopped ticker loop, is invisible to it by design.
@@ -236,7 +236,7 @@ Predict, then measure:
 
 ## Solution to the prediction
 
-The Go 1.26 leak profile finds **six of the eight**: the abandoned send, the orphan receive, the never-closed `range`, the `select` without a done case, the mutex never unlocked, and the `WaitGroup` never done — 1,000 of 1,000 each. It misses **the goroutine blocked on a package-level channel** (a global is always reachable, so a sender could exist and the detector cannot prove otherwise) and **the ticker loop** (it is not blocked forever — the ticker fires — so it is unowned rather than deadlocked). And 10,000 leaked goroutines each closing over 64 KiB retain **632 MiB of heap plus 77 MiB of stack** (7.9 KiB each): the goroutines are cheap, what they hold is not, and none of it can be collected because a blocked goroutine's stack is a GC root.
+The Go 1.26 leak profile finds **six of the eight**: the abandoned send, the orphan receive, the never-closed `range`, the `select` without a done case, the mutex never unlocked, and the `WaitGroup` never done — 1,000 of 1,000 each. It misses **the goroutine blocked on a package-level channel** (a global is always reachable, so a sender could exist and the detector cannot prove otherwise) and **the ticker loop** (it is not blocked forever — the ticker fires — so it is unowned rather than deadlocked). And 10,000 leaked goroutines each closing over 64 KiB retain **632 MiB of heap plus 19 MiB of stack** (2 KiB each on Linux): the goroutines are cheap, what they hold is not, and none of it can be collected because a blocked goroutine's stack is a GC root.
 
 ## Summary
 

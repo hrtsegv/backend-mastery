@@ -22,7 +22,7 @@ A service has an HTTP server with a 200 ms `/work` handler (writes to a store, t
 1. **Mark the server as shutting down**, which turns keep-alive off (`doKeepAlives` returns false while `shuttingDown()`), so each existing connection is closed after its current response instead of waiting for another request.
 2. **Close every listener.** From here on, new connections are refused by the kernel — which is why the load balancer must have stopped sending traffic *first* (Module 03).
 3. **Start every function registered with `RegisterOnShutdown`**, each in its own goroutine.
-4. **Poll until every connection is idle**, closing idle ones as it goes: the first check after 1 ms, then the interval doubles (with 10% jitter) up to a maximum of **500 ms** (`shutdownPollIntervalMax`). **[Implementation detail]**.
+4. **Poll until every connection is idle**, closing idle ones as it goes: the first check at once, the next after about 1 ms, then the interval doubles (with 10% jitter) up to a maximum of **500 ms** (`shutdownPollIntervalMax`). **[Implementation detail]**.
 5. **Return `nil` when no connections remain, or the context's error when it expires.**
 
 And, just as important, what it does *not* do — the documentation says the first explicitly, the source shows the rest:
@@ -40,22 +40,26 @@ Two consequences follow immediately. Because of the polling, `Shutdown` can retu
 
 ```
 A: store first, then server, then worker
-  shutdown took 3.002s (store 0s, server 3.001s, worker 0s); Shutdown returned context deadline exceeded
+  shutdown took 3.002s (store 0s, server 3.001s, worker 0s)
+  Shutdown returned context deadline exceeded
   in flight at signal: 16, completed OK: 0
   follow-up jobs: 64 enqueued, 30 saved, 34 lost
 
 B: server, worker, store (Shutdown only)
-  shutdown took 3.001s (server 3.001s, worker 0s, store 0s); Shutdown returned context deadline exceeded
+  shutdown took 3.001s (server 3.001s, worker 0s, store 0s)
+  Shutdown returned context deadline exceeded
   in flight at signal: 16, completed OK: 16
   follow-up jobs: 80 enqueued, 80 saved, 0 lost
 
 C: as B, cancelling every request context
-  shutdown took 843ms (server 1ms, worker 842ms, store 0s); Shutdown returned nil
+  shutdown took 843ms (server 1ms, worker 842ms, store 0s)
+  Shutdown returned nil
   in flight at signal: 16, completed OK: 0
   follow-up jobs: 64 enqueued, 64 saved, 0 lost
 
 D: as B, notifying only long-lived handlers
-  shutdown took 1.266s (server 19ms, worker 1.247s, store 0s); Shutdown returned nil
+  shutdown took 1.266s (server 19ms, worker 1.247s, store 0s)
+  Shutdown returned nil
   in flight at signal: 16, completed OK: 16
   follow-up jobs: 80 enqueued, 80 saved, 0 lost
 ```
@@ -138,7 +142,7 @@ func main() {
 
     st := openStore()
     w := newWorker(st)
-    srv := newServer(w)                       // registers RegisterOnShutdown for long-lived handlers
+    srv := newServer(w)     // calls RegisterOnShutdown for long-lived handlers
     go func() {
         if err := srv.ListenAndServe(); err != nil && !errors.Is(err, http.ErrServerClosed) {
             log.Printf("serve: %v", err)
@@ -239,7 +243,7 @@ Predict, then measure:
 
 ## Summary
 
-- `Shutdown` closes listeners, starts `RegisterOnShutdown` hooks, and polls (1 ms doubling to 500 ms) until connections are idle. It does not cancel request contexts, end long-lived responses, close hijacked connections, wait for handler-started goroutines, or force anything at its deadline — call `Close` for that.
+- `Shutdown` closes listeners, starts `RegisterOnShutdown` hooks, and polls (at once, then after 1 ms doubling to 500 ms) until connections are idle. It does not cancel request contexts, end long-lived responses, close hijacked connections, wait for handler-started goroutines, or force anything at its deadline — call `Close` for that.
 - Stop components in reverse dependency order, each waiting for its goroutines: drain the load balancer, stop accepting, finish in-flight requests, stop producers, drain workers, close outbound clients, close storage. Measured: stopping the store first failed 16 requests and lost 34 jobs.
 - End long-lived connections with a signal only they watch (`RegisterOnShutdown` closing a channel); never cancel `BaseContext` for shutdown — measured, it aborted every in-flight request.
 - Fit everything inside the grace period with per-phase budgets; when one is exceeded, `Close`, record what was abandoned, dump goroutines, and exit non-zero. Call `signal.NotifyContext`'s `stop` early so a second signal exits immediately.

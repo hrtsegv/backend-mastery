@@ -111,7 +111,7 @@ Three details about `singleflight` that matter in production:
   ```
 
   This is Chapter 2's "stop waiting, not the work", used on purpose.
-- **Panics are never swallowed, and with `DoChan` they are fatal.** **[Implementation detail]** of v0.23.0: the implementation recovers a panic in the function; with `Do`, it re-panics in every waiting caller. With `DoChan` waiters, which cannot receive a panic through a channel, it re-panics in a *new goroutine* so that it cannot be recovered and crashes the process — deliberately, rather than leaving the channel waiters hanging forever. Keep the shared function panic-free.
+- **Panics are never swallowed, and with `DoChan` they are fatal.** **[Implementation detail]** of v0.25.0: the implementation recovers a panic in the function; with `Do`, it re-panics in every waiting caller. With `DoChan` waiters, which cannot receive a panic through a channel, it re-panics in a *new goroutine* so that it cannot be recovered and crashes the process — deliberately, rather than leaving the channel waiters hanging forever. Keep the shared function panic-free.
 
 Two related techniques complete the picture, and Module 09 develops both: **early refresh** (refresh a hot key shortly *before* it expires, so it never misses) and **stale-while-revalidate** (serve the expired value while one background fetch replaces it). Both remove the herd without anyone waiting at all.
 

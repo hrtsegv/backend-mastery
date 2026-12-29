@@ -31,8 +31,10 @@ That last row is the one this chapter exists to make vivid.
 `projects/labs/05-go-concurrency/racelab`, lab container:
 
 ```
-map write/write  crashed after 9ms: "fatal error: concurrent map writes" (exit: exit status 2)
-map read/write   crashed after 6ms: "fatal error: concurrent map read and map write" (exit: exit status 2)
+map write/write  crashed after 9ms, exit status 2:
+                 "fatal error: concurrent map writes"
+map read/write   crashed after 6ms, exit status 2:
+                 "fatal error: concurrent map read and map write"
 ```
 
 Go's map implementation keeps a "writing" flag and checks it on every access; if it sees a concurrent writer, it calls `fatal` — **[Implementation detail]**, but a long-standing one. Three properties make this pattern distinctive:
@@ -51,7 +53,7 @@ trial 2: want 800000, got 189288 (76.3% lost)
 trial 3: want 800000, got 104572 (86.9% lost)
 ```
 
-`s = append(s, x)` reads the slice header (pointer, length, capacity — 24 bytes, Module 04, Chapter 2), possibly allocates a new backing array, writes the element, and writes the header back. Two goroutines interleaving that sequence overwrite each other's header: an append is lost, or two appends write the same index, or one goroutine writes into a backing array another has already abandoned. **76–87% lost**, silently, no crash — this is the "metrics are a little low" incident, at an extreme rate. In real code the contention is lower and the loss is a few percent, which is worse: it looks like a rounding error.
+`s = append(s, x)` reads the slice header (pointer, length, capacity — 24 bytes, Module 04, Chapter 2), possibly allocates a new backing array, writes the element, and writes the header back. Two goroutines interleaving that sequence overwrite each other's header: an append is lost, or two appends write the same index, or one goroutine writes into a backing array another has already abandoned. **76–87% lost**, silently, no crash — this is the "metrics are a little low" incident, at an extreme rate. In real code the contention is much lower and the loss is small, which is worse: it looks like a rounding error.
 
 The race detector reports it every time (below). The fix is to not share the slice: each goroutine appends to its own and the results are concatenated afterwards (confinement, Chapter 5), or a mutex around the append, or a channel to a single collector.
 
@@ -137,7 +139,7 @@ vetme.go:23:10: WaitGroup.Add called from inside new goroutine
 - **Copied lock.** A method with a value receiver (`func (c Counter) Inc()`) operates on a *copy* of the struct, including a copy of the mutex. Each call locks its own private mutex and protects nothing; the increment is lost too, because it modifies the copy. Also produced by passing a struct containing a lock by value, ranging over a slice of such structs by value, or returning one. The `noCopy` sentinel in `sync` types exists so that `copylocks` can find these.
 - **`WaitGroup.Add` inside the goroutine.** `Wait` can run before any `Add` has happened and return immediately while all the work is still running (Chapter 1, shape 6's cousin). `Add` must happen before `go`, in the goroutine that will `Wait`. `WaitGroup.Go` (Go 1.25) makes the mistake impossible.
 
-`go vet` runs as part of `go test` for a subset of analyzers, and **all** of them should run in CI. It is the cheapest concurrency tool you have: zero runtime cost and no dependence on test coverage.
+`go test` runs a few of `go vet`'s analyzers by itself, and in Go 1.26 **none of these three is among them**. You can test every day and never hear about a copied lock. Run `go vet ./...` as a step of its own in CI. It is the cheapest concurrency tool you have: zero runtime cost and no dependence on test coverage.
 
 ## The race detector: strategy, not just a flag
 

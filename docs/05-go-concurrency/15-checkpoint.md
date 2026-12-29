@@ -1,7 +1,7 @@
 ---
 title: "Checkpoint · Go Concurrency"
 sidebar_label: Checkpoint
-description: Six flawed implementations — a leaking fetcher, an unbounded batch endpoint, a pipeline that hangs on error, a racy cache, a shutdown that hangs, and a deadlock the runtime never reported — to diagnose, fix, and cover with the test that would have caught each. Attempt each before opening its solution.
+description: Six flawed implementations — a leaking fetcher, an unbounded batch endpoint, a pipeline that leaks and silently skips data, a racy cache, a shutdown that hangs, and a deadlock the runtime never reported — to diagnose, fix, and cover with the test that would have caught each. Attempt each before opening its solution.
 ---
 
 # Checkpoint · Go Concurrency
@@ -13,7 +13,7 @@ Attempt every part in `notes/05-go-concurrency/checkpoint.md` before opening a s
 ## Part 1 — the fetcher that leaks
 
 :::warning[Attempt first]
-A service wraps a backend call in a timeout. Its goroutine count rises by about 1,800 an hour and resets on every deploy; memory rises with it. Nothing else looks wrong: error rates are normal, `-race` is clean in CI.
+A service wraps a backend call in a timeout. Its goroutine count rises by about 1,800 an hour and falls back only on a deploy; memory rises with it. Nothing else looks wrong: error rates are normal, `-race` is clean in CI.
 
 ```go
 // FLAWED: do not copy
@@ -50,7 +50,7 @@ goroutine profile: total 41907
 
 **(1) The leak.** Chapter 1's shape 1 — *a worker sends to a caller who stopped listening*. When the timeout wins, `Get` returns and nobody will ever receive from `res`; when `Fetch` eventually succeeds, the goroutine blocks on `res <- v` forever. Question 2, "who stops it?", has no answer. The profile's signature — 40,211 goroutines on one line, `client.go:7`, the send — is the diagnosis. The second way is question 4, "what does it hold?": `Fetch` takes no context, so a 30-second backend call runs, holding its connection and buffers, for 30 s after the caller has given up — and then leaks permanently on the send (Chapter 2: without a context, you can stop *waiting* but not the *work*).
 
-**(2) The estimate.** Only timed-out calls leak, one goroutine each. 1,800 an hour is 0.5 per second; against 600 calls per second that is a **timeout rate of ~0.08%** — consistent with a p50 of 5 ms and a rare slow tail, and far too low to show on an error-rate dashboard. Each leaked goroutine holds its ~24 KiB response plus ~8 KiB of stack (Module 04): 1,800 × 32 KiB ≈ **56 MiB per hour**, about 1.3 GiB a day, which weekly restarts were hiding. On a bad backend day the timeout rate rises by orders of magnitude, and so does the leak.
+**(2) The estimate.** Only calls that time out and then still get an answer leak for good, one goroutine each. (If `Fetch` ends with an error, the goroutine skips the send and exits.) 1,800 an hour is 0.5 per second; against 600 calls per second that is a **timeout rate of at least 0.08%** — consistent with a p50 of 5 ms and a rare slow tail, and far too low to show on an error-rate dashboard. Each leaked goroutine holds its ~24 KiB response plus its stack. A stack starts at 2 KiB on Linux and has grown in the fetch, so take 8 KiB as a careful guess (Module 04): 1,800 × 32 KiB ≈ **56 MiB per hour**, about 1.3 GiB a day, which frequent deploys were hiding. The first quiet week without a deploy ends with an OOM kill. On a bad backend day the timeout rate rises by orders of magnitude, and so does the leak.
 
 **(3) The fix.**
 
@@ -127,7 +127,20 @@ A partner sends 150,000 IDs in one request. The pod has 2 GiB of memory.
 <details>
 <summary>Solution</summary>
 
-**(1) The prediction.** Throughput is set by the database pool: 40 connections / 4 ms = **10,000 lookups per second**, so 150,000 lookups take **15 s** at best whatever the code does (Chapter 3: `min(W, C) / S`). The unbounded spawn does not make it faster; it starts ~150,000 goroutines in well under a second, each waiting for a pool connection. Each finished goroutine keeps its record in `results` (12 KiB × 150,000 ≈ **1.7 GiB**, which is inherent to returning them all in one response), and the ~150,000 waiting goroutines add ~8 KiB of stack each (**~1.2 GiB**, Module 04) plus whatever `h.db.Get` has allocated per call. Peak ≈ **3 GiB against a 2 GiB limit: OOM-killed**, taking every other request on the pod with it (Chapter 3's opening story). Most likely it dies within the first second or two, long before the 15 s the work needs.
+**(1) The prediction.** Throughput is set by the database pool: 40 connections / 4 ms = **10,000 lookups per second**, so 150,000 lookups take **15 s** at best whatever the code does (Chapter 3: `min(W, C) / S`). The unbounded spawn does not make it faster; it starts ~150,000 goroutines in about a second, and nearly all of them wait for a pool connection.
+
+Two things need memory. The **stacks** come at once: a goroutine starts with 2 KiB, and waiting inside `database/sql` takes a bit more than that, so each one holds 4 KiB, together ~600 MiB. The **records** come with time: 10,000 per second × 12 KiB ≈ 120 MiB per second, 1.7 GiB at the end, which is inherent to returning them all in one response. Finished goroutines don't help much, because the runtime gives stack memory back slowly. So ~0.6 GiB at the start, plus ~0.12 GiB for every second: the 2 GiB are full after 11 or 12 seconds. **OOM-killed**, taking every other request on the pod with it (Chapter 3's opening story).
+
+I ran it: `database/sql` with a fake driver, 40 connections, 4 ms per query, 12 KiB records, in a container with 2 GiB (Linux, Go 1.26.6):
+
+| after | goroutines | stacks | resident memory |
+|---|---|---|---|
+| 1 s | 147,000 | 581 MiB | 756 MiB |
+| 8 s | 86,500 | 580 MiB | 1,482 MiB |
+| 13 s | 42,800 | 579 MiB | 1,998 MiB |
+| a moment later | killed, exit code 137 | | |
+
+It died when about 107,000 of 150,000 lookups were done. That's the unpleasant part: the pod does 13 seconds of work for nothing, and the partner's client sends the request again.
 
 **(2) The race.** No: each goroutine writes only `results[i]` for its own `i` (confinement, Chapter 5), and `wg.Wait` provides the happens-before edge for the encoder's reads. Since Go 1.22 the loop variables are per-iteration (Chapter 8), so capturing `i` and `id` is correct in a module at `go 1.22`+. It is a good sign if you checked this rather than assumed a race.
 
@@ -154,7 +167,7 @@ for i, id := range ids {
 if err := g.Wait(); err != nil { … }
 ```
 
-`SetLimit(40)` makes peak goroutines ~41 and moves the queue out of the heap and into the loop (backpressure — Chapter 3). The 1.7 GiB of *results* remains, which is why the size limit (or streaming the response, or making the endpoint asynchronous) is part of the fix, not an afterthought.
+`SetLimit(40)` makes peak goroutines ~41 and moves the queue out of the heap and into the loop (backpressure — Chapter 3). The 1.7 GiB of *results* remains: with the limit alone, the same 150,000 IDs took 17.5 s and 1.8 GiB in my run. It survived, just. With at most 10,000 IDs it's 1.2 s and 126 MiB. That's why the size limit (or streaming the response, or making the endpoint asynchronous) is part of the fix, not an afterthought.
 
 **(4) Twenty concurrent batches.** No. Bounds multiply across layers (Chapter 3): 20 × 40 = 800 concurrent `Get`s against 40 connections — the pool queues them, which is safe for the database but means one partner's batch starves every other request that needs a connection. The bound belongs on the scarce resource: a **process-wide** semaphore (or a separate, smaller pool — a bulkhead) for batch traffic.
 
@@ -162,14 +175,14 @@ if err := g.Wait(); err != nil { … }
 
 **Tests.** A fake `db` with 40 slots and a counter of concurrent calls: assert the high-water mark ≤ 40 for a 10,000-ID batch; assert the handler rejects 10,001 IDs; assert per-item errors appear in the response. No timing assertions needed.
 
-**What a weak answer misses.** Believing more goroutines is faster. Bounding per request only. Not bounding the request size. Calling the `results` writes a race.
+**What a weak answer misses.** Believing more goroutines is faster. Counting the memory at the end only, and not asking when the limit is reached. Bounding per request only. Not bounding the request size. Calling the `results` writes a race.
 
 </details>
 
-## Part 3 — the pipeline that stops
+## Part 3 — the import that leaves something behind
 
 :::warning[Attempt first]
-An import job reads records, validates them, and writes them to a store. On a malformed record the job does not crash or log anything further. It stops. The process stays up at 0% CPU.
+A worker imports files, one `Import` call per file. Its goroutine count rises with every file that fails, and never falls. A dump shows dozens of goroutines in `chan send`, some for hours, so there's a ticket: *"Import hangs on an invalid record."* A second ticket comes from a customer: their file was reported as imported, and the second half of it is missing.
 
 ```go
 // FLAWED: do not copy
@@ -213,17 +226,19 @@ func Import(r io.Reader, st Store) error {
 }
 ```
 
-(1) Trace exactly what happens after the validator returns. Does `Import` return? What is stuck, where? (2) A second bug appears when `st.Put` fails. What is it? (3) A third: what does `Import` do when the decoder hits a malformed JSON document (not an invalid record)? (4) Rewrite it with the stage template. (5) Write the test for each of the three bugs. Which one would `-race` find?
+(1) Is the first ticket right? Trace exactly what happens after the validator finds an invalid record. Does `Import` return? What is stuck, where? (2) What is left behind when `st.Put` fails? (3) Explain the second ticket: what does `Import` do when the file is cut off in the middle of a record? (4) Rewrite it with the stage template. (5) Write the test for each of the three bugs. Which one would `-race` find?
 :::
 
 <details>
 <summary>Solution</summary>
 
-**(1) The validation error.** The validator sends on `errc` (buffered, so that succeeds), returns, and its `defer close(valid)` runs. The main loop's `range valid` drains the buffered records, sees the close, ends, and the `select` returns the error — **so `Import` does return the validation error.** What is stuck is the **decoder goroutine**: it is blocked on `recs <- rec` with no reader, forever (Chapter 4's measured case — "then 1 goroutine still blocked"). The job looked hung because the *caller* of `Import` presumably waits for something else the decoder was responsible for (or because this runs once per file and the leaked decoders hold the input files open). In a service that imports many files, this is a leak per failed file.
+**(1) The validation error.** The ticket is wrong. The validator sends on `errc` (buffered, so that succeeds), returns, and its `defer close(valid)` runs. The main loop's `range valid` drains the buffered records, sees the close, ends, and the `select` returns the error — **so `Import` does return the validation error.** What is stuck is the **decoder goroutine**: it is blocked on `recs <- rec` with no reader, forever (Chapter 4's measured case — "then 1 goroutine still blocked"). That's one leaked goroutine per failed file, with its decoder, its buffer and the open file. The dump shows exactly this, and it was read as "Import hangs". A dump tells you what is stuck. It doesn't tell you who is waiting for it, and here nobody is.
 
-**(2) The store error.** `Import` returns `st.Put`'s error immediately — leaving **both** goroutines stuck: the validator blocked on `valid <- rec` once the 100-slot buffer fills, and the decoder blocked on `recs <- rec`. Stopping has to flow *upstream*, and nothing here does it (Chapter 4: "errors flow downstream naturally; stopping must flow upstream deliberately").
+I ran it with 2,000 records and an invalid one at position 1,000: an error, 999 records stored, one goroutine left. Note the 999: an error doesn't mean that nothing was written, so the caller must be able to import the file again.
 
-**(3) The decode error.** The decoder `return`s on *any* error, including a malformed document, and treats it like end of input: `close(recs)` runs, everything downstream finishes normally, and **`Import` returns `nil` having silently imported a prefix of the file.** This is the most dangerous of the three — no hang, no error, missing data. `io.EOF` must be distinguished from every other error, and the other errors must be returned.
+**(2) The store error.** `Import` returns `st.Put`'s error immediately — leaving **both** goroutines stuck: the validator blocked on `valid <- rec` once the 100-slot buffer fills, and the decoder blocked on `recs <- rec`. (Measured: two goroutines left after a failure at record 50.) Stopping has to flow *upstream*, and nothing here does it (Chapter 4: "errors flow downstream naturally; stopping must flow upstream deliberately").
+
+**(3) The decode error.** The decoder `return`s on *any* error, including a malformed document, and treats it like end of input: `close(recs)` runs, everything downstream finishes normally, and **`Import` returns `nil` having silently imported a prefix of the file.** That is the customer's ticket. This is the most dangerous of the three — no leak, no error, missing data, and nothing in any log. `io.EOF` must be distinguished from every other error, and the other errors must be returned.
 
 **(4) The rewrite.**
 
@@ -280,7 +295,7 @@ Every stage closes its output with `defer`, every send selects on `ctx.Done()`, 
 
 **(5) Tests.** All three with a stack-based leak check (Chapter 12) and no sleeps: (a) input with an invalid record at position 1,000 — assert the error mentions it and no goroutine remains; (b) a fake store that fails on the 50th `Put` — same assertions (this one needs the 100-slot buffer to fill, so use at least 200 records); (c) a truncated JSON document — assert `Import` returns a decode error, **not nil**. **`-race` finds none of them**: they are leaks and a logic error, with no data races.
 
-**What a weak answer misses.** Saying `Import` hangs on the validation error (it returns; the decoder leaks). Missing bug 3 entirely — the silent partial import is the worst of the three.
+**What a weak answer misses.** Believing the ticket: `Import` returns, the decoder leaks. Missing bug 3 entirely — the silent partial import is the worst of the three.
 
 </details>
 
@@ -317,7 +332,7 @@ func (c *Cache) Get(ctx context.Context, k string) (string, error) {
 }
 ```
 
-The service reads the cache on every request (20,000/s, 99% hits). On the backend's bad days, the *whole service's* p99 rises to ~400 ms, and every minute there is a short spike of backend traffic. The "top keys" report undercounts the hottest keys badly.
+The service reads the cache on every request (20,000/s, 99.9% hits). On the backend's bad days, the *whole service's* p99 rises to nearly 400 ms. In the first hour after a deploy, there is a short spike of backend traffic every minute. The "top keys" report is always lower than the access log, most of all for the hottest keys.
 
 (1) Name the three bugs and the mechanism of each observed symptom. (2) For each, which tool catches it: the runtime, `go vet`, `-race`, or none? (3) Fix all three. (4) After your fix, what new failure mode must you guard against on the backend, and how? (5) Write a test for the counter bug that fails deterministically on the flawed code.
 :::
@@ -327,9 +342,9 @@ The service reads the cache on every request (20,000/s, 99% hits). On the backen
 
 **(1) Three bugs.**
 
-- **The lock is held across `Fetch`** (Chapter 6). Every `Get` — hits included — waits for any in-flight miss. The critical section's cost is the backend's latency times everyone waiting: on a bad day, 400 ms for every request, which is exactly the "whole service's p99 follows the backend" symptom. Chapter 6 measured 15.6× lower throughput and a 12 ms hit p99 from a 5 ms fetch.
-- **Every key expires at once, a minute after it was fetched, and nothing coordinates re-fetches.** With the lock held, re-fetches are serialized (which accidentally prevents a stampede, Chapter 6's design A); the per-minute spike is the hot keys expiring and being fetched one after another under the lock. Once you release the lock (the fix for bug 1), this becomes a genuine thundering herd — Chapter 6 measured 1,000 backend calls for one expired key.
-- **The hit counter is check-then-act on `sync.Map`** (Chapter 8): `Load`, then `Store(v+1)` — concurrent increments overwrite each other. Chapter 8 measured 85% of updates lost at 8-way contention. The hottest keys have the most concurrency, so they are undercounted most, which inverts the report's purpose.
+- **The lock is held across `Fetch`** (Chapter 6). Every `Get` — hits included — waits for any in-flight miss. The critical section's cost is the backend's latency times everyone waiting. Count it: 0.1% of 20,000 are 20 fetches per second, one after the other. With 8 ms each, the lock is taken 16% of the time, already on a good day. On a bad day, one fetch in a hundred takes 400 ms, so about every five seconds *all* requests stand still for up to 400 ms. That's 8% of the time, more than enough to set the p99. Chapter 6 measured 15.6× lower throughput and a 12 ms hit p99 from a 5 ms fetch.
+- **Every key expires exactly a minute after it was fetched, and nothing coordinates re-fetches.** After a deploy the cache is empty, all popular keys are fetched within a few seconds, and a minute later they expire together, again and again. Only slowly do they drift apart. With the lock held, re-fetches are serialized (which accidentally prevents a stampede, Chapter 6's design A); the per-minute spike is the hot keys expiring and being fetched one after another under the lock. Once you release the lock (the fix for bug 1), this becomes a genuine thundering herd — Chapter 6 measured 1,000 backend calls for one expired key.
+- **The hit counter is check-then-act on `sync.Map`** (Chapter 8): `Load`, then `Store(v+1)` — concurrent increments overwrite each other. Chapter 8 measured 85% of updates lost when 8 goroutines do nothing else. In a real service the losses are far smaller, but they grow with the traffic of a key, so the hottest keys are the most wrong, and the order at the top of the report can't be trusted.
 
 **(2) Tools.** Lock across I/O: **none** — it is not a correctness bug; the **mutex and block profiles** show it (delay attributed to the `Unlock` after the fetch, Chapter 6). The stampede: **none** in-process; the backend's request rate shows it. The counter: **none** — no data race, since every `sync.Map` call is synchronized; `-race` passes while updates are lost (Chapter 8 measured the test passing under `-race` with 87% lost).
 
@@ -353,7 +368,7 @@ ctr.(*atomic.Int64).Add(1)
 ## Part 5 — the shutdown that hangs
 
 :::warning[Attempt first]
-Every deploy produces a burst of `500` errors, and every pod takes 25 seconds to terminate. The grace period is 30 s, and the load balancer's drain is configured correctly.
+Every deploy produces a burst of `500` errors, and most pods take about 25 seconds to terminate. The grace period is 30 s. The load balancer's drain is configured correctly (a preStop pause of 3 s).
 
 ```go
 // FLAWED: do not copy
@@ -372,12 +387,23 @@ func main() {
 
     sctx, cancel := context.WithTimeout(ctx, 25*time.Second)
     defer cancel()
-    srv.Shutdown(sctx)
-    q.Stop()
+    log.Printf("http: Shutdown returned: %v", srv.Shutdown(sctx))
+    q.Stop()                        // waits for the current job
 }
 ```
 
-(1) Explain the 500s. (2) The code sets a 25 s timeout, and the pods take 25 s. But read `WithTimeout`'s first argument: what does `Shutdown` actually receive, and how long should it therefore take? Reconcile this with the observed 25 s. (3) What else is lost on every deploy that nobody has noticed yet? (4) Rewrite the shutdown sequence with per-phase budgets that fit in 30 s. (5) How do you make `/events` end without failing in-flight requests?
+The consumer tries a failed write up to six times, with pauses of 1, 2, 4, 8 and 10 seconds. The end of one pod's log:
+
+```
+23:07:46.041 shutdown: terminated signal received
+23:07:46.041 http: Shutdown returned: context canceled
+23:08:11.244 queue: job 8805 dropped after 6 tries: sql: database is closed
+23:08:11.244 queue: stopped, exiting
+```
+
+The team says: "`Shutdown` uses up its 25 seconds because of `/events`. We need a shorter timeout."
+
+(1) Explain the 500s. (2) Is the team right? Read `WithTimeout`'s first argument and the log. How long did `Shutdown` take, and where do the 25 seconds come from? What happens on a pod whose consumer is idle at that moment? (3) What else is lost on every deploy that nobody has noticed yet? (4) Rewrite the shutdown sequence with per-phase budgets that fit in 30 s. (5) How do you make `/events` end without failing in-flight requests?
 :::
 
 <details>
@@ -385,36 +411,47 @@ func main() {
 
 **(1) The 500s.** `db.Close()` runs first. In-flight requests that touch the database after that fail; the consumer, still running, fails every write. Stop each component only after everything that uses it has stopped (Chapter 10): Chapter 10 measured 16 of 16 in-flight requests failing and 34 of 64 queued jobs lost in exactly this order.
 
-**(2) The context.** `sctx` derives from `ctx` — the signal context, **already cancelled** when `<-ctx.Done()` returned. A context derived from a cancelled parent is born cancelled, so `srv.Shutdown(sctx)` closes the listeners, polls once, and returns `context.Canceled` **immediately**. It never waits for anything. So where do the 25 s come from? Not from `Shutdown`. After `main` reaches `q.Stop()` and returns, the process exits — unless something blocks. The observed 25 s is either `q.Stop()` blocking (for example, waiting for a consumer that is itself stuck writing to the closed database with retries), or the process exiting quickly and the orchestrator's termination taking that long for another reason (a preStop hook). **The question's lesson is to check which, rather than assume the 25 s is the timeout you wrote.** Either way the fix is the same: derive the shutdown context from `context.Background()`, never from the signal context.
+**(2) The context.** `sctx` derives from `ctx` — the signal context, **already cancelled** when `<-ctx.Done()` returned. A context derived from a cancelled parent is born cancelled, so `srv.Shutdown(sctx)` closes the listeners, polls once, and returns `context.Canceled` **immediately**. It never waits for anything. The log says so: the same millisecond.
 
-**(3) Also lost.** Every in-flight HTTP request whose connection `Shutdown` did not wait for (because it returned immediately) is cut when `main` returns; `/events` clients are dropped without a reconnect hint; and whatever the consumer had in memory is lost. None of these produce a 500 that anyone sees — the clients see connection resets.
+The 25 s come from the consumer. `q.Stop()` waits for the current job, and that job tries to write to a database that `main` has closed. 1 + 2 + 4 + 8 + 10 = **25 seconds of pauses**, then the job is thrown away. That it's the same number as the timeout is a coincidence, and it cost the team its diagnosis. A shorter timeout would change nothing.
+
+On a pod with an idle consumer, `q.Stop()` returns at once and the process ends within milliseconds, in the middle of all requests. That's the *worse* case, and in the dashboard it looks like the good one: "some pods terminate quickly".
+
+The fix for this part: derive the shutdown context from `context.Background()`, never from the signal context. And log what `Shutdown` returns; without that line nobody would have found it.
+
+**(3) Also lost.** On the pods that exit quickly, every in-flight HTTP request is cut when `main` returns; `/events` clients are dropped without a reconnect hint; and the consumer's current job is lost on every pod, like job 8805 above. None of these produce a 500 that anyone sees — the clients see connection resets.
 
 **(4) The sequence.**
 
 ```go
 <-ctx.Done()
 stop()                                             // a second SIGTERM now kills the process
-// budget: 30 s grace - LB drain already done by preStop - 2 s margin
-phase(srv,  15*time.Second, func(c context.Context) error {  // stop accepting, finish in-flight
-    err := srv.Shutdown(c); if err != nil { srv.Close() }; return err })
-phase(q,     8*time.Second, q.Shutdown)            // stop consuming, finish current, report the rest
-phase(db,    2*time.Second, func(context.Context) error { return db.Close() })
+// budget: 30 s grace - 3 s preStop - 2 s margin = 25 s
+phase("http", 15*time.Second, func(c context.Context) error {
+    err := srv.Shutdown(c)                         // stop accepting, finish in-flight
+    if err != nil {
+        srv.Close()                                // drop what did not finish
+    }
+    return err
+})
+phase("queue", 8*time.Second, q.Shutdown)          // finish the current job, report the rest
+phase("db", 2*time.Second, func(context.Context) error { return db.Close() })
 ```
 
-Each phase gets its own context from `context.Background()`; overruns are logged with a goroutine dump and make the process exit non-zero (Chapter 10). Reverse dependency order: server, then consumer, then database.
+`phase` is Chapter 10's helper. The preStop pause counts: Kubernetes starts the 30 seconds before it. Each phase gets its own context from `context.Background()`; overruns are logged with a goroutine dump and make the process exit non-zero (Chapter 10). Reverse dependency order: server, then consumer, then database.
 
 **(5) `/events`.** `Shutdown` neither cancels request contexts nor waits for anything but active connections to go idle — an SSE response is active forever, so without help `Shutdown` waits for its whole budget (Chapter 10's sequence B). Register a hook that closes a channel only long-lived handlers watch: `srv.RegisterOnShutdown(func() { close(shuttingDown) })`, and have the handler send a reconnect hint and return. Do **not** cancel `BaseContext` — Chapter 10 measured that aborting all 16 in-flight requests.
 
 **The test.** An integration test that starts the service, drives load plus an open `/events` stream, sends the signal (or calls the shutdown function), and asserts: zero 5xx, every in-flight request completed, the stream ended with the hint, the consumer's accepted messages persisted or reported, and total time well under the budget.
 
-**What a weak answer misses.** The already-cancelled context — the most common bug in real `main` functions. Blaming `Shutdown`'s timeout for the 25 s without checking.
+**What a weak answer misses.** The already-cancelled context — the most common bug in real `main` functions. Blaming `Shutdown`'s timeout for the 25 s although the log gives the answer. Being happy about the pods that terminate quickly.
 
 </details>
 
 ## Part 6 — the deadlock nobody reported
 
 :::warning[Attempt first]
-A pricing service stops responding about once a month, always under peak load. It stays up, at 0% CPU, with its health check (which only checks that the port accepts connections) green, until someone restarts it. A goroutine dump taken during one incident shows, among 4,000 goroutines:
+A pricing service answers about 1,200 `Price` calls per second at peak. It stops responding about once a month, always under peak load. It stays up, at 0% CPU, with its health check (which only checks that the port accepts connections) green, until someone restarts it. A goroutine dump taken during one incident shows, among 4,000 goroutines:
 
 ```
 goroutine 1711 [sync.RWMutex.RLock, 38 minutes]:
@@ -429,9 +466,9 @@ goroutine 1745 [sync.RWMutex.RLock, 38 minutes]:
 
 `Price` takes `c.mu.RLock()` at line 58 and calls `c.tax()`, which takes `c.mu.RLock()` again at line 88. `Reload` takes `c.mu.Lock()` every 5 minutes.
 
-The team's regression test for "`Price` is safe during `Reload`" runs `Price` in a loop in one goroutine and `Reload` in another for 100 ms, and has passed for a year.
+The team has a test for "`Price` is safe during `Reload`". It starts one `Price` and one `Reload` at the same time and checks that both return. It runs a few times every day, and in the last year it failed three times. It passed on the second try each time, so it was marked as flaky.
 
-(1) Explain the deadlock precisely, including why it needs a `Reload` at a specific moment. (2) Why did Go's runtime never print "all goroutines are asleep"? Give every reason that applies to this service. (3) Why did the regression test never catch it, and why did it only happen under peak load? (4) Fix it — two ways, one minimal and one better. (5) Write a test that reproduces the deadlock on every run on the flawed code, without sleeping. (6) What change to the health check would have turned a month of intermittent outages into automatic restarts?
+(1) Explain the deadlock precisely, including why it needs a `Reload` at a specific moment. (2) Why did Go's runtime never print "all goroutines are asleep"? Give every reason that applies to this service. (3) What do the test's three failures mean? And why only about once a month, and under peak load? Estimate it: assume that the moment between the two locks lasts about 100 ns. (4) Fix it — two ways, one minimal and one better. (5) Write a test that reproduces the deadlock on every run on the flawed code, without sleeping. (6) What change to the health check would have turned a month of intermittent outages into automatic restarts?
 :::
 
 <details>
@@ -439,17 +476,21 @@ The team's regression test for "`Price` is safe during `Reload`" runs `Price` in
 
 **(1) The mechanism.** Recursive read locking on `sync.RWMutex` (Chapter 7). Goroutine 1711 holds a read lock from line 58 and is about to take a second at line 88. Between the two, goroutine 1712 calls `Lock` for a reload. The documented rule: once a writer is waiting, new `RLock` calls block until the writer has acquired and released the lock — so 1711's second `RLock` waits for 1712, and 1712 waits for 1711's first read lock to be released. A cycle. Every other `Price` call (the 3,990 like 1745) then queues behind the waiting writer. It needs a `Reload` to arrive in the window between the two `RLock`s — a few hundred nanoseconds, once every 5 minutes.
 
-**(2) The silent detector.** The runtime's detector fires only when no thread is running, no timer is pending, and the binary is not cgo (Chapter 7, measured). This service violates all three conditions many times over: it has a listener (a thread waits in the netpoller), almost certainly a goroutine on a timer (the 5-minute reload loop is one), and, if built on Linux with a C compiler present, `net` makes it a cgo build by default. The detector is for small programs and tests.
+**(2) The silent detector.** The runtime's detector fires only when no thread is running, no timer is pending, and the binary is not cgo (Chapter 7, measured). This service violates all three conditions many times over: it has a listener (a thread waits in the netpoller), almost certainly some pending timer (connection deadlines and idle timeouts are timers; the reload ticker isn't one any more, because the goroutine that would read it is itself stuck in `Lock`), and, if built on Linux with a C compiler present, `net` makes it a cgo build by default. The detector is for small programs and tests.
 
-**(3) The test and the load.** The test runs `Price` in **one** goroutine and `Reload` in another. For the deadlock, a `Reload` must arrive while a `Price` is *between* its two read locks — a window of nanoseconds — and a single `Price` loop spends almost none of its time there; Chapter 12 found the equivalent interleaving 0 times in 20,000 runs. Under peak load there are thousands of concurrent `Price` calls, so the probability that *some* call is in the window when a `Reload` arrives becomes high: a rare per-call event multiplied by concurrency. A 100 ms test with one reader is statistically incapable of finding it.
+**(3) The flaky test was right.** Three times it found this bug, and three times somebody pressed "run again". I ran such a test 20,000 times: **68 deadlocks, 0.34%**. At two or three runs a day, that's three a year.
 
-**(4) Fixes.** *Minimal*: split the public and locked versions — `Price` takes `RLock` once and calls `taxLocked()`, which assumes the lock is held (the `*Locked` naming convention, Chapter 7). *Better*: the catalog is read on every request and replaced every 5 minutes — Chapter 5's copy-on-write case exactly. Build the new catalog outside any lock and publish it with `atomic.Pointer[catalogData]`; readers take no lock at all (Module 04: indistinguishable from unshared data), and there is no lock left to deadlock on. Reload is rare and the state is copied once per reload, which is where copy-on-write wins.
+In production, a reload deadlocks if at least one `Price` call is between its two locks at that moment: 1,200 calls per second × 100 ns = 0.00012. There are 12 reloads per hour, 8,640 per month. 8,640 × 0.00012 ≈ **one per month**. Twice the traffic, twice the chance: that's the peak load. (With 50,000 calls per second it would be more than one a day, and somebody would have found it long ago. Rare bugs live in services with moderate traffic.)
 
-**(5) The deterministic test.** A seam in `Price` between the two read locks (Chapter 12). Its hook signals "the reader is between its locks" and then blocks until the test releases it. The test then starts `Reload` in a goroutine and needs to know when the writer is *waiting* — `synctest.Wait` cannot tell it, because mutex waits are not durably blocking (Chapter 9). `TryRLock` can: it returns `false` as soon as a writer is pending — **[Implementation detail]**, visible in `sync/rwmutex.go`, where a pending writer makes `readerCount` negative and `TryRLock` checks for exactly that; it is the mechanism behind the documented rule that causes this bug. So the test polls `TryRLock` — releasing it when it succeeds — until it fails, and only then releases the reader. On the flawed code the reader's second `RLock` now queues behind the writer and never returns; the test waits on the reader's completion with a deadline and fails, every run. On the fixed code there is no second lock acquisition for the seam to sit between, and the test passes. The deadline is a failure bound, not a success guess (Chapter 12).
+It could have been much easier. The same two calls, each in a loop, deadlock practically at once: 5 of 5 tries in my run, after a handful of calls. The team's test looked at the dangerous moment once per run.
+
+**(4) Fixes.** *Minimal*: split the public and locked versions — `Price` takes `RLock` once and calls `taxLocked()`, which assumes the lock is held (the `*Locked` naming convention, Chapter 7). *Better*: the catalog is read on every request and replaced every 5 minutes — Chapter 5's copy-on-write case exactly. Build the new catalog outside any lock and publish it with `atomic.Pointer[catalogData]`; readers take no lock at all (Module 04: about the cost of reading unshared data), and there is no lock left to deadlock on. Reload is rare and the state is built once per reload, which is where copy-on-write wins.
+
+**(5) The deterministic test.** A seam in `Price` between the two read locks (Chapter 12). Its hook signals "the reader is between its locks" and then blocks until the test releases it. The test then starts `Reload` in a goroutine and needs to know when the writer is *waiting* — `synctest.Wait` cannot tell it, because mutex waits are not durably blocking (Chapter 9). `TryRLock` can: it returns `false` as soon as a writer is pending — **[Implementation detail]**, visible in `sync/rwmutex.go`, where a pending writer makes `readerCount` negative and `TryRLock` checks for exactly that; it is the mechanism behind the documented rule that causes this bug. So the test polls `TryRLock` — releasing it when it succeeds — until it fails, and only then releases the reader. On the flawed code the reader's second `RLock` now queues behind the writer and never returns; the test waits on the reader's completion with a deadline and fails, every run (tried: 5 of 5). On the fixed code there is no second lock acquisition for the seam to sit between, and the test passes. The deadline is a failure bound, not a success guess (Chapter 12).
 
 **(6) The health check.** Make liveness exercise the lock the service depends on: `TryRLock` in a loop with a short deadline (or call `Price` on a known item with a timeout). A deadlocked process then fails liveness and is restarted in seconds instead of 38 minutes — a mitigation that buys time while the fix ships, not a substitute for it (Chapter 7).
 
-**What a weak answer misses.** "Readers can't deadlock each other." Expecting the runtime to detect it. Believing a longer or more-iterated version of the existing test would eventually find it.
+**What a weak answer misses.** "Readers can't deadlock each other." Expecting the runtime to detect it. Calling a test flaky without asking what the failure was: a test that fails once in 300 runs has found something that happens once in 300 runs.
 
 </details>
 

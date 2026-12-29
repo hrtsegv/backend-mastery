@@ -166,7 +166,7 @@ if err := mem.Acquire(ctx, int64(len(payload))); err != nil {
 defer mem.Release(int64(len(payload)))
 ```
 
-Two details from its source matter — **[Implementation detail]** of `golang.org/x/sync` v0.23.0, not promises of its documentation. It is **FIFO with no barging** — a new `Acquire` does not proceed while earlier waiters exist, even if it would fit, so a large request cannot be starved by a stream of small ones (the opposite of `sync.Mutex`'s normal mode, Module 04, Chapter 7). And an `Acquire` **larger than the total size blocks until the context is done** — with `context.Background()`, forever. Validate sizes before acquiring.
+Two details from its source matter — **[Implementation detail]** of `golang.org/x/sync` v0.25.0, not promises of its documentation. It is **FIFO with no barging** — a new `Acquire` does not proceed while earlier waiters exist, even if it would fit, so a large request cannot be starved by a stream of small ones (the opposite of `sync.Mutex`'s normal mode, Module 04, Chapter 7). And an `Acquire` **larger than the total size blocks until the context is done** — with `context.Background()`, forever. Validate sizes before acquiring.
 
 Choosing:
 

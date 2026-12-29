@@ -5,9 +5,9 @@ description: What tickers do to slow receivers, what changed in Go 1.23's timers
 
 # Time is a concurrency primitive
 
-A service's memory grew by about 250 MB every time it processed a million messages, then fell back when the process restarted. The consumer loop was four lines — a `select` on the message channel and on `time.After(time.Minute)` as an idle timeout. A separate team's cache refresher ran every 30 seconds on a ticker; when the refresh started taking 45 seconds, they expected refreshes to queue up and run back to back, and instead saw one refresh every 60 seconds. A third team's retry logic reset a timer after each attempt and occasionally fired a retry immediately, with no delay at all.
+A service's memory grew by about 250 MB every time it processed a million messages, then fell back when the process restarted. The consumer loop was four lines — a `select` on the message channel and on `time.After(time.Minute)` as an idle timeout. A separate team's cache refresher ran every 30 seconds on a ticker; when the refresh started taking 45 seconds, they expected one refresh per minute, on every second tick, and instead saw the refresher run without any pause, all day, against a database that was slow already. A third team's retry logic reset a timer after each attempt and occasionally fired a retry immediately, with no delay at all.
 
-All three are timer semantics, and two of them are fixed in current Go — in a way that depends on a line in `go.mod`. Timers are how goroutines wait for *time* instead of for each other, which makes them a concurrency primitive with the same questions as channels and locks: what blocks, what is dropped, what leaks, what is visible to whom. This chapter measures the answers, then shows the one piece of time-dependent code that matters most — its tests — running an hour of simulated time in 58 milliseconds.
+All three are timer semantics. The first and the third are fixed in current Go — in a way that depends on a line in `go.mod`. The second is how a ticker works. Timers are how goroutines wait for *time* instead of for each other, which makes them a concurrency primitive with the same questions as channels and locks: what blocks, what is dropped, what leaks, what is visible to whom. This chapter measures the answers, then shows the one piece of time-dependent code that matters most — its tests — running an hour of simulated time in 58 milliseconds.
 
 :::tip[Predict first]
 (1) A 10 ms ticker is read by a goroutine that takes 25 ms per tick. Over one second, how many ticks does it receive — about 100, about 40, or something else? (2) A loop runs a million iterations of `select { case <-ch: … case <-time.After(time.Minute): }`, and `ch` is always ready. How much heap is still in use after a GC? (3) A timer fires, nobody receives from its channel, and you call `Stop` then `Reset(time.Hour)`. Is a value immediately available on the channel?
@@ -15,7 +15,7 @@ All three are timer semantics, and two of them are fixed in current Go — in a 
 For (2) and (3), answer twice: for current Go, and for Go before 1.23.
 :::
 
-## Tickers drop; they never queue
+## Tickers drop, and keep one
 
 `projects/labs/05-go-concurrency/timelab`, lab container:
 
@@ -24,11 +24,18 @@ For (2) and (3), answer twice: for current Go, and for Go before 1.23.
   ticks received: 39 (a fixed-rate clock would have sent 100); max gap 26ms
 ```
 
-**39 ticks, not 100.** The documentation is explicit: "The ticker will adjust the time interval or drop ticks to make up for slow receivers." A ticker does not accumulate missed ticks; it delivers the next one when the receiver is ready, and the ticks it could not deliver are gone. **[Guaranteed]**. The same result held under both timer implementations below.
+**39 ticks, not 100.** The documentation is explicit: "The ticker will adjust the time interval or drop ticks to make up for slow receivers." A ticker keeps **at most one** missed tick; the others are gone. That ticks may be dropped is **[Guaranteed]** by the documentation, that exactly one waits for you is how it's built. The same result held under both timer implementations below.
 
-That is almost always what you want — a periodic task that falls behind should not then run many times back to back — but it has two consequences you have to design for:
+The one tick that waits explains the refresher of the opening story. The same thing in small, a 30 ms ticker and 45 ms of work per run:
 
-- **A ticker is not a scheduler.** "Every 30 s" becomes "at most every 30 s, and less when the work takes longer". The second opening story's refresher ran every 60 s because each 45 s refresh made it miss the next tick. If work must happen on a fixed schedule regardless of duration, run it in its own goroutine with its own bound (Chapter 3), and decide what happens when runs overlap.
+```
+== ticker: 30 ms interval, each run takes 45 ms: when do the runs start? ==
+  30 76 121 166 212 257 302  (ms)
+```
+
+A run starts every 45 ms. When a run ends, a tick from the meantime is already there, so the next run starts at once. No tick is skipped to give you a rest. Two consequences you have to design for:
+
+- **A ticker is not a scheduler.** "Every 30 s" becomes "all the time" as soon as the work takes longer than 30 s. That is a trap with a feedback loop: the database gets slower, so the refresh takes longer, so the refresher never stops asking. If you want a pause between two runs, make the pause yourself: `time.Sleep`, or a timer that you `Reset` *after* the work. If work must happen on a fixed schedule regardless of duration, run it in its own goroutine with its own bound (Chapter 3), and decide what happens when runs overlap.
 - **You cannot count ticks to measure time.** A tick count is a count of *receptions*. Use `time.Since` for elapsed time.
 
 ## The Go 1.23 timer change
@@ -47,12 +54,22 @@ stale values after Stop+Reset, of 1000             0            1000
 
 ```go
 if !t.Stop() {
-    <-t.C          // drain the stale value -- but only if nobody else did, or this blocks forever
+    <-t.C      // drain the stale value; blocks forever if somebody has read it
 }
 t.Reset(d)
 ```
 
-With a synchronous channel there is nothing to drain: after `Stop` or `Reset` returns, no stale value can be received. **Delete the drain idiom** from code in modules that have the new semantics; in the new semantics it can block forever.
+With a synchronous channel there is nothing to drain: after `Stop` or `Reset` returns, no stale value can be received. You can delete the idiom from code in modules that have the new semantics.
+
+What happens if you leave it in? The internet says "it blocks forever in Go 1.23". The lab tried it, 200 times each:
+
+```
+if !t.Stop() { <-t.C }              Go 1.23+     asynctimerchan=1
+timer fired, nobody has read        0 blocked    0 blocked
+timer fired, value already read     200 blocked  200 blocked
+```
+
+So the danger is the same as it always was. If the value was already received, for example in a `select` some lines above, the drain waits for a value that never comes, in the old semantics as in the new one. And in the harmless case the new `Stop` returns `true` for a timer that has fired but was never read, so the receive isn't even tried. Upgrading `go.mod` doesn't break the idiom. It makes it superfluous, and with it the bug it always could cause.
 
 **Which semantics you get is decided by `go.mod`.** GODEBUG defaults are selected by the `go` line of the main module (the go.dev GODEBUG documentation), so a module still declaring `go 1.21` gets the old timers even when compiled with Go 1.26 — the same mechanism as Chapter 8's loop-variable change. And the documentation warns that `asynctimerchan` "may be removed in Go 1.27 or later", after which the old behaviour will not be available at all. **[Implementation detail]** of the transition; the new semantics are the documented behaviour going forward.
 
@@ -131,8 +148,8 @@ synctest.Test(t, func(t *testing.T) {
 
 ## What breaks this design
 
-- **Tickers drop ticks**, so any logic that counts ticks, or expects work to run on schedule regardless of duration, is wrong.
-- **Old modules get old timers.** A `go.mod` still at `go 1.22` or earlier keeps the leak and the stale-value bug, and the drain idiom must stay there; after a `go.mod` bump the drain idiom can block forever.
+- **Tickers drop ticks and keep one**, so any logic that counts ticks is wrong, and work that takes longer than the interval runs without a pause.
+- **Old modules get old timers.** A `go.mod` still at `go 1.22` or earlier keeps the leak and the stale-value bug, and the drain idiom must stay there, only where nobody else can have received the value.
 - **Wall-clock durations go negative.** Anything computed from a deserialized time, a database timestamp, or another host's clock can jump backwards.
 - **Timeouts are not guarantees.** A 100 ms timer fires *at least* 100 ms later; under GC assist or oversubscription (Module 04), later still. Timeouts bound waiting; they do not bound work.
 - **Fake time and real I/O do not mix.** Both fake clocks and `synctest` stop at the process boundary; tests that touch the network are back to real time.
@@ -151,9 +168,9 @@ docker run --rm -v "$PWD/..":/w -w /w/labs bem-lab sh -c '
 
 Predict, then measure:
 
-1. Change the ticker's receiver from 25 ms to 9 ms. Predict the tick count, and the maximum gap.
+1. Change the ticker's receiver from 25 ms to 9 ms. Predict the tick count, and the maximum gap. Then make the refresher rest for 30 ms after every run. What did you have to change?
 2. Run `afterInLoop` under `asynctimerchan=1` and sample heap every 10 s for 70 s. Predict the shape of the curve.
-3. Under the new semantics, add the old drain idiom (`if !t.Stop() { <-t.C }`) to `staleReset`. Predict whether it blocks, and in which trials.
+3. `drain` runs the old idiom in both semantics. Print what `Stop` returned in each of the four cases, and explain with it why the unread timer never blocks.
 4. Put the timelab in its own module with `go 1.22` in `go.mod` (as Chapter 8's `testdata` did) and run it without any `GODEBUG`. Which behaviour do you get?
 5. In the synctest test, protect `pending` with a `sync.Mutex` held across the flush and add a goroutine that blocks on that mutex while the ticker waits. What happens to the fake clock, and why? Read the "durably blocked" list before you guess.
 
@@ -177,8 +194,9 @@ Predict, then measure:
 ## Common misconceptions
 
 - **"A ticker delivers a tick every interval."** At most one per interval; missed ticks are dropped. Measured: 39 of 100 with a slow receiver.
+- **"If the work takes longer than the interval, the ticker skips and waits for the next one."** One missed tick is kept, so the next run starts at once. Measured: 45 ms of work on a 30 ms ticker runs every 45 ms.
 - **"`time.After` in a loop leaks."** It did before Go 1.23: 264 MiB per million iterations, measured. Not in modules at `go 1.23`+.
-- **"After `Stop`, drain the channel before `Reset`."** Required before Go 1.23 (1,000 of 1,000 stale values without it). Unnecessary after, and it can block forever.
+- **"After `Stop`, drain the channel before `Reset`."** Required before Go 1.23 (1,000 of 1,000 stale values without it). Unnecessary after. In both, it blocks forever if the value was already received.
 - **"`time.Since` is affected by NTP adjustments."** Not when both times come from `time.Now()` in the same process — it uses the monotonic reading.
 - **"`t == u` compares instants."** It compares struct fields, including the monotonic reading and the location; the same instant can compare unequal. Use `Equal`.
 - **"Time-dependent code needs sleeps in its tests."** An injected clock or `synctest` tests an hour of behaviour in milliseconds, exactly.
@@ -189,12 +207,12 @@ Timer questions are a quick depth check: "what happens with `time.After` in a `s
 
 ## Solution to the prediction
 
-(1) **39 ticks** — the ticker drops ticks for a slow receiver rather than queuing them; the gap between receptions is set by the 25 ms of work. (2) **+0.1 MiB** in current Go, because unreferenced timers are collectable; **+263.6 MiB** before Go 1.23 (reproduced with `GODEBUG=asynctimerchan=1`), because each one-minute timer stayed in the runtime's heap until it fired. (3) **No** in current Go — the timer channel is synchronous, so no stale value can be received after `Stop` or `Reset` returns; **yes, every time** before Go 1.23 (1,000 of 1,000), because the fired value sat in the channel's one-slot buffer. Which semantics a program gets is decided by the `go` line in its main module's `go.mod`.
+(1) **39 ticks** — the ticker keeps one tick for a slow receiver and drops the others; the gap between receptions is set by the 25 ms of work. (2) **+0.1 MiB** in current Go, because unreferenced timers are collectable; **+263.6 MiB** before Go 1.23 (reproduced with `GODEBUG=asynctimerchan=1`), because each one-minute timer stayed in the runtime's heap until it fired. (3) **No** in current Go — the timer channel is synchronous, so no stale value can be received after `Stop` or `Reset` returns; **yes, every time** before Go 1.23 (1,000 of 1,000), because the fired value sat in the channel's one-slot buffer. Which semantics a program gets is decided by the `go` line in its main module's `go.mod`.
 
 ## Summary
 
-- Tickers drop ticks for slow receivers and never queue them (measured: 39 of 100). A ticker is not a scheduler; don't count ticks as time.
-- Go 1.23 made timers collectable when unreferenced and their channels synchronous. Measured against the old behaviour: `time.After` in a loop went from +264 MiB to +0.1 MiB per million iterations, and stale values after `Stop`+`Reset` from 1,000/1,000 to 0. The `go.mod` `go` line selects the behaviour; the old drain idiom must go when you upgrade.
+- Tickers drop ticks for slow receivers and keep at most one (measured: 39 of 100). Work that takes longer than the interval runs back to back. A ticker is not a scheduler; don't count ticks as time.
+- Go 1.23 made timers collectable when unreferenced and their channels synchronous. Measured against the old behaviour: `time.After` in a loop went from +264 MiB to +0.1 MiB per million iterations, and stale values after `Stop`+`Reset` from 1,000/1,000 to 0. The `go.mod` `go` line selects the behaviour; after the upgrade the old drain idiom isn't needed any more.
 - `time.Time` carries a wall and a monotonic reading; durations within a process are safe against clock jumps, but serialization and `Round(0)` strip the monotonic reading. Compare with `Equal`, never `==`.
 - Make time-dependent code testable with an injected clock or `testing/synctest`, whose fake clock advances only when every goroutine in the bubble is durably blocked — measured: an hour simulated in 58 ms. Mutex waits and I/O are not durably blocking.
 

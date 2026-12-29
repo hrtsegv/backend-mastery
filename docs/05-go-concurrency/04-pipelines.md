@@ -105,9 +105,10 @@ When *N* workers read from one channel, items finish in whatever order the worke
 `pipelab -case order`: 20,000 items over 8 workers; 50 µs each, except every thousandth takes 20 ms (a straggler: a cache miss, a GC assist, a retry).
 
 ```
-unordered:          310ms
-ordered:            311ms, reorder buffer peaked at 1359 results, a finished result waited up to 20ms
-ordered, window 64: 628ms, reorder buffer peaked at 63 results, a finished result waited up to 20ms
+                      time   reorder buffer peak   longest wait of a finished result
+unordered            310ms                     -                      -
+ordered              311ms          1359 results                   20ms
+ordered, window 64   628ms            63 results                   20ms
 ```
 
 This is a genuine trade-off between three things, and you get to pick two:

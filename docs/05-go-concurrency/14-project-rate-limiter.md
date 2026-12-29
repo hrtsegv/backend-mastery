@@ -101,7 +101,9 @@ func NewSlidingCounter(limit int, window time.Duration, c Clock) *SlidingCounter
 // and never tracking more than maxKeys.
 type Keyed[K comparable] struct { /* ... */ }
 
-func NewKeyed[K comparable](newLimiter func() Limiter, maxKeys int, idle time.Duration, c Clock) *Keyed[K]
+func NewKeyed[K comparable](
+    newLimiter func() Limiter, maxKeys int, idle time.Duration, c Clock,
+) *Keyed[K]
 func (k *Keyed[K]) Allow(key K) bool
 ```
 

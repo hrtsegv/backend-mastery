@@ -102,7 +102,7 @@ func (c *cow) Add(k int, d int64) {
 }
 ```
 
-Module 04, Chapter 8 measured the read side: an `atomic.Pointer` load is indistinguishable from unshared data (2.29 ns). This chapter measures the write side, and it is the whole story. At 99% reads the registry costs **30.6 ns** per operation — not 2 ns, because 1% of operations clone a 64-entry map and publish it, invalidating the pointer's cache line on every core. At 50% reads it costs **857.8 ns**: half the operations now copy the whole map. Copy-on-write converts write cost from *O*(1) into *O*(size of the state).
+Module 04, Chapter 8 measured the read side: an `atomic.Pointer` load costs about as much as reading unshared data. This chapter measures the write side, and it is the whole story. At 99% reads the registry costs **30.6 ns** per operation, far from free, because 1% of operations clone a 64-entry map and publish it, invalidating the pointer's cache line on every core. At 50% reads it costs **857.8 ns**: half the operations now copy the whole map. Copy-on-write converts write cost from *O*(1) into *O*(size of the state).
 
 So the break-even depends on the ratio *and* the size: **copy-on-write wins when writes are rare and the state is small enough to copy.** Configuration, routing tables, feature flags, a set of backends refreshed every few seconds — ideal. A counter map updated per request — the worst option available. The second review in the opening story picked the right pattern for the wrong workload.
 

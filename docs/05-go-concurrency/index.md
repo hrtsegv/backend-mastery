@@ -40,9 +40,9 @@ Module 04 covered the mechanisms — what a channel, a mutex, an atomic, and `co
 6. [Never hold a lock across a wait](06-lock-scope-and-contention.md) — 15.6× throughput from a fetch inside a lock, the thundering herd the fix creates, `singleflight` with a detached context, sharding, and how each problem shows in the profiles.
 7. [The runtime will not find your deadlock](07-deadlocks-livelocks-starvation.md) — lock ordering, recursive `RLock`, the detector silenced by a sleeping goroutine, a listener, or cgo; livelock as synchronized retry; why `RWMutex` does not starve writers.
 8. [Racy patterns, and what catches each](08-racy-patterns.md) — concurrent maps (the runtime, fatally), shared appends, double-checked locking, check-then-act that passes `-race`, loop variables selected by `go.mod`, and what `go vet` finds.
-9. [Time is a concurrency primitive](09-time.md) — tickers drop, the Go 1.23 timer change measured against the old behaviour, wall versus monotonic clocks, and testing time with an injected clock or `synctest`.
+9. [Time is a concurrency primitive](09-time.md) — tickers drop ticks and keep one (so a slow refresher never rests), the Go 1.23 timer change measured against the old behaviour, wall versus monotonic clocks, and testing time with an injected clock or `synctest`.
 10. [Graceful shutdown is an ordering problem](10-graceful-shutdown.md) — what `http.Server.Shutdown` does and omits, four shutdown sequences measured under load, reverse dependency order, and per-phase budgets.
-11. [Structured concurrency: no goroutine outlives its scope](11-structured-concurrency.md) — bare `go` vs `WaitGroup` vs `errgroup`, `errgroup` read in full, panics not propagated by design, and a structured `main`.
+11. [Structured concurrency: no goroutine outlives its scope](11-structured-concurrency.md) — bare `go` vs `WaitGroup` vs `errgroup`, `errgroup` read in full, panics not propagated by design, programs that panic and still exit with status 0, and a structured `main`.
 12. [Testing concurrent code without flakes](12-testing-concurrent-code.md) — why sleep-based tests flake, `synctest.Wait`, test seams that force interleavings, leak checks that do not fool themselves, and a stress strategy.
 13. [Project P1.4 · Worker pool and pipeline](13-project-worker-pool.md)
 14. [Project P1.5 · Rate limiter](14-project-rate-limiter.md)
@@ -65,9 +65,9 @@ Module 04 covered the mechanisms — what a channel, a mutex, an atomic, and `co
 | `scopelab` | a lock held across a fetch; the thundering herd; `singleflight` | 6 |
 | `deadlab` | when the deadlock detector fires (and cgo); synchronized retry; `RWMutex` writer wait | 7 |
 | `racelab` | concurrent maps, shared appends, check-then-act; `-race` and `go vet` targets in `testdata/` | 8 |
-| `timelab` | ticker drops, `time.After` and `Reset` before and after Go 1.23, the monotonic reading, `synctest` | 9 |
+| `timelab` | ticker drops, work longer than the interval, `time.After`, `Reset` and the drain idiom before and after Go 1.23, the monotonic reading, `synctest` | 9 |
 | `shutdownlab` | four shutdown sequences under load, phase by phase | 10 |
-| `structlab` | bare `go` vs `WaitGroup` vs `errgroup`; first error vs `errors.Join`; panics | 11 |
+| `structlab` | bare `go` vs `WaitGroup` vs `errgroup`; first error vs `errors.Join`; panics, and with `-runs 1000` how often they end in a false success | 11 |
 | `testlab` | flake rates of sleep-based tests; forced interleavings; leak checks | 12 |
 
 ## Source expedition

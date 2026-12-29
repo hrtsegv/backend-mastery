@@ -220,7 +220,7 @@ In `projects/workerpool/REPORT.md`, with the machine and clock regime stated (Mo
 
 ## Extensions
 
-- Per-worker queues with work stealing; measure contention against the single channel at 16 cores with the mutex profile.
+- Per-worker queues with work stealing; measure contention against the single channel at 16 Ps with the mutex profile.
 - An adaptive worker count that follows the downstream's latency (Module 10).
 - `Map` with per-key partitioning, so ordered processing per key needs no reorder window (Chapter 4).
 - Replace the in-memory queue with P2.7's durable queue behind the same `Submit` interface, and make "abandoned" mean "left in the broker".

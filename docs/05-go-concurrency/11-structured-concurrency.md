@@ -36,9 +36,10 @@ Several languages have adopted it as the *only* way to start concurrent work: Tr
 `projects/labs/05-go-concurrency/structlab`, the prediction's scenario, lab container:
 
 ```
-go statement, fire and forget  returned after       0s  err=<nil>                      goroutines still running: 8
-sync.WaitGroup                 returned after   1.001s  err=task 3: backend refused    goroutines still running: 0
-errgroup.WithContext           returned after     11ms  err=task 3: backend refused    goroutines still running: 0
+                       returned after   error                     still running
+go, fire and forget                0s   <nil>                                 8
+sync.WaitGroup                 1.001s   task 3: backend refused               0
+errgroup.WithContext             11ms   task 3: backend refused               0
 ```
 
 - **Bare `go`**: returns instantly and reports success. The error happened, and went nowhere. Eight goroutines are still running after the function returned — they will finish, or fail, or panic, with no one to tell. Guarantees: none.
@@ -49,7 +50,7 @@ Guarantee 3 is the one people underestimate. At one failing request a second, th
 
 ## `errgroup`, read in full
 
-`golang.org/x/sync/errgroup` is 151 lines in the version this lab uses. The fields below are **[Implementation detail]** of v0.23.0; the behaviour of `Go`, `Wait`, `SetLimit`, and `WithContext` is documented and **[Guaranteed]**. The whole mechanism fits on one screen:
+`golang.org/x/sync/errgroup` is 151 lines in the version this lab uses. The fields below are **[Implementation detail]** of v0.25.0; the behaviour of `Go`, `Wait`, `SetLimit`, and `WithContext` is documented and **[Guaranteed]**. The whole mechanism fits on one screen:
 
 ```go
 type Group struct {
@@ -89,10 +90,27 @@ The fourth guarantee is where Go deliberately differs. The comment inside `errgr
 So a panic in a group's goroutine does what a panic in any goroutine does: it unwinds that goroutine's stack and **crashes the process** — **[Guaranteed]** by the language specification for any panic that is not recovered in its own goroutine. The caller's `recover` cannot see it, because `recover` only catches panics in its own goroutine. Measured, 200 runs of a subtask that panics while the caller of `Wait` has a deferred `recover`:
 
 ```
-200 runs: process crashed 200, caller printed Wait returned <nil> first in 44, caller recover caught it in 0
+of 200 runs:
+  process crashed                          200
+  caller printed "Wait returned: <nil>"     44
+  caller's recover caught the panic          0
 ```
 
-The crash is certain; the recover never fires. And the middle number is the hazard worth knowing: **in 44 of 200 runs, `Wait` returned `nil` to the caller before the process died.** The panicking goroutine's deferred `done()` runs during unwinding, which releases the `WaitGroup`, which lets `Wait` return — success, no error — in the moment before the runtime finishes crashing. A caller that responds, commits, or acknowledges a message in that window reports success for work that did not complete. It is a narrow window, and it is real.
+The recover never fires. And the middle number is the hazard worth knowing: **in 44 of 200 runs, `Wait` returned `nil` to the caller before the process died.** The panicking goroutine's deferred `done()` runs during unwinding, which releases the `WaitGroup`, which lets `Wait` return — success, no error — in the moment before the runtime finishes crashing. A caller that responds, commits, or acknowledges a message in that window reports success for work that did not complete. It is a narrow window, and it is real.
+
+It gets worse if the caller of `Wait` is `main` and has nothing left to do. Then two things race for the end of the process: the runtime, which wants to print the panic and exit with status 2, and `main`, which returns with status 0. `structlab -runs 1000` starts such programs a thousand times each (Linux, Go 1.26.6):
+
+```
+a subtask panics under          Wait returned nil first   exit status 0
+errgroup                        438 of 1000               0 of 1000
+errgroup, main returns at once  (not printed)             408 of 1000
+wg.Add + defer wg.Done          435 of 1000               0 of 1000
+WaitGroup.Go                    0 of 1000                 0 of 1000
+```
+
+**In 408 of 1,000 runs, a batch job whose work had panicked reported success to the shell**, to cron, or to Kubernetes. So "a panic crashes the process" is true only if the process lives long enough.
+
+The last row is the way out, and it's new. Since Go 1.26, `WaitGroup.Go` catches a panic of its function, doesn't call `Done`, and panics again, so `Wait` can't return first. (In Go 1.25 it was `defer wg.Done()` like everywhere else. **[Implementation detail]**, `sync/waitgroup.go`.) `errgroup` v0.25.0 calls `wg.Add` and `Done` itself and doesn't have this protection. If a false success is expensive for you, use the `safe` wrapper below.
 
 This is also the opening story. `net/http` recovers panics **in the handler's goroutine** (its documentation: it "recovers the panic, logs a stack trace … and either closes the network connection or sends an HTTP/2 RST_STREAM"). A goroutine the handler starts is a different goroutine, and a panic there takes down the server.
 
@@ -154,7 +172,7 @@ Now the process has the four guarantees as a whole: if the consumer's broker con
 
 - **Structure is voluntary in Go.** One unstructured `go` anywhere breaks the guarantees for everything it touches; only review and convention enforce it.
 - **Siblings must honour the context.** `errgroup` cancels; it cannot stop a task that ignores cancellation (Chapter 2). A group containing one deaf task takes as long as that task.
-- **Panics crash the process** unless a boundary converts them — and in the gap between unwinding and exit, `Wait` can report success (measured, 22% of runs).
+- **Panics crash the process** unless a boundary converts them — and in the gap between unwinding and exit, `Wait` can report success (measured, 22% and 44% of runs on two machines), and `main` can even exit with status 0.
 - **First error only.** Diagnostic information from later failures is dropped unless you collect it.
 - **Group-per-component in `main` couples lifetimes.** One component's permanent failure stops the service — which is usually right, and occasionally wrong for truly optional components (a metrics exporter). Those get a `Run` that logs and retries rather than returning.
 
@@ -165,15 +183,15 @@ The claims under test: *only a group with a cancelling context gives all three o
 ```bash
 cd projects/labs
 docker run --rm -v "$PWD/..":/w -w /w/labs bem-lab sh -c '
-  go build -o /tmp/structlab ./05-go-concurrency/structlab && /tmp/structlab &&
-  for i in $(seq 1 200); do /tmp/structlab -child errgroup; done 2>&1 | grep -c "Wait returned: <nil>"'
+  go build -o /tmp/structlab ./05-go-concurrency/structlab &&
+  /tmp/structlab && /tmp/structlab -runs 200'
 ```
 
 Predict, then measure:
 
 1. Make one of the healthy subtasks ignore its context (plain `time.Sleep`). Predict when `errgroup.WithContext` returns now.
 2. Replace `errgroup.WithContext` with a plain `errgroup.Group` (no context). Which guarantee disappears, and what does the timing show?
-3. In the panic child, add a 10 ms `time.Sleep` after `g.Wait()` returns and before printing. Predict how often `Wait returned: <nil>` appears in 200 runs. Then explain why a caller that does real work after `Wait` is *more* exposed than the lab suggests.
+3. In the panic child, add a 10 ms `time.Sleep` after `g.Wait()` returns and before printing. Predict how often `Wait returned: <nil>` appears in 200 runs (`-runs 200` counts for you). Then explain why a caller that does real work after `Wait` is *more* exposed than the lab suggests.
 4. Start a goroutine inside an `http.HandlerFunc` that panics, run the server, and send one request. Confirm the whole server exits. Then wrap it with `safe` and confirm it doesn't.
 5. Build the "structured service" `main` above with three toy components, make one return an error after 2 s, and verify the others stop and the process exits non-zero within your shutdown budget.
 
@@ -213,7 +231,7 @@ Predict, then measure:
 ## Common misconceptions
 
 - **"`WaitGroup` is structured concurrency."** It gives no-leak and nothing else. Measured: the error needed hand plumbing, and siblings ran their full second after the failure (1.001 s vs 11 ms).
-- **"`errgroup` propagates panics."** It deliberately does not; the source explains why. A panic crashes the process and the caller's `recover` never sees it — 200 of 200 runs.
+- **"`errgroup` propagates panics."** It deliberately does not; the source explains why. A panic crashes the process and the caller's `recover` never sees it — 200 of 200 runs. (If `main` returns right after `Wait`, the process may even end with status 0 first.)
 - **"If `Wait` returned `nil`, everything succeeded."** In 44 of 200 runs it returned `nil` while a task was in the middle of panicking.
 - **"`net/http` recovers panics, so handlers are safe."** In the handler's goroutine only. A goroutine the handler starts can crash the server.
 - **"`errgroup` returns all the errors."** The first one; use `errors.Join` over a per-task slice when you need them all.
@@ -225,14 +243,14 @@ Predict, then measure:
 
 ## Solution to the prediction
 
-(a) **Bare `go`** returns **immediately**, reports **no error**, and leaves **8 goroutines running**. (b) **`WaitGroup`** returns after **1.001 s** — it waits for every subtask, including the seven that could have stopped — and the error reaches the caller only because the lab plumbed it by hand; **0 goroutines** left. (c) **`errgroup.WithContext`** returns after **11 ms** with the error and **0 goroutines** left: the failure cancelled the shared context and the siblings stopped. And **no**, the caller's `recover` never catches a panic in a group's goroutine — the process crashed in 200 of 200 runs — and in 44 of those runs `Wait` returned `nil` to the caller first, because the panicking goroutine's deferred `Done` released it during unwinding.
+(a) **Bare `go`** returns **immediately**, reports **no error**, and leaves **8 goroutines running**. (b) **`WaitGroup`** returns after **1.001 s** — it waits for every subtask, including the seven that could have stopped — and the error reaches the caller only because the lab plumbed it by hand; **0 goroutines** left. (c) **`errgroup.WithContext`** returns after **11 ms** with the error and **0 goroutines** left: the failure cancelled the shared context and the siblings stopped. And **no**, the caller's `recover` never catches a panic in a group's goroutine — the process crashed in 200 of 200 runs — and in 44 of those runs `Wait` returned `nil` to the caller first, because the panicking goroutine's deferred `Done` released it during unwinding. A `main` that ends right there can win the race and exit with status 0.
 
 ## Summary
 
 - Structured concurrency: every task runs in a scope that does not exit until all its tasks have finished, errors reach the scope's caller, a failure cancels siblings, and crashes propagate to the scope.
 - Measured: bare `go` gives none of it (instant return, error lost, 8 goroutines leaked); `WaitGroup` gives no-leak only (1.001 s, error by hand); `errgroup.WithContext` gives the first three (11 ms, error, nothing left).
 - `errgroup` is a `WaitGroup`, a `sync.Once`, `context.WithCancelCause`, and a semaphore channel. The first error wins and becomes the context's cause; use `errors.Join` when you need them all.
-- Go deliberately does not propagate panics across goroutines. A panic in a task crashes the process, `recover` in the caller never sees it, and `Wait` can return `nil` first (44 of 200 runs). Choose a policy per boundary: let it crash, or convert to an error with the stack. `net/http` covers only the handler's own goroutine.
+- Go deliberately does not propagate panics across goroutines. A panic in a task crashes the process, `recover` in the caller never sees it, and `Wait` can return `nil` first (44 of 200 runs); a program that ends right after it exits with status 0 (408 of 1,000). `WaitGroup.Go` closes this gap since Go 1.26, `errgroup` doesn't. Choose a policy per boundary: let it crash, or convert to an error with the stack. `net/http` covers only the handler's own goroutine.
 - Make structure a review rule: every `go` is inside a group or a component with a waiting `Close`. Run long-lived components as `Run(ctx) error` in one group in `main`, so the service fails and stops as a unit.
 
 ## Further reading
