@@ -8,6 +8,10 @@ Run everything from `projects/labs`.
 | `go test -v ./23-expert-practice/reviewlab/...` | 2 | 1 s |
 | `go run ./23-expert-practice/cardlab` | 3 | 1 s |
 | `go run ./23-expert-practice/rescuelab` | 5 | 40 s, needs PostgreSQL |
+| `go run ./23-expert-practice/chainlab` | 6 | 12 s |
+| `go run ./23-expert-practice/asklab -n 5 -seed 1` | 7 | 1 s |
+| `go run ./23-expert-practice/answerlab` | 8 | 1 s |
+| `go test -race ./23-expert-practice/gradlab/...` | 8 | 1 s |
 
 Notes:
 
@@ -18,6 +22,10 @@ Notes:
   them. `RACE=1 go test -race -run Counter ./23-expert-practice/reviewlab/prices` has to fail.
 - `cardlab` tries all orders of a small world. The first rules in it are wrong on purpose, and it
   contains the solution to the design in Chapter 3.
+- **`gradlab` is the seventh graduation assessment, and it's flawed on purpose.** Review
+  `gradlab/webhook/webhook.go` before you open `proof_test.go` or anything in `gradlab/closing`.
+  The proofs only run with a build tag, and they pass *because* the code is wrong:
+  `go test -tags solution -v ./23-expert-practice/gradlab/...`
 - `rescuelab` uses the real job queue River, v0.51.3, and kills a process of its own with SIGKILL.
   `DATABASE_URL` names the database. **It deletes and recreates the schemas `rescuelab_*` there**, so
   use a throwaway one:
