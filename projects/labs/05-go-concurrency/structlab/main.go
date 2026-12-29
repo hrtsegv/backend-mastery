@@ -4,6 +4,7 @@
 // panics are not lost.
 //
 //	go run ./05-go-concurrency/structlab
+//	go run ./05-go-concurrency/structlab -runs 1000   # panics only, counted
 package main
 
 import (
@@ -22,7 +23,10 @@ import (
 	"golang.org/x/sync/errgroup"
 )
 
-var child = flag.String("child", "", "internal")
+var (
+	child = flag.String("child", "", "internal")
+	runs  = flag.Int("runs", 0, "count what happens in so many runs of a panicking subtask")
+)
 
 // task simulates one of N subtasks: fails fast if fail is set, otherwise works
 // for 1 s while honouring ctx.
@@ -80,6 +84,10 @@ func main() {
 	flag.Parse()
 	if *child != "" {
 		panicChild(*child)
+		return
+	}
+	if *runs > 0 {
+		countPanics(*runs)
 		return
 	}
 
@@ -145,6 +153,33 @@ func panics() {
 	fmt.Println()
 }
 
+// countPanics starts the program again and again. A subtask panics; what does
+// the caller of Wait do before the process is gone, and with which status does
+// it end?
+func countPanics(n int) {
+	fmt.Printf("%-34s %-24s %s\n", "a subtask panics under", "Wait returned nil first", "exit status 0")
+	for _, name := range []string{"errgroup", "errgroup, main returns at once",
+		"wg.Add + defer wg.Done", "WaitGroup.Go"} {
+		returned, zero := 0, 0
+		for range n {
+			var out bytes.Buffer
+			cmd := exec.Command(os.Args[0], "-child", name)
+			cmd.Stdout = &out
+			if cmd.Run() == nil {
+				zero++
+			}
+			if strings.Contains(out.String(), "Wait returned") {
+				returned++
+			}
+		}
+		shown := fmt.Sprintf("%d of %d", returned, n)
+		if name == "errgroup, main returns at once" {
+			shown = "(not printed)"
+		}
+		fmt.Printf("%-34s %-24s %d of %d\n", name, shown, zero, n)
+	}
+}
+
 func panicChild(name string) {
 	defer func() {
 		if r := recover(); r != nil {
@@ -156,6 +191,26 @@ func panicChild(name string) {
 		var g errgroup.Group
 		g.Go(func() error { panic("nil map in shard 2") })
 		fmt.Println("Wait returned:", g.Wait())
+	case "errgroup, main returns at once":
+		var g errgroup.Group
+		g.Go(func() error { panic("nil map in shard 2") })
+		if g.Wait() == nil {
+			os.Exit(0) // the end of a program that believes in its success
+		}
+	case "wg.Add + defer wg.Done":
+		var wg sync.WaitGroup
+		wg.Add(1)
+		go func() {
+			defer wg.Done()
+			panic("nil map in shard 2")
+		}()
+		wg.Wait()
+		fmt.Println("Wait returned: <nil>")
+	case "WaitGroup.Go":
+		var wg sync.WaitGroup
+		wg.Go(func() { panic("nil map in shard 2") })
+		wg.Wait()
+		fmt.Println("Wait returned: <nil>")
 	case "recovering-group":
 		var g errgroup.Group
 		g.Go(safe(func() error { panic("nil map in shard 2") }))

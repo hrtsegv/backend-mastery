@@ -38,8 +38,9 @@ func main() {
 // --- 1. the racy spin loop: what the compiler is allowed to do vs what it does ---
 
 // stop is written by one goroutine and read by another with no
-// synchronisation. This is a data race, so the program's behaviour is
-// undefined -- the compiler may legally load `stop` once, before the loop,
+// synchronisation. This is a data race. Go doesn't call it undefined
+// behaviour, as C does, but the memory model gives no guarantee that the loop
+// ever sees the write: the compiler may load `stop` once, before the loop,
 // and spin forever on a register.
 var stop bool
 

@@ -52,21 +52,33 @@ func TestRacyFlagRead(t *testing.T) {
 }
 
 // --- what the correct read-mostly patterns cost ---
+//
+// Each goroutine adds what it reads into a local variable and publishes the
+// sum once, at the end. The first version of these benchmarks assigned every
+// read to one package-level variable. That kept the reads from being removed,
+// but all 16 goroutines then WROTE to one cache line on every iteration, and
+// the shared write cost 50 times as much as the atomic load being measured.
+// BenchmarkConfigSharedSink keeps that mistake, to show its size.
 
 type cfg struct {
 	Timeout time.Duration
 	Retries int
 }
 
-var sinkCfg int
+var (
+	sinkSum atomic.Int64
+	sinkCfg int // written by every goroutine at once in ConfigSharedSink
+)
 
 func BenchmarkConfigAtomicPointer(b *testing.B) {
 	var p atomic.Pointer[cfg]
 	p.Store(&cfg{Retries: 3})
 	b.RunParallel(func(pb *testing.PB) {
+		sum := 0
 		for pb.Next() {
-			sinkCfg = p.Load().Retries
+			sum += p.Load().Retries
 		}
+		sinkSum.Add(int64(sum))
 	})
 }
 
@@ -74,11 +86,13 @@ func BenchmarkConfigRWMutex(b *testing.B) {
 	var mu sync.RWMutex
 	c := &cfg{Retries: 3}
 	b.RunParallel(func(pb *testing.PB) {
+		sum := 0
 		for pb.Next() {
 			mu.RLock()
-			sinkCfg = c.Retries
+			sum += c.Retries
 			mu.RUnlock()
 		}
+		sinkSum.Add(int64(sum))
 	})
 }
 
@@ -86,11 +100,13 @@ func BenchmarkConfigMutex(b *testing.B) {
 	var mu sync.Mutex
 	c := &cfg{Retries: 3}
 	b.RunParallel(func(pb *testing.PB) {
+		sum := 0
 		for pb.Next() {
 			mu.Lock()
-			sinkCfg = c.Retries
+			sum += c.Retries
 			mu.Unlock()
 		}
+		sinkSum.Add(int64(sum))
 	})
 }
 
@@ -98,8 +114,23 @@ func BenchmarkConfigMutex(b *testing.B) {
 func BenchmarkConfigLocalCopy(b *testing.B) {
 	b.RunParallel(func(pb *testing.PB) {
 		c := cfg{Retries: 3}
+		p := &c
+		sum := 0
 		for pb.Next() {
-			sinkCfg = c.Retries
+			sum += p.Retries
+		}
+		sinkSum.Add(int64(sum))
+	})
+}
+
+// The atomic pointer again, with the shared sink: every goroutine stores its
+// result in one variable. This measures the sink, not the load.
+func BenchmarkConfigSharedSink(b *testing.B) {
+	var p atomic.Pointer[cfg]
+	p.Store(&cfg{Retries: 3})
+	b.RunParallel(func(pb *testing.PB) {
+		for pb.Next() {
+			sinkCfg = p.Load().Retries //nolint // deliberate data race
 		}
 	})
 }

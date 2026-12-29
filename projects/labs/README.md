@@ -65,6 +65,9 @@ its `main.go`, and the chapter that uses it shows the output. Module 03's `tc ne
 experiments need the container above with `--cap-add NET_ADMIN`. Two programs contain
 data races on purpose: `04-go-runtime/memlab` and `05-go-concurrency/racelab`.
 
+`04-go-runtime/loadlab` is the evidence of Module 04's checkpoint and shows its solutions, so run
+it afterwards. It needs 2 GB of free memory and ten seconds per run.
+
 Two programs belong to the grand checkpoints and **give their answers away**: open them only
 when the checkpoint says so. Both need Linux and no container.
 

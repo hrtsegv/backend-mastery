@@ -98,13 +98,17 @@ func BenchmarkContendedMutex(b *testing.B) {
 func BenchmarkContendedRWMutexRead(b *testing.B) {
 	var mu sync.RWMutex
 	var v int64
+	var total atomic.Int64
 	b.RunParallel(func(pb *testing.PB) {
+		var local int64 // not the shared sink: 16 writers to one line cost extra
 		for pb.Next() {
 			mu.RLock()
-			sink = v
+			local += v
 			mu.RUnlock()
 		}
+		total.Add(local)
 	})
+	sink = total.Load()
 }
 
 func BenchmarkContendedSharded(b *testing.B) {

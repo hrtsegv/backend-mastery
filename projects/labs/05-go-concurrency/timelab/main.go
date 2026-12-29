@@ -22,8 +22,10 @@ func main() {
 	fmt.Println("mode:", mode)
 	fmt.Println()
 	tickerDrops()
+	refresher()
 	afterInLoop()
 	staleReset()
+	drain()
 	monotonic()
 }
 
@@ -45,6 +47,22 @@ func tickerDrops() {
 	}
 	fmt.Printf("  ticks received: %d (a fixed-rate clock would have sent 100); max gap %v\n\n",
 		n, maxGap.Round(time.Millisecond))
+}
+
+// A refresher that wakes on a ticker but needs longer than one interval. The
+// ticker keeps one missed tick, so the next run starts at once.
+func refresher() {
+	fmt.Println("== ticker: 30 ms interval, each run takes 45 ms: when do the runs start? ==")
+	t := time.NewTicker(30 * time.Millisecond)
+	defer t.Stop()
+	start := time.Now()
+	fmt.Print(" ")
+	for range 7 {
+		<-t.C
+		fmt.Printf(" %d", time.Since(start).Milliseconds())
+		time.Sleep(45 * time.Millisecond)
+	}
+	fmt.Print("  (ms)\n\n")
 }
 
 // The classic pre-1.23 leak: a select loop that creates a timer per
@@ -86,6 +104,37 @@ func staleReset() {
 		}
 	}
 	fmt.Printf("  stale values received after Stop+Reset: %d of %d\n\n", stale, trials)
+}
+
+// The old idiom `if !t.Stop() { <-t.C }` on a timer that has fired: when does
+// its receive block forever?
+func drain() {
+	fmt.Println("== if !t.Stop() { <-t.C } on a timer that has fired ==")
+	for _, read := range []bool{false, true} {
+		const trials = 200
+		blocked := 0
+		for range trials {
+			t := time.NewTimer(time.Microsecond)
+			time.Sleep(200 * time.Microsecond)
+			if read {
+				<-t.C
+			}
+			done := make(chan struct{})
+			go func() { // leaks when it blocks; the program ends soon
+				if !t.Stop() {
+					<-t.C
+				}
+				close(done)
+			}()
+			select {
+			case <-done:
+			case <-time.After(5 * time.Millisecond):
+				blocked++
+			}
+		}
+		fmt.Printf("  value received before: %-5v  blocked: %d of %d\n", read, blocked, trials)
+	}
+	fmt.Println()
 }
 
 func monotonic() {

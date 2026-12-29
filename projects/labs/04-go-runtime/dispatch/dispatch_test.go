@@ -2,7 +2,7 @@
 // reflection — the four ways to write "the same" code in Go, and what each costs.
 //
 //	go test ./04-go-runtime/dispatch -run '^$' -bench . -benchmem -count 6
-//	go build -gcflags='-m' ./04-go-runtime/dispatch   # what got inlined/devirtualized
+//	go test -c -o /dev/null -gcflags='-m' ./04-go-runtime/dispatch   # inlining, devirtualization
 package dispatch
 
 import (
@@ -190,9 +190,10 @@ func BenchmarkReflectCall(b *testing.B) {
 
 // --- boxing: what it costs to put a value into an interface ---
 //
-// Note: the value boxed MUST vary per iteration. With a loop-invariant value
-// the compiler hoists the conversion out of the loop and the benchmark
-// measures nothing (it reports 0 allocs/op — a benchmark that lies).
+// Note: the value boxed must be a VARIABLE. For a constant the compiler puts a
+// read-only copy into the binary and points the interface at it, so nothing is
+// boxed at run time and the benchmark measures nothing (it reports 0 allocs/op
+// — a benchmark that lies).
 
 func BenchmarkBoxSmallInt(b *testing.B) {
 	b.ReportAllocs()

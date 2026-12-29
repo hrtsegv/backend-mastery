@@ -88,7 +88,8 @@ func benchDepth(b *testing.B, depth int) {
 }
 
 // BenchmarkStackGrowthRepeated runs the deep call in a fresh goroutine every
-// time, so each iteration pays the growth from the 2 KB starting stack.
+// time, so each iteration pays the growth from the starting stack: 2 KiB on
+// Linux and macOS, 8 KiB on Windows.
 // Compare with BenchmarkStackDepth10000, where the goroutine's stack has
 // already grown and stays grown.
 func BenchmarkStackGrowthRepeated(b *testing.B) {
