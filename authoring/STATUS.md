@@ -2,7 +2,7 @@
 
 The authoring-side tracker: which modules exist, in what state, and what comes next. Update at the end of every session. The learner-side tracker is `docs/00-orientation/08-knowledge-map.md`.
 
-**Last updated:** 2026-12-29 · **Iteration:** 22, part 4 (Module 22 complete: second half of the capstone)
+**Last updated:** 2026-12-29 · **Iteration:** 23, part 1 (Module 23: judgment, code review, design review)
 
 ## Status values
 
@@ -41,7 +41,7 @@ The authoring-side tracker: which modules exist, in what state, and what comes n
 | 20 | System Design | draft | 23 + checkpoint | no new project; designs go into the learner's `notes/`, Chapters 11 and 21 are the designs of P4.1 and P4.2; 25 labs in `projects/labs/20-system-design`, 16 of them simulations or calculations | yes | Written in three parts; self-review run 2026-12-27; Parts 1 and 2 measured on battery with a warm processor, `gatelab`, `eightlab` and `roomlab -pg` on mains power; promote to *reviewed* once the learner has worked through it |
 | 21 | Production Engineering | draft | 11 + project page + checkpoint | deployment pass specified (no number, no scaffold) for P2.1 and P3.1; 12 labs in `projects/labs/21-production-engineering`, 4 of them simulations or calculations | yes | Self-review run 2026-12-27; measured on battery, with PostgreSQL 18.7 and k3s 1.37.4 in Docker for `miglab`, `undolab`, `rotatelab`, `wronglab` and `k3slab`; promote to *reviewed* once the learner has worked through it |
 | 22 | Advanced Projects & Capstone | draft | 1 chapter + 22 project pages + checkpoint | P4.1, P4.2 and P4.3 specified; `projects/metricsdb/dbtest`, `projects/gateway/gatetest`, `projects/sluice/sluicesim` and `projects/sluice/sluicereal` (real processes) are finished test benches; 17 labs in `projects/labs/22-advanced-projects` | yes, the defense | Written in four parts; self-review run 2026-12-29; parts 1, 2 and 4 measured on battery with a warm processor, part 3 on mains power; promote to *reviewed* once the learner has worked through it |
-| 23 | Expert Practice | planned | 0/9 | — | graduation | |
+| 23 | Expert Practice | drafting | 3/9 | no project; 3 labs in `projects/labs/23-expert-practice` | graduation | Part 1 written 2026-12-29 |
 
 Chapter counts are the tentative counts from each module's landing page; they change as modules are written.
 
@@ -59,7 +59,7 @@ Chapter counts are the tentative counts from each module's landing page; they ch
 
 ## Next up
 
-1. **Module 23, Expert Practice**: the last module, nine chapters are planned on its [landing page](../docs/23-expert-practice/index.md). Do not start until the learner requests it. A few logical commits.
+1. **Module 23, part 2**: Chapters 4 and 5 (the index of source expeditions with new ones, reading an unfamiliar codebase). **Part 3**: Chapters 6 to 9 (incidents across several domains, interview synthesis, graduation review, beyond). The seventh assessment needs a pull request of several hundred lines and a design document that are *not* those of 23/02 and 23/03. Do not start until the learner requests it.
 2. Its graduation review and the defense in [22/24](../docs/22-advanced-projects/24-sluice-defense.md) both lead to [Graduation](../docs/00-orientation/06-graduation.md): don't repeat the questions.
 3. **The grand checkpoints of Stages 3 to 6 come last**, after Module 23. The learner decided this on 2026-12-26: first the whole book. Their themes are fixed in [Milestones](../docs/00-orientation/04-milestones.md), and those of Stages 1 and 2 show the form: one incident, recorded evidence, a lab that reproduces it. Module 14's checkpoint uses payments and a rebalancing storm as well, so the causes in Stage 4 must be different.
 4. Learner review of Modules 01–22 and of the two grand checkpoints (work through them; record weak areas in the knowledge map); promote their status to *reviewed*. Implement P2.2 before P2.3, and P1.6 and P1.3 before P2.5; P2.4 is recommended/optional.
@@ -73,6 +73,14 @@ Chapter counts are the tentative counts from each module's landing page; they ch
 Short entries; git history has the details.
 
 Iterations 9 to 14 and the two grand checkpoints were written without commits, at the learner's request, and committed together on 2026-12-26, grouped by module. A commit in the middle of this series can therefore contain links to pages that only follow later.
+
+- **2026-12-29 · Iteration 23, part 1.** The first three chapters of the last module: engineering judgment, code review, design review. The thread is what isn't on the page. All three open with true events (Segment's 140 services, Debian's two lines in OpenSSL in 2006, TSB's migration in 2018), read in the primary sources. Added `projects/labs/23-expert-practice` with `togetherlab` (reads any git history), `reviewlab` (three pull requests, ten planted bugs, each with a proof) and `cardlab` (a flawed design in all orders).
+
+  Findings that shaped the text: two of etcd's configuration files change together in 82% of the cases, while 12% of the commits cross a top-level directory; the busiest tenth of the files gets 45% (etcd) to 72% (NATS) of all changes; the authors' tests and `go vet` find none of the ten planted bugs; checking the balance in the database protects the money and still leaves a wrong balance in the cache.
+
+  Mistakes during the work: a sentence about how long `cardlab` had taken to write was invented and was removed. A first version of this entry claimed checks before they had been run.
+
+  Checked: `npm run build` and `npm run typecheck` pass without warnings; the three chapters were measured for cut-off tables and code (closed solutions weren't), and one code block was narrowed; `gofmt`, `go vet` and `go mod tidy` are clean with Go 1.26.6; the proofs pass, also under the race detector, and the one that has to fail does; two suggested changes of `cardlab` were tried; 20 external links answer. Limits: commits are often cut into pieces, so `togetherlab`'s shares are lower limits; the bugs were planted by the author of the solutions, and nobody else has tried the reviews.
 
 - **2026-12-29 · Iteration 22, part 4.** The second half of the capstone in six pages: phase 6 (observability and performance), 7 (chaos), 8 in two pages (security and operation, upgrades), 9 (the application) and 10 (looking back and the defense, which is the module's checkpoint). Module 22 is complete. Added `projects/sluice/sluicereal`, a second test bench that starts brokers as real processes (load, a history of what everybody was told, nine kinds of accidents, loss of power by cutting files back to what was synced, disks that lie, links that are cut), a real server around the reference broker with seven improvements that can be switched on one by one, and three labs (`cachelab`, `versionlab`, `relaylab`). Updated the build guide, roadmap outcomes, knowledge-map concepts, checklist, the capstone proposal, READMEs, the context map, and a link in Module 21.
 

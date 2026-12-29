@@ -493,6 +493,13 @@ This list grows. Each module adds the questions it teaches you to ask (marked wi
 - Is this practice an abstraction, an implementation detail, a convention, a historical artifact, a trade-off, a workaround, or a production pattern — and does its reason apply here? *(01, 23)*
 - What constraint would flip this decision, and is it written down as a revisit trigger? *(01)*
 - What did we decide *not* to do, and did we write it down? *(23)*
+- Which five changes do we expect next, and how many parts does each of them touch? *(23)*
+- Is this debt in the busy tenth of the files? What does it cost per year, and what would the repair cost? *(23)*
+- Did somebody look at every caller of what this change modifies, also outside the diff? *(23)*
+- Where does a comment promise safety ("idempotent", "opaque", "always up to date"), and what makes it true? *(23)*
+- Which sentence does the whole design depend on? What happens if it's false? *(23)*
+- If we switch back: what happens to the data written in between, and until which day is it possible? *(21, 23)*
+- Is this confirmation a fact or an intention? How do we know? *(23)*
 - The error budget is empty: what do we work on now, and who may sign an exception? *(17)*
 
 ---

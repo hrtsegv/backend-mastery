@@ -5,7 +5,7 @@ description: Engineering judgment, code and design review as skills, the index o
 
 # 23 · Expert Practice
 
-<span class="status status--planned">planned</span> · Stage 7 · Size L · Prerequisites: [22](../22-advanced-projects/index.md)
+<span class="status status--drafting">drafting</span> · Stage 7 · Size L · Prerequisites: [22](../22-advanced-projects/index.md)
 
 ## Why this module exists
 
@@ -24,11 +24,16 @@ This module practices those skills deliberately, integrates everything into cros
 - Perform strongly in system-design, debugging, concurrency, database, networking, distributed-systems, and performance interviews — as a consequence of understanding, not rehearsal.
 - Pass the graduation assessments.
 
-## Planned chapters
+## Part 1: judgment and reviews
 
-1. **Engineering judgment** — evaluating designs and code; coupling, cohesion, dependency direction; abstraction timing; when *not* to use patterns, queues, caches, microservices, consensus; simplicity as a discipline; API stability and compatibility as promises; technical debt as a model.
-2. **Code review as a skill** — what to look for and in what order, how to communicate, review exercises on realistic flawed PRs (concurrency, failure handling, compatibility, security).
-3. **Design review and ADRs** — writing decisions, presenting to engineers and non-engineers, defending and changing your mind; exercises on designs with hidden flaws.
+1. [140 services, and a small change took a week](./01-engineering-judgment.md) — engineering judgment: what has to change together, abstractions that come too early, promises that can't be taken back, and debt as a calculation with interest.
+2. [He asked whether he could remove two lines](./02-code-review.md) — code review: the order that finds expensive things, four questions for the heart of a change, three pull requests with ten planted bugs, and comments that help.
+3. [Nobody asked what would happen if the letter was wrong](./03-design-review.md) — design review: an hour with a method, a design with six planted faults, a program that proves the worst ones, and how to explain, defend and change a decision.
+
+One question runs through all three: **what isn't on the page?** The files that change together, the caller outside the diff, the day of the switch.
+
+## Planned: Parts 2 and 3
+
 4. **Source-code expeditions: the index** — the expeditions from every module gathered with their questions and answers, plus new ones: the Go runtime's GC pacer, `net/http`'s HTTP/2 server, `grpc-go`'s load balancing, PostgreSQL's planner entry points, Redis's event loop, Kafka's replica fetcher, NATS's JetStream stream store, etcd's MVCC store.
 5. **Reading an unfamiliar codebase** — the method applied under time pressure to a system not covered in the curriculum; producing the written analysis.
 6. **Grand checkpoints** — multi-domain incidents drawn from all stages (for example the p99 incident at 100k req/s across gateway, cache, database, and queue), with evidence packs and rubrics.
@@ -36,9 +41,21 @@ This module practices those skills deliberately, integrates everything into cros
 8. **Graduation review** — the seven assessments, the portfolio check, and the knowledge-map audit.
 9. **Beyond** — a curated reading list (papers, books, engineering blogs, source trees), a practice cadence, and how to keep the knowledge map alive.
 
+## Experiments
+
+The labs are in `projects/labs/23-expert-practice` and need no server:
+
+| Lab | Chapter | Answers |
+|---|---|---|
+| `togetherlab` | 1 | which files of a repository really change together, and where does the work happen? |
+| `reviewlab` | 2 | are the ten findings in the three pull requests true? |
+| `cardlab` | 3 | in which order of events does the design with the gift cards fail? |
+
+They count, test or try everything, and don't measure time, so the computer doesn't matter.
+
 ## Projects
 
-No new code. Deliverables are reviews, analyses, ADRs, incident write-ups, and the graduation artifacts.
+No new project. Deliverables are reviews, analyses, ADRs, incident write-ups, and the graduation artifacts.
 
 ## Interview perspective
 
