@@ -9,5 +9,6 @@ local wait = full - size * per - now
 if wait > 0 then
   return math.ceil(wait / 1000)
 end
-redis.call('SET', KEYS[1], string.format('%.0f', full), 'PX', math.ceil((full - now) / 1000))
+local ttl = math.ceil((full - now) / 1000)
+redis.call('SET', KEYS[1], string.format('%.0f', full), 'PX', ttl)
 return 0

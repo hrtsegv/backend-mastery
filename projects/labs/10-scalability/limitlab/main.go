@@ -82,6 +82,7 @@ func exchange(every float64) func(*sim.Sim, *int) limiter {
 		type local struct {
 			view *bucket // its opinion of the common bucket
 			used float64 // not reported yet
+			busy bool    // has seen the customer since the last exchange
 		}
 		center := newBucket(limit, burst)
 		in := make([]*local, instances)
@@ -89,9 +90,12 @@ func exchange(every float64) func(*sim.Sim, *int) limiter {
 			in[i] = &local{view: newBucket(limit, burst)}
 			var sync func()
 			sync = func() {
-				if in[i].used > 0 {
+				// An instance that has refused everything has nothing to report. It asks
+				// nevertheless, or it would never learn that there are tokens again.
+				if in[i].busy {
 					*calls++
 				}
+				in[i].busy = false
 				center.fill(s.Now())
 				center.tokens -= in[i].used // may become negative: a debt
 				in[i].used = 0
@@ -102,6 +106,7 @@ func exchange(every float64) func(*sim.Sim, *int) limiter {
 			s.After(every*float64(i+1)/instances, sync)
 		}
 		return func(i int, answer func(bool)) {
+			in[i].busy = true
 			ok := in[i].view.take(s.Now(), 1) == 1
 			if ok {
 				in[i].used++

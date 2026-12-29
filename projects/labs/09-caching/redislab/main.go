@@ -22,7 +22,7 @@ var (
 )
 
 // readers runs 8 clients that each want to send a GET every millisecond, while
-// other is repeated four times a second by another client. The time of a GET is
+// another client repeats other, with a pause of 250 ms in between. The time of a GET is
 // counted from the moment at which it should have been sent. Otherwise a client
 // that is stuck would send nothing, and the stall would count as one slow request.
 //
@@ -101,7 +101,7 @@ func main() {
 	}
 
 	fmt.Printf("  %-44s %10s | %-29s | %s\n", "", "it takes", "GETs of 8 other clients:", "control:")
-	fmt.Printf("  %-44s %10s | %9s %9s %9s | %8s\n", "running at the same time, 4 times a second", "", "p50", "p99", "slowest", "no Redis")
+	fmt.Printf("  %-44s %10s | %9s %9s %9s | %8s\n", "running at the same time, 250 ms apart", "", "p50", "p99", "slowest", "no Redis")
 	readers("nothing", nil)
 	readers("KEYS user:* (1 million keys, no match)", func() { check(rdb.Keys(ctx, "user:*").Err()) })
 	readers("the same search with SCAN, 1,000 per step", func() {

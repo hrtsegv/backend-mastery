@@ -9,7 +9,7 @@ From `projects/labs/`:
 
 | Command | Chapter | Kind | Time |
 |---|---|---|---|
-| `go run ./11-distributed-foundations/unknownlab` | 1: seven failures, two error messages | **real connections** | 10 s |
+| `go run ./11-distributed-foundations/unknownlab` | 1: six failures, three errors, and what a repetition hides | **real connections** | 10 s |
 | `go run ./11-distributed-foundations/detectlab` | 2 and 7: timeouts and phi in four environments | simulation | 3 s |
 | `go run ./11-distributed-foundations/clocklab` | 3: this machine's clock, wrong order, HLC, commit wait | part 1 **measured**, Linux | 1 s |
 | `go run ./11-distributed-foundations/orderlab` | 4: Lamport, vectors, several versions of a value | simulation | 2 s |
@@ -23,7 +23,7 @@ From `projects/labs/`:
 
 ```bash
 go vet ./11-distributed-foundations/...
-go test -race ./11-distributed-foundations/...   # vectors against the real causality, HLC promises
+go test -race ./11-distributed-foundations/...   # vectors, HLC, a refused repetition
 ```
 
 `keylab` uses the PostgreSQL of [Module 08](../08-databases/README.md). It creates the

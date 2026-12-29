@@ -9,7 +9,7 @@ From `projects/labs/`:
 
 | Command | Chapter | Kind | Time |
 |---|---|---|---|
-| `go run ./12-replication-and-consistency/copieslab` | 1: throughput, availability, durability of copies | calculation | 3 s |
+| `go run ./12-replication-and-consistency/copieslab` | 1: throughput, availability, durability of copies | calculation | 1 s |
 | `go run ./12-replication-and-consistency/failoverlab` | 2: 2,000 failovers, four ways to confirm a write | simulation | 5 s |
 | `go run ./12-replication-and-consistency/sessionlab` | 3: five ways to choose a replica | simulation | 1 s |
 | `go run ./12-replication-and-consistency/modellab` | 4: which model allows which history | all orders | 1 s |
@@ -38,8 +38,10 @@ go run ./12-replication-and-consistency/forklab
 (cd 08-databases && docker compose down)
 ```
 
-Both change `synchronous_standby_names` on the primary and reset it at the end. If you stop
-them with Ctrl-C, commits may hang afterwards, because the setting is still there:
+If the replica was off while other labs were running, both first wait until it has caught
+up. That can take a minute. They change `synchronous_standby_names` on the primary and reset
+it at the end, also after an error or Ctrl-C. Only after a `kill -9`, the setting is still
+there, and then commits hang:
 
 ```bash
 docker exec bem-pg-primary-1 psql -U postgres -d lab -c "SET synchronous_commit = local" \

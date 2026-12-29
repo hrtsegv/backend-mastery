@@ -1,6 +1,6 @@
-// Command unknownlab breaks one HTTP call in seven places. It compares what the client
-// learns with what the server did, and shows which requests net/http repeats by itself.
-// Real connections on localhost.
+// Command unknownlab breaks one HTTP call in six places. It compares what the client
+// learns with what the server did, and shows which requests net/http repeats by itself,
+// and what a repetition hides. Real connections on localhost.
 //
 //	go run ./11-distributed-foundations/unknownlab      # about 10 s, no server needed
 package main
@@ -13,6 +13,7 @@ import (
 	"net"
 	"net/http"
 	"net/http/httptest"
+	"net/http/httptrace"
 	"strings"
 	"sync/atomic"
 	"syscall"
@@ -100,12 +101,12 @@ const (
 	unknown outcome = "unknown"
 )
 
-// outcomeOf is careful: whatever it can't prove is unknown.
-func outcomeOf(resp *http.Response, err error) outcome {
+// outcomeOf is careful: whatever it can't prove is unknown. It doesn't look at the error,
+// because client.Do may have repeated the request and returns only the last one.
+func outcomeOf(resp *http.Response, err error, sent bool) outcome {
 	if err != nil {
-		var op *net.OpError
-		if errors.As(err, &op) && op.Op == "dial" {
-			return notDone // there was no connection, so no request
+		if !sent {
+			return notDone // no server can have seen the request
 		}
 		return unknown
 	}
@@ -118,6 +119,13 @@ func outcomeOf(resp *http.Response, err error) outcome {
 	return unknown // 500, 502, 504: somebody on the way has failed, at any point
 }
 
+// watch sets sent as soon as any attempt of a request has written its headers.
+func watch(ctx context.Context, sent *atomic.Bool) context.Context {
+	return httptrace.WithClientTrace(ctx, &httptrace.ClientTrace{
+		WroteHeaders: func() { sent.Store(true) },
+	})
+}
+
 func main() {
 	p := &payments{}
 	server := httptest.NewServer(p)
@@ -127,7 +135,7 @@ func main() {
 	closed, stopClosed := blackHole()
 	stopClosed() // now nobody listens at this address
 
-	fmt.Printf("1. One payment, a client that waits for %v, seven places to fail\n", patience)
+	fmt.Printf("1. One payment, a client that waits for %v, six places to fail\n", patience)
 	fmt.Printf("   %-40s %-26s %-11s %8s %8s\n", "what really happened", "what the client sees", "conclusion", "charged", "later")
 	for _, c := range []struct{ name, url, fault string }{
 		{"everything works", server.URL, ""},
@@ -141,10 +149,11 @@ func main() {
 		p.charged.Store(0)
 		client := &http.Client{Transport: &http.Transport{}}
 		ctx, cancel := context.WithTimeout(context.Background(), patience)
-		req, _ := http.NewRequestWithContext(ctx, "POST", c.url, strings.NewReader("amount=100"))
+		var sent atomic.Bool
+		req, _ := http.NewRequestWithContext(watch(ctx, &sent), "POST", c.url, strings.NewReader("amount=100"))
 		req.Header.Set("Fault", c.fault)
 		resp, err := client.Do(req)
-		conclusion := outcomeOf(resp, err)
+		conclusion := outcomeOf(resp, err, sent.Load())
 		if err == nil {
 			_ = resp.Body.Close()
 		}
@@ -184,4 +193,46 @@ func main() {
 		fmt.Printf("   %-42s %-28s %16d\n", c.name, classify(err), p.charged.Load())
 		client.CloseIdleConnections()
 	}
+
+	fmt.Println("\n3. The same, but the whole server is gone afterwards. The error belongs to the repetition.")
+	fmt.Printf("   %-42s %-28s %-11s %8s\n", "request, on a connection that was used before", "what the client sees", "conclusion", "executed")
+	for _, c := range []struct {
+		name, method, key string
+	}{
+		{"GET", "GET", ""}, {"POST", "POST", ""}, {"POST with an Idempotency-Key header", "POST", "order-17"},
+	} {
+		addr, executed := dyingServer()
+		client := &http.Client{Transport: &http.Transport{}}
+		if resp, err := client.Get(addr + "/open"); err == nil { // open the connection
+			_ = resp.Body.Close()
+		}
+		var sent atomic.Bool
+		req, _ := http.NewRequestWithContext(watch(context.Background(), &sent), c.method, addr, nil)
+		if c.key != "" {
+			req.Header.Set("Idempotency-Key", c.key)
+		}
+		resp, err := client.Do(req)
+		fmt.Printf("   %-42s %-28s %-11s %8d\n", c.name, classify(err), outcomeOf(resp, err, sent.Load()), executed.Load())
+		client.CloseIdleConnections()
+	}
+}
+
+// dyingServer does the work of one request, and then it dies: first nobody listens any
+// more, then the connection breaks. Its address stays free for the rest of the lab.
+func dyingServer() (url string, executed *atomic.Int64) {
+	executed = new(atomic.Int64)
+	l, err := net.Listen("tcp", "127.0.0.1:0")
+	if err != nil {
+		panic(err)
+	}
+	server := &http.Server{Handler: http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path == "/open" {
+			return
+		}
+		executed.Add(1)
+		_ = l.Close()
+		hangUp(w)
+	})}
+	go func() { _ = server.Serve(l) }()
+	return "http://" + l.Addr().String(), executed
 }

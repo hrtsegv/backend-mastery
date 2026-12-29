@@ -2,7 +2,8 @@
 // PostgreSQL with a streaming replica, and Porcupine decides whether the history could
 // come from a single copy.
 //
-// It changes synchronous_standby_names on the primary of Module 08 and resets it at the end.
+// It changes synchronous_standby_names on the primary of Module 08 and resets it at the
+// end, also after an error or Ctrl-C.
 //
 //	go run ./12-replication-and-consistency/jepsenlab      # 45 s, needs primary and replica
 package main
@@ -10,12 +11,12 @@ package main
 import (
 	"context"
 	"fmt"
-	"log"
 	"math/rand/v2"
 	"slices"
 	"sync"
 	"time"
 
+	"backend-mastery/labs/12-replication-and-consistency/internal/pgpair"
 	"backend-mastery/labs/12-replication-and-consistency/internal/register"
 
 	"github.com/anishathalye/porcupine"
@@ -23,8 +24,8 @@ import (
 )
 
 const (
-	primary = "postgres://postgres:lab@127.0.0.1:55432/lab"
-	replica = "postgres://postgres:lab@127.0.0.1:55433/lab"
+	primary = pgpair.Primary
+	replica = pgpair.Replica
 	clients = 8
 	keys    = 250
 	each    = 8 // operations per client and key
@@ -47,16 +48,17 @@ var setups = []setup{
 
 func main() {
 	ctx := context.Background()
-	admin := connect(ctx, primary)
+	pgpair.Begin(ctx)
+	admin := pgpair.Connect(ctx, primary)
 	defer admin.Close(ctx)
-	exec(ctx, admin, "DROP TABLE IF EXISTS jepsenlab")
-	exec(ctx, admin, "CREATE TABLE jepsenlab (k int PRIMARY KEY, v int NOT NULL)")
-	defer exec(ctx, admin, "DROP TABLE jepsenlab")
-	synchronous(ctx, admin, "*")
-	defer synchronous(ctx, admin, "")
+	pgpair.Exec(ctx, admin, "DROP TABLE IF EXISTS jepsenlab")
+	pgpair.Exec(ctx, admin, "CREATE TABLE jepsenlab (k int PRIMARY KEY, v int NOT NULL)")
+	defer pgpair.Exec(ctx, admin, "DROP TABLE jepsenlab")
+	pgpair.WaitFor(ctx, "*")
+	defer pgpair.WaitFor(ctx, "")
 
-	exec(ctx, admin, "CREATE TABLE IF NOT EXISTS jepsenlab_load (id bigint GENERATED ALWAYS AS IDENTITY, pad text)")
-	defer exec(ctx, admin, "DROP TABLE jepsenlab_load")
+	pgpair.Exec(ctx, admin, "CREATE TABLE IF NOT EXISTS jepsenlab_load (id bigint GENERATED ALWAYS AS IDENTITY, pad text)")
+	defer pgpair.Exec(ctx, admin, "DROP TABLE jepsenlab_load")
 	stop := load(ctx)
 	defer stop()
 
@@ -64,7 +66,7 @@ func main() {
 	fmt.Printf("%-62s %14s %12s %12s\n", "", "impossible for", "write p50", "read p50")
 	fmt.Printf("%-62s %14s %12s %12s\n", "", "one copy", "", "")
 	for i, s := range setups {
-		exec(ctx, admin, "INSERT INTO jepsenlab SELECT g, 0 FROM generate_series($1::int, $2::int) g", i*keys, (i+1)*keys-1)
+		pgpair.Exec(ctx, admin, "INSERT INTO jepsenlab SELECT g, 0 FROM generate_series($1::int, $2::int) g", i*keys, (i+1)*keys-1)
 		time.Sleep(time.Second) // the replica has to see the new rows
 		ops := s.run(ctx, i*keys)
 		bad := 0
@@ -96,12 +98,12 @@ func (s setup) run(ctx context.Context, first int) (all []porcupine.Operation) {
 	start := time.Now()
 	for c := range clients {
 		wg.Go(func() {
-			w := connect(ctx, primary)
+			w := pgpair.Connect(ctx, primary)
 			defer w.Close(ctx)
-			exec(ctx, w, "SET synchronous_commit = "+s.commit)
+			pgpair.Exec(ctx, w, "SET synchronous_commit = "+s.commit)
 			var readers []*pgx.Conn
 			for _, url := range s.where {
-				r := connect(ctx, url)
+				r := pgpair.Connect(ctx, url)
 				defer r.Close(ctx)
 				readers = append(readers, r)
 			}
@@ -113,15 +115,13 @@ func (s setup) run(ctx context.Context, first int) (all []porcupine.Operation) {
 					call := int64(time.Since(start))
 					if rand.IntN(5) == 0 {
 						v := c*each + n + 1
-						exec(ctx, w, "UPDATE jepsenlab SET v = $1 WHERE k = $2", v, first+k)
+						pgpair.Exec(ctx, w, "UPDATE jepsenlab SET v = $1 WHERE k = $2", v, first+k)
 						mine = append(mine, register.Write(c, k, v, call, int64(time.Since(start))))
 						continue
 					}
 					var v int
 					r := readers[n%len(readers)] // takes turns if there are two
-					if err := r.QueryRow(ctx, "SELECT v FROM jepsenlab WHERE k = $1", first+k).Scan(&v); err != nil {
-						log.Fatal(err)
-					}
+					pgpair.Check(r.QueryRow(ctx, "SELECT v FROM jepsenlab WHERE k = $1", first+k).Scan(&v))
 					mine = append(mine, register.Read(c, k, v, call, int64(time.Since(start))))
 				}
 			}
@@ -140,9 +140,9 @@ func load(ctx context.Context) (stop func()) {
 	var wg sync.WaitGroup
 	for range loaders {
 		wg.Go(func() {
-			c := connect(ctx, primary)
+			c := pgpair.Connect(ctx, primary)
 			defer c.Close(context.WithoutCancel(ctx))
-			exec(ctx, c, "SET synchronous_commit = local")
+			pgpair.Exec(ctx, c, "SET synchronous_commit = local")
 			for ctx.Err() == nil {
 				c.Exec(ctx, "INSERT INTO jepsenlab_load (pad) SELECT repeat('x', 200) FROM generate_series(1, 1000)")
 				time.Sleep(20 * time.Millisecond)
@@ -204,29 +204,4 @@ func median(ops []porcupine.Operation, write bool) time.Duration {
 	}
 	slices.Sort(d)
 	return d[len(d)/2].Round(10 * time.Microsecond)
-}
-
-// synchronous sets which replicas a commit waits for. An empty name resets it.
-func synchronous(ctx context.Context, c *pgx.Conn, names string) {
-	if names == "" {
-		exec(ctx, c, "ALTER SYSTEM RESET synchronous_standby_names")
-	} else {
-		exec(ctx, c, "ALTER SYSTEM SET synchronous_standby_names = '"+names+"'")
-	}
-	exec(ctx, c, "SELECT pg_reload_conf()")
-	time.Sleep(500 * time.Millisecond)
-}
-
-func connect(ctx context.Context, url string) *pgx.Conn {
-	c, err := pgx.Connect(ctx, url)
-	if err != nil {
-		log.Fatal(err)
-	}
-	return c
-}
-
-func exec(ctx context.Context, c *pgx.Conn, sql string, args ...any) {
-	if _, err := c.Exec(ctx, sql, args...); err != nil {
-		log.Fatal(err)
-	}
 }

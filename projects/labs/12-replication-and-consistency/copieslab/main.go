@@ -1,13 +1,12 @@
 // Command copieslab calculates what more copies buy: reads, availability, durability.
 // And it shows where the calculation stops being true.
 //
-//	go run ./12-replication-and-consistency/copieslab      # 2 s, no server needed
+//	go run ./12-replication-and-consistency/copieslab      # 1 s, no server needed
 package main
 
 import (
 	"fmt"
 	"math"
-	"math/rand/v2"
 )
 
 func main() {
@@ -39,14 +38,13 @@ func main() {
 	fmt.Printf("three       %.1e\n", 6*fail*fail*fail/repair/repair)
 
 	fmt.Println("\n4. 1,002 servers, 3 copies, 10,000 blocks per server. A power failure destroys 10 servers")
-	r := rand.New(rand.NewPCG(12, 1))
 	for _, random := range []bool{true, false} {
-		events, blocks := powerFailures(r, random)
+		events, blocks := powerFailures(random)
 		name := "servers in fixed groups of three"
 		if random {
 			name = "each block on three random servers"
 		}
-		fmt.Printf("%-36s something is lost in %6.2f%% of the failures, on average %.1f blocks per failure\n", name, events*100, blocks)
+		fmt.Printf("%-36s something is lost in %7.3f%% of the failures, on average %.1f blocks per failure\n", name, events*100, blocks)
 	}
 }
 
@@ -63,35 +61,15 @@ func atLeast(n, k int, up float64) (p float64) {
 }
 
 // powerFailures returns the share of failures that lose at least one block, and the mean
-// number of lost blocks.
-func powerFailures(r *rand.Rand, random bool) (events, blocks float64) {
-	const servers, perServer, down, trials = 1002, 10_000, 10, 200_000
-	const total = servers * perServer / 3
-	// All three copies of a random block are among the 10 dead servers with probability p.
-	p := float64(down*(down-1)*(down-2)) / (servers * (servers - 1) * (servers - 2))
-	for range trials {
-		lost := 0
-		if random {
-			lost = poisson(r, total*p)
-		} else {
-			dead := map[int]int{} // group -> dead servers
-			for _, s := range r.Perm(servers)[:down] {
-				if dead[s/3]++; dead[s/3] == 3 {
-					lost += perServer
-				}
-			}
-		}
-		if lost > 0 {
-			events++
-		}
-		blocks += float64(lost)
+// number of lost blocks. Three given servers are all among the dead ones with the
+// probability p.
+func powerFailures(random bool) (events, blocks float64) {
+	const servers, perServer, down = 1002, 10_000, 10
+	const p = float64(down*(down-1)*(down-2)) / (servers * (servers - 1) * (servers - 2))
+	if random { // every block has its own trio: many blocks, each with a small chance
+		blocks = servers * perServer / 3 * p
+		return 1 - math.Exp(-blocks), blocks
 	}
-	return events / trials, blocks / trials
-}
-
-func poisson(r *rand.Rand, mean float64) (n int) {
-	for t := r.ExpFloat64(); t < mean; t += r.ExpFloat64() {
-		n++
-	}
-	return n
+	groups := servers / 3 * p // two complete groups at once are one case in 100 million
+	return groups, groups * perServer
 }
