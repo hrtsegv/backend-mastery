@@ -118,7 +118,11 @@ There is a price: one more hop, one more kind of process, and a relay that is cu
 
 The last line of the table was a surprise. The origin is back in milliseconds, and all 10,000 clients try to connect at once. In most of our runs, all were back after two to three seconds. In a third of them, it took **15**.
 
-Go's listener has a queue for 4,096 connections that have been established but not yet accepted (`net.core.somaxconn`). In this moment it overflowed several hundred times. Linux then drops the *last* message of the handshake. The client doesn't know that, so for it the connection exists. The server has never heard of it. The client waits for data that will never come.
+The trap is the *old* process. While it dies, its listener stays open for a moment, and the first clients that notice the restart reconnect to exactly this one. Nobody accepts them any more, so they fill the queue for connections that are established but not yet accepted, 4,096 places here (`net.core.somaxconn`). Then it overflows, several hundred times. Linux drops new requests, and the clients repeat them after a second. That explains the two to three seconds. If a handshake is already halfway through, Linux drops its *last* message. The client doesn't know that, so for it the connection exists.
+
+As long as the listener lives, this is harmless: after a second, its kernel repeats its own part of the handshake, and the connection is completed. But this listener disappears a few milliseconds later, together with all handshakes that weren't finished. The new process has never heard of them. The client waits for data that will never come.
+
+(The old process leaves a trace in the output of the lab: 14,097 reconnects for 10,000 watchers. 4,097 of them were in its queue when it disappeared, one more than the limit, and had to try again.)
 
 What saves these clients is the TCP keep-alive, which Go sends after 15 seconds of silence. As a test, we switched it off: two of three runs had not finished after more than a minute.
 

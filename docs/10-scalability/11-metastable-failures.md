@@ -162,7 +162,7 @@ The same way of thinking works before the incident. Take the numbers of your sys
 | Largest customer, 5%, with 3,000 reads/s per partition | 2,025/s: fits into one | 20,250/s: seven times too much for one key | needs a cell of its own |
 | A deployment, 10% at a time | 8 instances | 76 at the same time, with 76 cold caches | one cell after the other |
 | Everything comes back at once | noticeable | takes the login down | must not be able to happen |
-| One in a million | once in 25 s | 2.5 times per second | normal operation |
+| One in a million | once in 25 s | once in 2.5 s | 4 times per second: normal operation |
 
 Two observations apply almost everywhere. **At 10×, the first limits are usually numbers:** connections, partitions, quotas. You can prepare for them. **At 100×, they are assumptions:** one database, one region, one list that everybody knows, one team. Up to there, you will rebuild the system anyway. That is why it is right not to build for 100× today, and wrong not to know where 10× breaks.
 

@@ -46,7 +46,8 @@ The unit matters as well. If one search costs as much as 200 lookups, then a lim
 A token bucket can be stored as a single number: the *moment at which it will be full again*. That makes the script short. (The method is known as GCRA.)
 
 ```lua
--- KEYS[1]: the customer. ARGV: microseconds per token, size of the bucket, tokens wanted.
+-- KEYS[1]: the customer.
+-- ARGV: microseconds per token, size of the bucket, tokens wanted.
 -- Returns 0 if allowed, otherwise the milliseconds until it is worth trying again.
 local t = redis.call('TIME')
 local now = tonumber(t[1]) * 1000000 + tonumber(t[2])
@@ -56,7 +57,8 @@ local wait = full - size * per - now
 if wait > 0 then
   return math.ceil(wait / 1000)
 end
-redis.call('SET', KEYS[1], string.format('%.0f', full), 'PX', math.ceil((full - now) / 1000))
+local ttl = math.ceil((full - now) / 1000)
+redis.call('SET', KEYS[1], string.format('%.0f', full), 'PX', ttl)
 return 0
 ```
 
@@ -76,8 +78,8 @@ One call to Redis for each request is simple. It also costs a round trip for eac
 |---|---:|---:|---:|---:|---:|
 | Each instance allows 1/50 | **688** | **80** | 1,050 | 1,000 | 0 |
 | Central bucket, asked each time | 900 | 900 | 1,089 | 1,000 | **10,020** |
-| Local count, exchanged every 100 ms | 900 | 899 | 1,148 | 1,009 | 82 |
-| Local count, exchanged every second | 900 | **627** | **7,785** | 1,013 | 12 |
+| Local count, exchanged every 100 ms | 900 | 899 | 1,148 | 1,009 | 502 |
+| Local count, exchanged every second | 900 | **627** | **7,785** | 1,013 | 52 |
 | Leases of up to 10 tokens | 899 | 900 | 1,088 | 1,000 | 1,587 |
 | Leases of up to 50 tokens | 885 | 900 | 1,089 | 1,000 | 1,591 |
 
@@ -85,7 +87,7 @@ One call to Redis for each request is simple. It also costs a round trip for eac
 
 **The central bucket is exact.** Its load is the load of the whole API, *including everything that is refused*. An attack with a million requests per second is an attack on your Redis. This was the third mistake in the flawed limiter. If Redis fails, it returns `false` for everybody.
 
-**Exchanging totals is nearly exact**, with 82 calls per second instead of 10,020. Each instance decides alone with the last known total plus its own requests, and reports ten times per second. The price is an error, and you can estimate it:
+**Exchanging totals is nearly exact**, with 502 calls per second instead of 10,020. Each instance decides alone with the last known total plus its own requests, and it reports ten times per second. So 50 instances make 500 calls for this customer, however many requests arrive. The price is an error, and you can estimate it:
 
 > possible excess ≈ requests that arrive during one interval
 
@@ -168,8 +170,9 @@ What's still missing is the number itself. [Module 20](../20-system-design/05-ra
 cd projects/labs
 go run ./10-scalability/limitlab     # less than 1 second, no server needed
 
+# 10 seconds, the script on a real Redis:
 (cd 09-caching && docker compose up -d --wait redis)
-go run ./10-scalability/limitlab -redis 127.0.0.1:56379   # 10 seconds, the script on a real Redis
+go run ./10-scalability/limitlab -redis 127.0.0.1:56379
 (cd 09-caching && docker compose down)
 ```
 
