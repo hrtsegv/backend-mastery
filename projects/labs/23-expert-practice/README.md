@@ -7,6 +7,7 @@ Run everything from `projects/labs`.
 | `go run ./23-expert-practice/togetherlab -repo <a git repository>` | 1 | 1 s, needs `git` and a clone |
 | `go test -v ./23-expert-practice/reviewlab/...` | 2 | 1 s |
 | `go run ./23-expert-practice/cardlab` | 3 | 1 s |
+| `go run ./23-expert-practice/rescuelab` | 5 | 40 s, needs PostgreSQL |
 
 Notes:
 
@@ -17,3 +18,12 @@ Notes:
   them. `RACE=1 go test -race -run Counter ./23-expert-practice/reviewlab/prices` has to fail.
 - `cardlab` tries all orders of a small world. The first rules in it are wrong on purpose, and it
   contains the solution to the design in Chapter 3.
+- `rescuelab` uses the real job queue River, v0.51.3, and kills a process of its own with SIGKILL.
+  `DATABASE_URL` names the database. **It deletes and recreates the schemas `rescuelab_*` there**, so
+  use a throwaway one:
+
+  ```bash
+  docker run -d --rm --name rescuelab-pg -e POSTGRES_PASSWORD=lab \
+    -p 127.0.0.1:55439:5432 postgres:18
+  export DATABASE_URL=postgres://postgres:lab@127.0.0.1:55439/postgres
+  ```

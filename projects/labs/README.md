@@ -98,7 +98,8 @@ environment:
 - [21 Production Engineering](21-production-engineering/README.md): releases, schema changes and new passwords under load; five labs use PostgreSQL or a small Kubernetes in Docker, the others need no server. `k3slab` starts a privileged container; its guide says what that means for your computer. `wronglab` contains the solutions to two parts of the checkpoint.
 - [22 Advanced Projects](22-advanced-projects/README.md): what the steps of a metrics database cost, all orders of moving data to the disk, what a question means, two stores with outages, broken connections and what may be repeated, the order of checks under attack, shapes of requests, what quiet customers cost, and for the capstone: a majority against a list, one `Sync` for many files, bookmarks that move back, a takeover, all orders of replication in a small world, the memory for repetitions, a reader of old data, rules for a new format, and relays that die or run twice. Only `relaylab -pg` needs Docker; `headlab`, `crowdlab` and `cachelab` need Linux, `headlab` and `epochlab` 4 GB of memory, `filelab`, `takeoverlab` and `cachelab` a real disk.
 - [23 Expert Practice](23-expert-practice/README.md): which files of a repository change together, three
-  flawed pull requests with proofs, and a flawed design in all orders
+  flawed pull requests with proofs, a flawed design in all
+  orders, and a real job queue whose worker gets killed
 
 The simulator of Modules 10 to 14 and 17 is in `internal/sim`. `internal/pg` starts PostgreSQL for
 Modules 18, 19 and 21.
