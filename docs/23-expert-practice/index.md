@@ -32,10 +32,13 @@ This module practices those skills deliberately, integrates everything into cros
 
 One question runs through all three: **what isn't on the page?** The files that change together, the caller outside the diff, the day of the switch.
 
-## Planned: Parts 2 and 3
+## Part 2: reading other people's systems
 
-4. **Source-code expeditions: the index** — the expeditions from every module gathered with their questions and answers, plus new ones: the Go runtime's GC pacer, `net/http`'s HTTP/2 server, `grpc-go`'s load balancing, PostgreSQL's planner entry points, Redis's event loop, Kafka's replica fetcher, NATS's JetStream stream store, etcd's MVCC store.
-5. **Reading an unfamiliar codebase** — the method applied under time pressure to a system not covered in the curriculum; producing the written analysis.
+4. [At most 250 requests, and more were running](./04-source-expeditions.md) — source expeditions: the index of all expeditions in the book, sorted by five kinds of questions, and eight new ones with answers, from Go's garbage collector to etcd.
+5. [25 attempts allowed, and it gave up after one](./05-unfamiliar-codebase.md) — an unfamiliar codebase: a cold read in one day with a timetable, predictions from reading, their proof with the real library, and a written analysis.
+
+## Planned: Part 3
+
 6. **Grand checkpoints** — multi-domain incidents drawn from all stages (for example the p99 incident at 100k req/s across gateway, cache, database, and queue), with evidence packs and rubrics.
 7. **Interview synthesis** — the perspectives from every module gathered; drills for system design, debugging, concurrency, databases, networking, distributed systems, performance; what strong interviewers look for; the anti-patterns.
 8. **Graduation review** — the seven assessments, the portfolio check, and the knowledge-map audit.
@@ -43,15 +46,16 @@ One question runs through all three: **what isn't on the page?** The files that 
 
 ## Experiments
 
-The labs are in `projects/labs/23-expert-practice` and need no server:
+The labs are in `projects/labs/23-expert-practice`. Only `rescuelab` needs a server, PostgreSQL:
 
 | Lab | Chapter | Answers |
 |---|---|---|
 | `togetherlab` | 1 | which files of a repository really change together, and where does the work happen? |
 | `reviewlab` | 2 | are the ten findings in the three pull requests true? |
 | `cardlab` | 3 | in which order of events does the design with the gift cards fail? |
+| `rescuelab` | 5 | what does the job queue River do when a worker dies, or is only slow? |
 
-They count, test or try everything, and don't measure time, so the computer doesn't matter.
+The first three count, test or try everything, and don't measure time, so the computer doesn't matter. `rescuelab` waits for real time limits: Linux 6.8, Go 1.26.6, PostgreSQL 18.7, River v0.51.3.
 
 ## Projects
 

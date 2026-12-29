@@ -2,7 +2,7 @@
 
 The authoring-side tracker: which modules exist, in what state, and what comes next. Update at the end of every session. The learner-side tracker is `docs/00-orientation/08-knowledge-map.md`.
 
-**Last updated:** 2026-12-29 · **Iteration:** 23, part 1 (Module 23: judgment, code review, design review)
+**Last updated:** 2026-12-29 · **Iteration:** 23, part 2 (Module 23: source expeditions, an unfamiliar codebase)
 
 ## Status values
 
@@ -41,7 +41,7 @@ The authoring-side tracker: which modules exist, in what state, and what comes n
 | 20 | System Design | draft | 23 + checkpoint | no new project; designs go into the learner's `notes/`, Chapters 11 and 21 are the designs of P4.1 and P4.2; 25 labs in `projects/labs/20-system-design`, 16 of them simulations or calculations | yes | Written in three parts; self-review run 2026-12-27; Parts 1 and 2 measured on battery with a warm processor, `gatelab`, `eightlab` and `roomlab -pg` on mains power; promote to *reviewed* once the learner has worked through it |
 | 21 | Production Engineering | draft | 11 + project page + checkpoint | deployment pass specified (no number, no scaffold) for P2.1 and P3.1; 12 labs in `projects/labs/21-production-engineering`, 4 of them simulations or calculations | yes | Self-review run 2026-12-27; measured on battery, with PostgreSQL 18.7 and k3s 1.37.4 in Docker for `miglab`, `undolab`, `rotatelab`, `wronglab` and `k3slab`; promote to *reviewed* once the learner has worked through it |
 | 22 | Advanced Projects & Capstone | draft | 1 chapter + 22 project pages + checkpoint | P4.1, P4.2 and P4.3 specified; `projects/metricsdb/dbtest`, `projects/gateway/gatetest`, `projects/sluice/sluicesim` and `projects/sluice/sluicereal` (real processes) are finished test benches; 17 labs in `projects/labs/22-advanced-projects` | yes, the defense | Written in four parts; self-review run 2026-12-29; parts 1, 2 and 4 measured on battery with a warm processor, part 3 on mains power; promote to *reviewed* once the learner has worked through it |
-| 23 | Expert Practice | drafting | 3/9 | no project; 3 labs in `projects/labs/23-expert-practice` | graduation | Part 1 written 2026-12-29 |
+| 23 | Expert Practice | drafting | 5/9 | no project; 4 labs in `projects/labs/23-expert-practice` | graduation | Parts 1 and 2 written 2026-12-29 |
 
 Chapter counts are the tentative counts from each module's landing page; they change as modules are written.
 
@@ -59,7 +59,7 @@ Chapter counts are the tentative counts from each module's landing page; they ch
 
 ## Next up
 
-1. **Module 23, part 2**: Chapters 4 and 5 (the index of source expeditions with new ones, reading an unfamiliar codebase). **Part 3**: Chapters 6 to 9 (incidents across several domains, interview synthesis, graduation review, beyond). The seventh assessment needs a pull request of several hundred lines and a design document that are *not* those of 23/02 and 23/03. Do not start until the learner requests it.
+1. **Module 23, part 3**: Chapters 6 to 9 (incidents across several domains, interview synthesis, graduation review, beyond). The seventh assessment needs a pull request of several hundred lines and a design document that are *not* those of 23/02 and 23/03. The first assessment must not use River (dissected in 23/05). Do not start until the learner requests it.
 2. Its graduation review and the defense in [22/24](../docs/22-advanced-projects/24-sluice-defense.md) both lead to [Graduation](../docs/00-orientation/06-graduation.md): don't repeat the questions.
 3. **The grand checkpoints of Stages 3 to 6 come last**, after Module 23. The learner decided this on 2026-12-26: first the whole book. Their themes are fixed in [Milestones](../docs/00-orientation/04-milestones.md), and those of Stages 1 and 2 show the form: one incident, recorded evidence, a lab that reproduces it. Module 14's checkpoint uses payments and a rebalancing storm as well, so the causes in Stage 4 must be different.
 4. Learner review of Modules 01–22 and of the two grand checkpoints (work through them; record weak areas in the knowledge map); promote their status to *reviewed*. Implement P2.2 before P2.3, and P1.6 and P1.3 before P2.5; P2.4 is recommended/optional.
@@ -73,6 +73,12 @@ Chapter counts are the tentative counts from each module's landing page; they ch
 Short entries; git history has the details.
 
 Iterations 9 to 14 and the two grand checkpoints were written without commits, at the learner's request, and committed together on 2026-12-26, grouped by module. A commit in the middle of this series can therefore contain links to pages that only follow later.
+
+- **2026-12-29 · Iteration 23, part 2.** Chapters 4 and 5. Chapter 4 indexes the expeditions of all modules by five kinds of questions and adds eight new ones with answers (Go's HTTP/2 server and GC pacer, grpc-go, PostgreSQL's planner, Redis, Kafka, JetStream, etcd), each read at a pinned version. Chapter 5 is a complete cold read of River v0.51.3, a job queue on PostgreSQL. Its predictions are proven by `rescuelab`, which uses the real library and SIGKILL. The labs module has River as a new dependency.
+
+  Findings that shaped the text: River doesn't detect a death, only jobs that are old; a leader that doesn't know a job's kind discards it on attempt 1 of 25 (documented in a comment on another setting); a worker's report checks the state and not the attempt, so a late one can complete a running attempt or start another in parallel; PostgreSQL's border between index and whole table moved from 1% to 56% of the rows with `random_page_cost` from 4 to 1.1.
+
+  Checked: site build and typecheck without warnings; the three changed pages measured for cut-off tables and code (closed solutions not); gofmt, vet, tidy, and the module's tests under the race detector; `rescuelab` run three times with the same outcomes, its suggested changes tried; external links answer. Limits: of the eight new answers, only PostgreSQL's was also proven by running it, the others come from reading; the older expeditions are linked and weren't answered or checked again; nobody who works on River has read the analysis.
 
 - **2026-12-29 · Iteration 23, part 1.** The first three chapters of the last module: engineering judgment, code review, design review. The thread is what isn't on the page. All three open with true events (Segment's 140 services, Debian's two lines in OpenSSL in 2006, TSB's migration in 2018), read in the primary sources. Added `projects/labs/23-expert-practice` with `togetherlab` (reads any git history), `reviewlab` (three pull requests, ten planted bugs, each with a proof) and `cardlab` (a flawed design in all orders).
 

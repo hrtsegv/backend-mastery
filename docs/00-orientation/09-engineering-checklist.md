@@ -500,6 +500,9 @@ This list grows. Each module adds the questions it teaches you to ask (marked wi
 - Which sentence does the whole design depend on? What happens if it's false? *(23)*
 - If we switch back: what happens to the data written in between, and until which day is it possible? *(21, 23)*
 - Is this confirmation a fact or an intention? How do we know? *(23)*
+- Which number is compared with this limit, and when exactly does it go down again? *(23)*
+- What does this library do if our process is killed right now? Have we read it, or tried it? *(23)*
+- Which jobs were given up before their attempts were used, and who sees that? *(14, 23)*
 - The error budget is empty: what do we work on now, and who may sign an exception? *(17)*
 
 ---

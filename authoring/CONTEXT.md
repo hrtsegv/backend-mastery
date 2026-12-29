@@ -41,7 +41,7 @@ components; it is a proposal, not an existing service.
 ## State at exploration
 
 Orientation is reviewed. Modules 01–22 are fully drafted with checkpoints and
-self-review notes, awaiting learner review; of Module 23, part 1 (Chapters 1 to 3) is written. The grand checkpoints of [Stage 1](../docs/03-networking/19-grand-checkpoint-stage-1.md)
+self-review notes, awaiting learner review; of Module 23, parts 1 and 2 (Chapters 1 to 5) are written. The grand checkpoints of [Stage 1](../docs/03-networking/19-grand-checkpoint-stage-1.md)
 and [Stage 2](../docs/06-go-production/17-grand-checkpoint-stage-2.md) are drafted. The learner
 wants those of Stages 3 to 6 only after Module 23. The graduation assessments are defined.
 Use STATUS for subsequent changes.
@@ -73,7 +73,7 @@ Use STATUS for subsequent changes.
 | [22 Advanced Projects](../docs/22-advanced-projects/07-project-api-gateway.md), part 2 | P4.2 API gateway: specification, forwarding, identity and limits, new tables, operation. Test bench: `projects/gateway/gatetest` (finished; `gateway_test.go` in it is a spoiler, `simple_test.go` isn't). Labs `oncelab`, `doorlab`, `shapelab`, `crowdlab`. |
 | [22 Advanced Projects](../docs/22-advanced-projects/12-project-sluice.md), part 3 | P4.3 capstone `sluice`, phases 0 to 5: specification with six numbers, decisions, log, consumers, controllers, replication, delivery. Test bench: `projects/sluice/sluicesim` (finished; `log_test.go`, `cluster_test.go` and `broker_test.go` in it are spoilers, `simple_test.go` isn't). It doesn't find two planted errors on purpose (`TestRareErrors`); `epochlab` does. Labs `listlab`, `filelab`, `polllab`, `takeoverlab`, `epochlab`, `rememberlab`. |
 | [22 Advanced Projects](../docs/22-advanced-projects/19-sluice-performance.md), part 4 | `sluice`, phases 6 to 10: performance, chaos, security and operation, upgrades, the application, looking back and the defense (the module's checkpoint). Second test bench: `projects/sluice/sluicereal` starts brokers as real processes (Linux; load, history, accidents, power failure by cutting files back). The reference broker runs in it (`server_test.go`, `journal_test.go` and `identity_test.go` are spoilers, too), started with `go test ./sluicesim -run TestReal… -real`. Labs `cachelab`, `versionlab`, `relaylab` (`-pg` needs Docker). |
-| [23 Expert Practice](../docs/23-expert-practice/index.md), part 1 | Judgment, code review, design review. Labs: `projects/labs/23-expert-practice`; `reviewlab` is flawed on purpose, and its `TestProof…` tests pass because of that |
+| [23 Expert Practice](../docs/23-expert-practice/index.md), parts 1 and 2 | Judgment, code review, design review, source expeditions, cold read. Labs: `projects/labs/23-expert-practice`; `reviewlab` is flawed on purpose, and its `TestProof…` tests pass because of that; `rescuelab` needs PostgreSQL |
 
 Standalone modules currently contain just `README.md` and `go.mod`, except `projects/raft`, which
 also has the finished test bench `raftsim` (no Raft in it):
@@ -107,7 +107,7 @@ race-clean tests, and failure injection; small chapter labs have a different bar
 ## Next curriculum entry point
 
 When asked to continue authoring, STATUS points to
-[23 Expert Practice](../docs/23-expert-practice/index.md), the last module, from Chapter 4 on. Module 22 is complete;
+[23 Expert Practice](../docs/23-expert-practice/index.md), the last module, from Chapter 6 on. Module 22 is complete;
 its [last page](../docs/22-advanced-projects/24-sluice-defense.md) is the checkpoint and prepares
 the sixth assessment in [Graduation](../docs/00-orientation/06-graduation.md).
 
@@ -163,7 +163,7 @@ Read targeted prerequisites rather than all previous modules:
   rollback that deletes records, a view that sends old mails, LinkedIn's successor to Kafka, and
   Reddit's 314 minutes in March 2023 (22); Segment's 140 services, Debian's OpenSSL in 2006, TSB's
   migration in 2018, prices without waiting, refunds after a 503, pages for an order list, and gift
-  cards behind a cache (23); and those of Modules 15 and 16.
+  cards behind a cache, HTTP/2 rapid reset in Go, and an invoice job discarded by River (23); and those of Modules 15 and 16.
 
 ## Verification and environment pitfalls
 
