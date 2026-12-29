@@ -33,9 +33,20 @@ The first chapter belongs to all three systems. The others are the project: read
 
 One number runs through all of them: **how late a sample may be**. It decides how long agents keep things, when a block can be written, how much memory a store needs, and how long it's away after a crash. Look for it.
 
-## Planned: Parts 2 to 4
+## Part 2: an API gateway (P4.2)
 
-- **P4.2, the API gateway.** From the [case study in Module 20](../20-system-design/21-api-gateway.md) to a program: routing, authentication ([Module 19](../19-security/14-project-hardening-pass.md), whose requirements page is written for it), limits, circuit breakers, connections, load and chaos tests, and releases with the canary from the [deployment pass](../21-production-engineering/12-project-deployment-pass.md).
+7. [Project P4.2 · API gateway](./07-project-api-gateway.md) — the specification: one table, six decisions in a fixed order, what may be repeated, what the customer hears, and a finished test bench with services that die in the middle of an answer.
+8. [The gateway from the article fails at all eight levels](./08-gateway-forwarding.md) — forwarding: what Go's proxy does without telling you, the last moment of a connection, and an honest "maybe".
+9. [The rule was for the attacker, and it hit 600 employees](./09-gateway-limits.md) — identity and limits: the order of the checks under attack, and four limits that see the same request.
+10. [The new code was everywhere for two weeks, and it had never run](./10-gateway-changes.md) — new tables: once per request, shapes instead of a sample, and a table that kills.
+11. [Nobody asked for anything, and the gateway was at its limit](./11-gateway-in-operation.md) — in operation: quiet customers, stopping gently, the load test, "is it us?", and an exam with seven accidents.
+
+Here, too, one question runs through everything: **has a service seen this request?** You need the answer to repeat, to refuse, to stop, and to tell the customer the truth.
+
+The two projects don't need each other. If you'd like to have a program that runs in front of your other projects soon, begin with this one.
+
+## Planned: Parts 3 and 4
+
 - **The capstone `sluice`,** a distributed event streaming platform, in phases 0 to 10. The proposal is in [Capstone](../00-orientation/05-capstone.md).
 
 ## Experiments
@@ -48,8 +59,12 @@ The labs are in `projects/labs/22-advanced-projects` and need no server:
 | `cutlab` | 4 | which orders of the seven steps are safe, and how large is a piece? |
 | `windowlab` | 5 | what does a question say, and what really happened? |
 | `gaplab` | 6 | how long is nobody able to see the present? |
+| `oncelab` | 8 | when does a healthy connection fail, and which rule repeats what? |
+| `doorlab` | 9 | which order of the checks survives an attack? |
+| `shapelab` | 10 | what does a sample of a million requests miss? |
+| `crowdlab` | 11 | what does a customer cost who does nothing, and one who comes back? |
 
-**How it was measured:** Ryzen 7 5800U with 16 threads, 14 GB of memory, NVMe SSD, Ubuntu 24.04 with Linux 6.8, Go 1.26.6, on battery with a warm processor. `windowlab`, `gaplab` and the first part of `cutlab` simulate or count with fixed seeds, so you'll get the same numbers. For `headlab`, only the ratios carry over.
+**How it was measured:** Ryzen 7 5800U with 16 threads, 14 GB of memory, NVMe SSD, Ubuntu 24.04 with Linux 6.8, Go 1.26.6, on battery with a warm processor. `windowlab`, `gaplab` and the first part of `cutlab` simulate or count with fixed seeds, so you'll get the same numbers. The same is true for `shapelab` and the second part of `oncelab`. For `headlab`, `doorlab` and `crowdlab`, only the ratios carry over.
 
 ## Definition of done
 

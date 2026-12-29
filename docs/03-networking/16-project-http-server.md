@@ -51,7 +51,7 @@ The deeper purpose is the comparison at the end. After you have a working server
 - Add TLS and ALPN (Chapter 7) — and discover that advertising `h2` commits you to implementing it.
 - Add `Expect: 100-continue` handling and observe how it changes the request flow.
 - Add a `Server.Shutdown` that matches `net/http`'s semantics, including what to do with idle keep-alive connections versus in-flight requests.
-- Use it as the base for Module 22's P4.2 API gateway, where the connection and framing layer is the part that must be fast and correct.
+- Use it as the base for Module 22's [P4.2 API gateway](../22-advanced-projects/07-project-api-gateway.md), where the connection and framing layer is the part that must be fast and correct.
 
 ---
 

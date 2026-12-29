@@ -13,7 +13,7 @@ On June 8, at 9:47, a customer changed their settings. It was [a valid change](h
 The customer hadn't made a mistake. The bug was old by then. What turned a small thing into a big one was a property of the system: **one person's change reached the whole network within seconds.**
 
 :::note[Attempt first]
-Take 45 minutes and an empty [design sheet](./01-the-design-method.md#the-design-sheet). 40 teams have 1,200 routes for 1,000 customers. All requests come in through one gateway, 60,000 per second at the peak. It checks who's asking, limits them, and sends the request to the right service. Every team changes its own routes, without asking anybody, about 30 times a day all together. Design the gateway *and the way of a change*. If you've written the [page of requirements](../19-security/14-project-hardening-pass.md) in Module 19, take it. In Module 22, you'll build this one as project P4.2.
+Take 45 minutes and an empty [design sheet](./01-the-design-method.md#the-design-sheet). 40 teams have 1,200 routes for 1,000 customers. All requests come in through one gateway, 60,000 per second at the peak. It checks who's asking, limits them, and sends the request to the right service. Every team changes its own routes, without asking anybody, about 30 times a day all together. Design the gateway *and the way of a change*. If you've written the [page of requirements](../19-security/14-project-hardening-pass.md) in Module 19, take it. In Module 22, you'll build this one as [project P4.2](../22-advanced-projects/07-project-api-gateway.md).
 
 Predict as well: (a) How much time does the gateway add to a request if it isn't busy: 0.1, 1 or 10 ms? (b) What needs the most CPU time: finding one of 1,200 routes, checking the signature of a token, or writing a line into the log? (c) Teams make twelve wrong changes. How many of them could a strict check of the file find?
 :::
@@ -111,7 +111,7 @@ flowchart LR
 | Rejected | Because | What would change our mind |
 |---|---|---|
 | A gateway for each team | the token is checked in 40 ways, and one of them is wrong | teams that are companies of their own |
-| Write all of it ourselves | Envoy and NGINX forward better than we do. What's missing there is the way of a change | learning, as in P4.2 |
+| Write all of it ourselves | Envoy and NGINX forward better than we do. What's missing there is the way of a change | learning, as in [P4.2](../22-advanced-projects/07-project-api-gateway.md) |
 | Ask a database for each request | then the gateway is at most as available as the database | – |
 | The central team changes all routes | 30 tickets per day, and nobody there knows the services | three teams |
 
@@ -139,7 +139,7 @@ At **a hundredth**, 600 per second and three teams, take two machines with NGINX
 
 ## What breaks this design?
 
-- **Yesterday was a Tuesday.** The last day of the month isn't in the list, and neither is concert day. Keep a sample of the requests of the last 35 days. In the lab, a limit of 1,000 instead of 2,000 passes all four checks, because nobody needed more yesterday.
+- **Yesterday was a Tuesday.** The last day of the month isn't in the list, and neither is concert day. Keep a sample of the requests of the last 35 days. (A sample also misses small routes. [Module 22](../22-advanced-projects/10-gateway-changes.md#yesterdays-requests-but-which-ones) shows how many, and what to keep instead.) In the lab, a limit of 1,000 instead of 2,000 passes all four checks, because nobody needed more yesterday.
 - **The exception for team 12.** "Just this one header, just for us." Every exception is a field in the table that all teams could use, or it isn't made.
 - **Long connections.** A chat or a stream lives for hours. A new table only affects new requests, and a new version of the gateway cuts all of them ([Chapter 18](./18-chat.md)).
 - **Everybody repeats.** The app tries three times, the gateway three times, the service three times: 27 requests. Repeat in one place only ([Module 17](../17-reliability/04-timeouts-across-the-graph.md)).

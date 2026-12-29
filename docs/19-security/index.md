@@ -80,7 +80,7 @@ The measured numbers come from Go 1.26.6, PostgreSQL 18.7 and Node 24.21 on Ubun
 ## Projects
 
 - [**Hardening pass**](./14-project-hardening-pass.md): `flagsvc` (P2.1), `httpserver` (P1.2) and `jobqueue` (P2.7) get threat models, identities, permissions, a safe way out and an audit log. First you attack them, with predictions, and only then you repair them.
-- The page with requirements that you write at the end is the beginning for the gateway in [Module 22](../22-advanced-projects/index.md).
+- The page with requirements that you write at the end is the beginning for the gateway in [Module 22](../22-advanced-projects/07-project-api-gateway.md).
 
 ## Source expedition
 

@@ -46,7 +46,7 @@ notes/         private notes (git-ignored)
 ## Status
 
 Orientation is reviewed; Modules 01–21 are drafted with runnable labs and checkpoints,
-the first of Module 22's large projects is specified with a test bench,
+the first two of Module 22's large projects are specified with test benches,
 and Stages 1 and 2 with their grand checkpoints.
 Standalone projects are learner scaffolds. The grand checkpoints of Stages 3 to 6 follow
 after Module 23.

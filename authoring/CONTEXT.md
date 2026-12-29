@@ -41,7 +41,7 @@ components; it is a proposal, not an existing service.
 ## State at exploration
 
 Orientation is reviewed. Modules 01–21 are fully drafted with checkpoints and
-self-review notes, awaiting learner review; of Module 22, part 1 (documents and P4.1) is
+self-review notes, awaiting learner review; of Module 22, parts 1 and 2 (documents, P4.1, P4.2) are
 written, and Module 23 has a landing page only. The grand checkpoints of [Stage 1](../docs/03-networking/19-grand-checkpoint-stage-1.md)
 and [Stage 2](../docs/06-go-production/17-grand-checkpoint-stage-2.md) are drafted. The learner
 wants those of Stages 3 to 6 only after Module 23. The graduation assessments are defined.
@@ -71,6 +71,7 @@ Use STATUS for subsequent changes.
 | [20 System Design](../docs/20-system-design/index.md) | A method in twelve steps with a one-page design sheet, which questions are worth asking, building blocks with CPU time per operation, limits by contract, the bill at three sizes; case studies URL shortener, unique IDs, rate limiter, feature flags, service discovery, lock service (part 1), distributed cache, message log, metrics, logs, event processing, object storage, search (part 2), notifications, job scheduler, chat, booking, payments, API gateway (part 3); ten decisions with the number that flips each, the design interview. `projects/labs/20-system-design/` (`blocklab` needs Docker and Linux, `serieslab` Linux and 1 GB of disk, `gatelab` and `eightlab` Linux; `ranklab` searches the chapters of Modules 01 to 19; `roomlab` contains real data under CC BY 4.0; `eightlab` is the spoiler for the checkpoint, and the twelve problems of `drill` must stay unsolved). Chapters 11 and 21 are the designs of P4.1 and P4.2. |
 | [21 Production Engineering](../docs/21-production-engineering/index.md) | A readiness review that a program carries out, eight ways to bring out a version against six kinds of faults, canaries as arithmetic, eight changes with old and new versions at the same time, seven ways to move a column under load, configuration and flags as releases, stopping in a real Kubernetes, every way back at every moment, a new password and certificates, what an autoscaler's signal can't see and the bill at ten times the load, where data and backups really are, runbooks that can be started twice, repeated work and on-call turns. `projects/labs/21-production-engineering/` (`miglab`, `undolab`, `rotatelab` and `wronglab plan` need PostgreSQL in Docker; `k3slab` starts a privileged container with k3s, see below; `wronglab` is the spoiler for the checkpoint); the deployment pass over P2.1 and P3.1 is specified. |
 | [22 Advanced Projects](../docs/22-advanced-projects/index.md), part 1 | Templates for design, decisions, reports, runbooks and looking back; P4.1 metrics database: specification, taking in, blocks, questions, operation. Test bench: `projects/metricsdb/dbtest` (finished; `store_test.go` in it is a spoiler). Labs: `projects/labs/22-advanced-projects/`, no server needed. |
+| [22 Advanced Projects](../docs/22-advanced-projects/07-project-api-gateway.md), part 2 | P4.2 API gateway: specification, forwarding, identity and limits, new tables, operation. Test bench: `projects/gateway/gatetest` (finished; `gateway_test.go` in it is a spoiler, `simple_test.go` isn't). Labs `oncelab`, `doorlab`, `shapelab`, `crowdlab`. |
 
 Standalone modules currently contain just `README.md` and `go.mod`, except `projects/raft`, which
 also has the finished test bench `raftsim` (no Raft in it):
@@ -103,16 +104,16 @@ race-clean tests, and failure injection; small chapter labs have a different bar
 
 ## Next curriculum entry point
 
-When asked to continue authoring, STATUS points to part 2 of
-[22 Advanced Projects & Capstone](../docs/22-advanced-projects/index.md): P4.2, the API gateway.
-Then the capstone `sluice` in phases. Write one part per request. Chapter 1 of the module has
-the templates for documents that P4.2 and the capstone use too.
+When asked to continue authoring, STATUS points to part 3 of
+[22 Advanced Projects & Capstone](../docs/22-advanced-projects/index.md): the capstone `sluice`,
+first half of its phases. Part 4 is the second half. Write one part per request. Chapter 1 of the
+module has the templates for documents that the capstone uses too.
 
 The grand checkpoints of Stages 3 to 6 come after Module 23, by the learner's decision.
 
 Read targeted prerequisites rather than all previous modules:
 
-- For Module 22: the designs of P4.1 (already specified) and P4.2 exist
+- For Module 22: the designs of P4.1 and P4.2 exist, and both are specified
   ([20/11](../docs/20-system-design/11-metrics-ingestion.md),
   [20/21](../docs/20-system-design/21-api-gateway.md)), the gateway's security requirements come
   from the page that the [hardening pass](../docs/19-security/14-project-hardening-pass.md) asks
@@ -152,7 +153,8 @@ Read targeted prerequisites rather than all previous modules:
   during a rollout, a renamed column with three wrong orders, a team that can no longer automate,
   shopping carts with a new form of discount, and one phone number that becomes several (21);
   Datadog in March 2023, a queue for a day behind a store that accepts ten minutes, a third of a
-  payment, and a cable in the sixth week (22); and those of Modules 15 and 16.
+  payment, a cable in the sixth week, Google Cloud in June 2025, an office behind one address during
+  an attack, and a gateway whose quiet customers all come back (22); and those of Modules 15 and 16.
 
 ## Verification and environment pitfalls
 
@@ -184,6 +186,13 @@ interleave the candidates before claiming that one is faster (it happened again 
 `cutlab` without a warm-up showed a trend that was only the clock). And a ratio measured on
 battery can be wrong on mains power (PostgreSQL to Redis: 3× against 1.35×), so check
 `/sys/class/power_supply/*/online` first and name the power state.
+
+Test benches in `testing/synctest` bubbles have two traps. Virtual time stands still while a
+goroutine waits for a mutex, so a lock that's never released hangs the test for ever; and a
+goroutine that waits without a time limit ends the bubble with an unreadable "deadlock" panic.
+`gatetest` has a watchdog in real time and turns the panic into a sentence. Let a naive program
+run through a bench, too, not only a correct one and planted errors: that's how the second one
+was found.
 
 On battery, the Ryzen laptop runs at half its clock for the first 7 to 8 seconds of load on
 several cores, and then doubles it. Whatever is measured second looks almost twice as fast. On

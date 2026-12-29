@@ -459,6 +459,15 @@ This list grows. Each module adds the questions it teaches you to ask (marked wi
 - Does this data ever change? If not, why should copies vote? *(12, 22)*
 - Which copy has a gap, and does the answer say so? *(22)*
 - What exactly does this number on the dashboard mean if only one event happened? *(15, 22)*
+- When a request fails, can we say whether anybody has seen it? Does the customer hear that? *(11, 22)*
+- Which side closes an idle connection first? Is the difference larger than the way? *(03, 22)*
+- Who repeats a request: the app, the gateway, the library, the service? How many attempts is that together? *(06, 17, 22)*
+- In which order do we check, and what does each step cost an attacker? *(19, 22)*
+- Is a request decided by one version of the configuration from beginning to end, and is its number in the log? *(22)*
+- Has this code ever run in production, or is it only installed there? *(21, 22)*
+- What does the program load when it starts again after its configuration has killed it? *(22)*
+- Which check lets requests through if it fails, and which one doesn't? *(17, 22)*
+- Where do the connections go when this process stops, and how much does it cost the others? *(21, 22)*
 
 ## Judgment
 

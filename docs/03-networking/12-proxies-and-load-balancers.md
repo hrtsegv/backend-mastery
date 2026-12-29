@@ -111,7 +111,7 @@ At scale the proxy becomes a shared fate: every request passes through it, so it
 
 ## Experiment
 
-The proxy behaviors need an actual proxy, so this chapter's experiment composes one from tools rather than a Go program (P4.2 in Module 22 builds a real gateway):
+The proxy behaviors need an actual proxy, so this chapter's experiment composes one from tools rather than a Go program ([P4.2 in Module 22](../22-advanced-projects/07-project-api-gateway.md) builds a real gateway):
 
 ```bash
 # lab container: a trivial TCP "L4 proxy" with netcat-style relay, and an HTTP backend

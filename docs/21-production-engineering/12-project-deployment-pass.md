@@ -49,7 +49,7 @@ Many people learn this in production, in the worst hour. Here, you learn it on y
 ## How could we evolve it?
 
 - The [capstone](../00-orientation/05-capstone.md) needs all of this for several brokers, including a change of its protocol without a pause.
-- The [API gateway in Module 22](../22-advanced-projects/index.md) can take over the distribution "5% to the new one".
+- The [API gateway in Module 22](../22-advanced-projects/07-project-api-gateway.md) can take over the distribution "5% to the new one".
 - The ten bad releases become a test of the pipeline itself: once a month, one of them is sent on its way.
 
 ---

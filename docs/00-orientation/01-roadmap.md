@@ -408,7 +408,7 @@ Goal: integrate everything into substantial systems and into the habits of judgm
 
 ### 22 · Advanced Projects & Capstone — *Capstone*
 
-The Level 4 projects — **P4.1** [metrics database](../22-advanced-projects/02-project-metrics-database.md), **P4.2** API gateway — and the [Capstone](./05-capstone.md): a distributed, replicated, partitioned event streaming platform with a real application on top, built in phases with design docs, ADRs, runbooks, load and chaos reports, and a retrospective written to be defended in a serious interview.
+The Level 4 projects — **P4.1** [metrics database](../22-advanced-projects/02-project-metrics-database.md), **P4.2** [API gateway](../22-advanced-projects/07-project-api-gateway.md) — and the [Capstone](./05-capstone.md): a distributed, replicated, partitioned event streaming platform with a real application on top, built in phases with design docs, ADRs, runbooks, load and chaos reports, and a retrospective written to be defended in a serious interview.
 
 By the end of its first part (documents and P4.1) you should be able to:
 - Keep a project of months in one piece: a thin version first, the riskiest part next, and one page with the numbers that several parts share.
@@ -416,6 +416,12 @@ By the end of its first part (documents and P4.1) you should be able to:
 - Bring data from memory and log into a block so that no crash loses it and no reader sees a gap.
 - Say what a question about a time window means, and which parts of an answer can be calculated separately.
 - Decide whether two copies need agreement, and calculate how long a system needs to catch up after an outage.
+
+By the end of its second part (P4.2) you should be able to:
+- Say for each failed request whether a service may have seen it, and repeat only what may be repeated.
+- Put checks and limits in an order that hits an attacker and not an office, and say who pays when that's no longer possible.
+- Replace the configuration of a running program so that each request sees one version, and find out what a change would do to customers who come twice a day.
+- Calculate what quiet connections cost, and stop a server without starting a crowd.
 
 ### 23 · Expert Practice — *L*
 

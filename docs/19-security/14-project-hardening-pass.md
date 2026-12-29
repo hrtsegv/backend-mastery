@@ -47,7 +47,7 @@ These aren't mistakes. It wasn't their subject back then. Now you'll do what's d
 
 ## How could we evolve it?
 
-- The gateway in [Module 22](../22-advanced-projects/index.md) puts most of this in front of many services. The requirements that you write in milestone 7 are its beginning, and a [case study in Module 20](../20-system-design/21-api-gateway.md) turns them into a design.
+- The gateway in [Module 22](../22-advanced-projects/07-project-api-gateway.md) puts most of this in front of many services. The requirements that you write in milestone 7 are its beginning, and a [case study in Module 20](../20-system-design/21-api-gateway.md) turns them into a design.
 - The attacks become a fixed part of CI. Then a control can't disappear by accident.
 
 ---
@@ -155,7 +155,7 @@ Section 4. If a question can't be answered, repair the log, and repeat it with a
 
 ### Milestone 7: requirements for a gateway
 
-Write one page: which of these controls would you like to have *in front of* all services, and which can never be there because they need the object? You'll need this page in Module 22.
+Write one page: which of these controls would you like to have *in front of* all services, and which can never be there because they need the object? You'll need this page in [Module 22](../22-advanced-projects/07-project-api-gateway.md#milestone-0-paper).
 
 ## Testing
 
