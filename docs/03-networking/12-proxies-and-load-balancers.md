@@ -30,7 +30,7 @@ Everything else follows from that one difference:
 | Keep-alive pooling to backends | client's connection *is* the backend connection | own pool, decoupled from clients |
 | Examples | AWS NLB, IPVS, kube-proxy, HAProxy in TCP mode | Envoy, nginx, HAProxy in HTTP mode, AWS ALB, most ingresses |
 
-The third row is the answer to the prediction's second half: **only an L7 balancer can retry a request to another backend**, because retrying requires *having the request* — an L4 balancer has only an opaque byte stream and no idea what a request is. This is why L7 proxies are where retries, circuit breaking, and per-request routing live (and why [Module 17's resilience patterns](../17-reliability/05-breakers-and-bulkheads.md) usually live in a mesh or gateway rather than in the network).
+The fourth row is the answer to the prediction's second half: **only an L7 balancer can retry a request to another backend**, because retrying requires *having the request* — an L4 balancer has only an opaque byte stream and no idea what a request is. This is why L7 proxies are where retries, circuit breaking, and per-request routing live (and why [Module 17's resilience patterns](../17-reliability/05-breakers-and-bulkheads.md) usually live in a mesh or gateway rather than in the network).
 
 ## The gRPC problem
 
@@ -40,7 +40,7 @@ The fixes, in increasing order of machinery:
 
 - **L7 / gRPC-aware proxy** (Envoy, Linkerd, an ingress in gRPC mode): balances *streams*, not connections, so each call can go to a different backend.
 - **Client-side balancing**: the client resolves the backend set itself (Chapter 13) and maintains a connection to *each*, distributing calls across them. gRPC-Go supports this with its resolver/balancer plugins (`round_robin`), and it is the standard answer for internal gRPC.
-- **Headless service + re-resolution**: with DNS returning all pod IPs (Chapter 6), the client connects to all of them and re-resolves periodically to pick up changes.
+- **Headless service + re-resolution**: with DNS returning all pod IPs (Chapter 6), the client connects to all of them. To pick up changes it has to ask DNS again, and grpc-go does that when a connection breaks, not on a timer (**[Implementation detail]**, grpc-go 1.84). So let the server close its connections from time to time (`MaxConnectionAge`), or new pods stay unknown.
 
 The general lesson beyond gRPC: **whenever the balancing unit is coarser than the work unit, you get imbalance.** Long-lived connections + connection-level balancing = sticky, uneven load. HTTP/1.1 with a pool of many short-lived-ish connections happens to balance acceptably under L4 by accident; HTTP/2 does not.
 
@@ -162,6 +162,6 @@ With client 30 s, LB 10 s, handler 20 s: the client receives a **504 at 10 s** f
 
 ## Further reading
 
-- *Envoy documentation: architecture overview and HTTP connection management* (docs). The most thorough description of what a modern L7 proxy actually does per request — routing, retries, timeouts, circuit breaking — and the vocabulary the industry now uses.
+- [Envoy documentation: architecture overview and HTTP connection management](https://www.envoyproxy.io/docs/envoy/latest/intro/arch_overview/http/http_connection_management) (docs). The most thorough description of what a modern L7 proxy actually does per request — routing, retries, timeouts, circuit breaking — and the vocabulary the industry now uses.
 - *Load Balancing at Google with Maglev* — Eisenbud et al., NSDI (paper, 2016). How L4 balancing works at scale, including consistent hashing for connection affinity (a bridge to [Module 10](../10-scalability/06-consistent-hashing.md)).
 - *Kubernetes: Pod termination and readiness probes* (docs). The exact ordering of readiness, `preStop`, `SIGTERM`, and grace period — the mechanism behind the draining sequence, revisited in [Module 21](../21-production-engineering/06-graceful-shutdown.md).

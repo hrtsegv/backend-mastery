@@ -179,6 +179,6 @@ Throughput questions test whether you reason with `window/RTT` or reach for "big
 
 ## Further reading
 
-- *TCP/IP Illustrated, Volume 1*, 2nd ed. — Fall & Stevens (book). Chapters 15–16 (data flow, window management) and 19 (congestion control) are the reference; the Mathis formula and its derivation are there.
-- *BBR: Congestion-Based Congestion Control* — Cardwell et al., ACM Queue (paper, 2016). Why loss-based control mis-handles modern links and what BBR measures instead; the best single argument for a congestion-control change.
-- *It's the latency, stupid* — Stuart Cheshire (essay, 1996, still true). The clearest short statement of why round trips, not bandwidth, dominate — the intuition behind `window/RTT`.
+- *TCP/IP Illustrated, Volume 1*, 2nd ed. — Fall & Stevens (book). Chapters 14 (timeout and retransmission), 15 (data flow and window management) and 16 (congestion control) are the reference.
+- [BBR: Congestion-Based Congestion Control](https://queue.acm.org/detail.cfm?id=3022184) — Cardwell et al., ACM Queue (paper, 2016). Why loss-based control mis-handles modern links and what BBR measures instead; the best single argument for a congestion-control change.
+- [It's the latency, stupid](https://www.stuartcheshire.org/rants/latency.html) — Stuart Cheshire (essay, 1996, still true). The clearest short statement of why round trips, not bandwidth, dominate — the intuition behind `window/RTT`.

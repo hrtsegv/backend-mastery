@@ -61,7 +61,8 @@ B. Kafka
    - the dual-write problem: enqueue is no longer in the job's transaction (needs an outbox)
 C. Managed queue (SQS-class)
    + nothing to operate; at-least-once matches our needs
-   - ~$0.40/million requests (list price at time of writing) → ~1B requests/month → ~$400/month plus polling
+   - ~$0.40/million requests (list price, late 2026); ~1B jobs/month × 3 requests
+     (send, receive, delete) → ~$1,250/month, a tenth of it with full batches
    - added latency (tens of ms) and the same dual-write problem as B
 
 ## Decision
@@ -152,6 +153,6 @@ Constraints that favor Kafka at 400 jobs/s: a *replay* or *audit* requirement (t
 
 ## Further reading
 
-- *Documenting Architecture Decisions* — Michael Nygard (blog, 2011). The original ADR proposal; short, and the source of the "context, decision, consequences" structure.
-- *A Philosophy of Software Design* — John Ousterhout (book). Chapters 2–3 on complexity and strategic vs. tactical programming give the cost model behind "simplicity", and chapter 4 on deep modules is the best argument for when an abstraction is worth its cost.
-- *Choose Boring Technology* — Dan McKinley (blog/talk, 2015). The "innovation tokens" framing: a practical model for the operational cost of every new system, and the best short argument for option A in the ADR above.
+- [Documenting Architecture Decisions](https://cognitect.com/blog/2011/11/15/documenting-architecture-decisions) — Michael Nygard (blog, 2011). The original ADR proposal; short, and the source of the "context, decision, consequences" structure.
+- [A Philosophy of Software Design](https://web.stanford.edu/~ouster/cgi-bin/book.php) — John Ousterhout (book). Chapters 2–3 on complexity and strategic vs. tactical programming give the cost model behind "simplicity", and chapter 4 on deep modules is the best argument for when an abstraction is worth its cost.
+- [Choose Boring Technology](https://mcfunley.com/choose-boring-technology) — Dan McKinley (blog/talk, 2015). The "innovation tokens" framing: a practical model for the operational cost of every new system, and the best short argument for option A in the ADR above.

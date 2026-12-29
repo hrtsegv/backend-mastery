@@ -80,7 +80,7 @@ Predict, then look:
 
 ## Exercises
 
-1. **Reasoning.** Explain precisely why HTTP/3 helps HTTP/2 on a lossy link but not on a clean one, using the transport-HOL-blocking mechanism. What single measurable property of the path determines the size of the benefit?
+1. **Reasoning.** Explain precisely why HTTP/3 beats HTTP/2 on a lossy link but not on a clean one, using the transport-HOL-blocking mechanism. What single measurable property of the path determines the size of the benefit?
 2. **Design.** You run a public API with a global mobile client base and an internal microservice mesh. Recommend a transport for each (edge and internal), justify each with the path characteristics, and state what fallback the edge needs. This is a Module 20 decision-catalog entry in miniature.
 3. **Reasoning.** HTTP/3 is in user space and not in Go's standard library. Connect this to Chapter 5's ossification and deployability argument: why is a user-space, library-provided transport both the reason HTTP/3 could ship quickly and a reason it is a deliberate adoption choice rather than a default?
 4. **Estimation.** A mobile client on a 150 ms-RTT, 3%-loss path makes a page load of 30 small resources. Estimate the head-of-line-blocking cost over HTTP/2 (one lost packet stalls all streams; ~3% of packets lost) versus HTTP/3 (per-stream). You do not need precision — show why the effect is large.
@@ -111,6 +111,6 @@ HTTP/3 fixes **transport-layer (TCP) head-of-line blocking** — the problem HTT
 
 ## Further reading
 
-- *RFC 9114 (HTTP/3)* and *RFC 9204 (QPACK)* (specs). The mapping of HTTP onto QUIC and the header-compression adaptation for out-of-order streams.
-- *HTTP/3 explained* — Daniel Stenberg (book, free online). The practitioner narrative including the fallback, tooling, and CPU realities, and honest guidance on where HTTP/3 helps.
-- *Comparing HTTP/3 vs. HTTP/2 performance* and similar measurement studies from Cloudflare/Fastly engineering blogs (blogs). Real measurements of where HTTP/3 wins (lossy, mobile) and where it does not — the evidence behind this chapter's edge-vs-internal guidance.
+- [RFC 9114 (HTTP/3)](https://www.rfc-editor.org/rfc/rfc9114) and [RFC 9204 (QPACK)](https://www.rfc-editor.org/rfc/rfc9204) (specs). The mapping of HTTP onto QUIC and the header-compression adaptation for out-of-order streams.
+- [HTTP/3 explained](https://http3-explained.haxx.se/) — Daniel Stenberg (book, free online). The practitioner narrative including the fallback, tooling, and CPU realities, and honest guidance on where HTTP/3 helps.
+- [Comparing HTTP/3 vs. HTTP/2 performance](https://blog.cloudflare.com/http-3-vs-http-2/) and similar measurement studies from Cloudflare/Fastly engineering blogs (blogs). Real measurements of where HTTP/3 wins (lossy, mobile) and where it does not — the evidence behind this chapter's edge-vs-internal guidance.

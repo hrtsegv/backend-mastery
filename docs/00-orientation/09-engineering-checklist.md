@@ -9,7 +9,7 @@ Questions a strong backend engineer asks *automatically* — of a design, of a P
 
 This list grows. Each module adds the questions it teaches you to ask (marked with the module number). Add your own; the ones you add after being burned are the most valuable.
 
-**Last updated:** 2026-12-27 (questions from Modules 01–21).
+**Last updated:** 2026-12-29 (questions from all 23 modules).
 
 ## Load and capacity
 
@@ -63,7 +63,7 @@ This list grows. Each module adds the questions it teaches you to ask (marked wi
 - Is this a throughput question or a latency question? A CPU profile cannot see time spent *not running*. *(04, 16)*
 - How many runnable goroutines are there relative to `GOMAXPROCS`? Is anything CPU-bound sharing the process with the latency-sensitive path? *(04)*
 - Is `/sched/latencies:seconds` on a dashboard, and what limits the number of long calculations at the same time? *(16)*
-- Does the tail have a shelf at a suspicious constant (1 ms, a timeout value, a retry interval)? What mechanism has that constant? *(04, 03)*
+- Does the tail have a shelf at a suspicious constant (1 ms, a timeout value, a retry interval)? What mechanism has that constant? *(03, 04)*
 - Does every outbound call carry a deadline, and does the deadline come from the caller rather than from a constant someone picked? *(06)*
 - Is the per-attempt timeout above the dependency's measured p99, or near its median? A timeout near healthy latency converts a slowdown into a dial storm. *(06)*
 - Is latency recorded per outcome? An undifferentiated percentile improves during an outage when failing is cheaper than succeeding. *(06)*
@@ -74,7 +74,7 @@ This list grows. Each module adds the questions it teaches you to ask (marked wi
 
 - What happens when each dependency is unavailable? Slow? Returning errors? Returning garbage? *(01, 11, 17)*
 - What is the timeout on every outbound call, and what happens when it fires? *(03, 06, 17)*
-- Do the timeouts decrease inward (client > proxy > handler), and does the handler honour `r.Context()` so a client timeout cancels its work? *(03, 12)*
+- Do the timeouts decrease inward (client > proxy > handler), and does the handler honour `r.Context()` so a client timeout cancels its work? *(03, 06, 17)*
 - For each failure class — refused, reset, dial timeout, post-connect timeout — do we know whether the request may have been processed, and is the retry safe? *(03, 11)*
 - Is this operation idempotent? What happens if the request is retried — by the client, by a proxy, by a queue? *(11, 14)*
 - After a timeout, is the next step safe whether the operation happened, did not happen, or is still happening? *(01, 11)*
@@ -87,7 +87,7 @@ This list grows. Each module adds the questions it teaches you to ask (marked wi
 - If the region is gone: where are the key of the backup, the images, the DNS and the login of the people who move it? *(17, 21)*
 - What is the behavior when the disk is full? When the clock jumps? When DNS fails? *(02, 11)*
 - Does `SIGTERM` actually reach the process (exec form, no shell wrapper), and does the drain fit inside the grace period? *(02, 21)*
-- What does the health check measure — the kernel's ability to accept, or the application's ability to serve? Would it notice a deadlock? *(02, 05, 17)*
+- What does the health check measure — the kernel's ability to accept, or the application's ability to serve? Would it notice a deadlock? *(05, 17)*
 - If the accept queue fills, what do clients see, and would we know (`ss -tln`, listen overflows)? *(02, 03)*
 - Is this error retryable, and is the operation idempotent? If a timeout leaves the outcome unknown, what carries the idempotency key? *(06)*
 - What multiple of normal load does our retry policy deliver to a dependency that is failing, and what bounds it fleet-wide — a budget, or only a per-request cap? *(06)*
@@ -137,8 +137,8 @@ This list grows. Each module adds the questions it teaches you to ask (marked wi
 - What is the source of truth, and what is derived? Can the derived data be rebuilt? *(14)*
 - What is durable at the moment the client receives a success response? *(07, 12)*
 - Which of the four buffers has the data after this write returns — process, page cache, drive cache, medium — and what call empties the next one? *(02, 07)*
-- What filesystem is under this path (overlay, tmpfs, volume, network mount), and does `fsync` mean anything there? *(02, 08)*
-- Is this file replaced by rename, or overwritten in place while someone reads it? *(02, 08)*
+- What filesystem is under this path (overlay, tmpfs, volume, network mount), and does `fsync` mean anything there? *(02)*
+- Is this file replaced by rename, or overwritten in place while someone reads it? *(02)*
 - What ordering is required, and what ordering is guaranteed? *(11, 14)*
 - Are effect and message ID stored in one step? What happens with two copies of the message at the same moment? *(11, 14)*
 - Who creates the idempotency key, at which moment, for which intention, and how long is it remembered compared with the longest way back of a message? *(11)*
@@ -306,7 +306,7 @@ This list grows. Each module adds the questions it teaches you to ask (marked wi
 - Could we answer a question about one customer, one version or one flag that nobody prepared a chart for? *(15)*
 - What does the service do if the reader of its logs hangs, or the collector is down? *(15)*
 - Can a single request be followed across every service it touches? *(15)*
-- Are network errors kept distinct by class on the dashboard, or collapsed into one "errors" counter? *(03, 14)*
+- Are network errors kept distinct by class on the dashboard, or collapsed into one "errors" counter? *(03, 15)*
 - What does the dashboard show during the failure modes listed above? *(15, 17)*
 - What is the cardinality of the labels we just added? Instances × values × buckets, and again with each deployment. *(15)*
 - Does every known label value exist with 0 from the start, so that the first error is an increase? *(15)*
@@ -319,7 +319,7 @@ This list grows. Each module adds the questions it teaches you to ask (marked wi
 - What happens to each alert when its data is missing? *(15)*
 - Has anybody seen this alert fire, at least in a test? *(15)*
 - What does watching this service cost per month, and who sees the bill? *(15)*
-- Are we watching saturation (run queue, PSI, throttled periods, queue depth, `CLOSE_WAIT`, open descriptors) or only utilization? *(02, 11, 15)*
+- Are we watching saturation (run queue, PSI, throttled periods, queue depth, `CLOSE_WAIT`, open descriptors) or only utilization? *(02, 15)*
 - Is there a runbook for the top three alerts? *(17, 21)*
 - Has somebody who didn't write it carried this runbook out? *(17)*
 - Which faults does our availability number not see: certificate, DNS, wrong content, one small group of customers? *(17)*
@@ -507,9 +507,9 @@ This list grows. Each module adds the questions it teaches you to ask (marked wi
 - Is any queue longer than the callers' patience? (length ÷ throughput against the timeout) *(10, 23)*
 - What do we watch while we let people back in, and when do we go a step back? *(23)*
 - Does this job delete what's *missing* from a list? What if the list is incomplete? *(23)*
-- Do our HTTP clients follow redirects, and does a retry send its body again? *(6, 23)*
+- Do our HTTP clients follow redirects, and does a retry send its body again? *(06, 23)*
 - The error budget is empty: what do we work on now, and who may sign an exception? *(17)*
 
 ---
 
-*This list grows with each module that's written.*
+*The best questions on this list will be the ones you add yourself.*

@@ -87,4 +87,4 @@ It does not mean you know every technology. It means that when you meet one you 
 
 ## After graduation
 
-Module 23 closes with a curated reading list (papers, books, engineering blogs, and source trees) and a suggested practice cadence: one paper a month, one source expedition a quarter, one design exercise a week. The knowledge map continues to be the tool for deciding where to go next.
+Module 23 closes with a curated reading list (papers, books, engineering blogs, and source trees) and [a practice cadence](../23-expert-practice/09-beyond.md): an incident report and a design exercise each week, a paper each month, a source expedition each quarter. The knowledge map continues to be the tool for deciding where to go next.

@@ -156,6 +156,6 @@ After `make` alone: **RSS grows by about 2 MiB** (the runtime's own metadata for
 
 ## Further reading
 
-- *A Guide to the Go Garbage Collector* — go.dev/doc/gc-guide (docs). The authoritative description of `GOGC`, `GOMEMLIMIT`, the heap goal, and the GC CPU limiter, with interactive diagrams; required before Module 04.
-- *What Every Programmer Should Know About Memory*, sections 3–4 — Ulrich Drepper (paper, 2007). Page tables, the TLB, and why huge pages exist.
-- *Linux `proc(5)` manual page*, the sections on `/proc/[pid]/status`, `/proc/[pid]/smaps`, and `/proc/[pid]/oom_score_adj` (docs). The definitions of every number this chapter used.
+- [A Guide to the Go Garbage Collector](https://go.dev/doc/gc-guide) — go.dev/doc/gc-guide (docs). The authoritative description of `GOGC`, `GOMEMLIMIT`, the heap goal, and the GC CPU limiter, with interactive diagrams; required before Module 04.
+- [What Every Programmer Should Know About Memory](https://www.akkadia.org/drepper/cpumemory.pdf), sections 3–4 — Ulrich Drepper (paper, 2007). Page tables, the TLB, and why huge pages exist.
+- [Linux `proc(5)` manual page](https://man7.org/linux/man-pages/man5/proc.5.html), the sections on `/proc/[pid]/status`, `/proc/[pid]/smaps`, and `/proc/[pid]/oom_score_adj` (docs). The definitions of every number this chapter used.

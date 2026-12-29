@@ -83,17 +83,17 @@ Project code lives in `projects/` in the repository, separate from the curriculu
 
 ## Tracking your progress
 
-- [Milestones](./04-milestones.md) — the seven major checkpoints on the way to graduation.
+- [Milestones](./04-milestones.md) — what you can show at the end of each of the seven stages.
 - [Knowledge Map](./08-knowledge-map.md) — a living record of what has been learned, what is in progress, what depends on what, projects completed, skills demonstrated, and weak areas discovered. Update it as you go.
 - [Engineering Checklist](./09-engineering-checklist.md) — the questions you should ask automatically when designing or reviewing a system. It grows with the curriculum.
 - [Graduation](./06-graduation.md) — what finishing actually means, and how it is assessed.
 - [Where you will struggle](./07-challenges.md) — the areas expected to be hardest, so you can budget effort honestly.
 
-Keep private notes — checkpoint attempts, predictions, journal — in `notes/` (git-ignored by convention).
+Keep private notes — checkpoint attempts, predictions, journal — in `notes/` (git ignores that directory).
 
 ## Lab environment
 
-You will need: Go (1.26+), Docker, a Linux environment for OS and networking experiments (WSL2 is fine on Windows; several experiments use `strace`, `perf`, `ss`, `tcpdump`, cgroups, which do not exist natively on Windows), PostgreSQL (via Docker), and a load generator (`k6`, `vegeta`, or `oha`). Module 01 has a chapter dedicated to setting up and using the lab correctly.
+You will need: Go (1.26+), Docker, a Linux environment for OS and networking experiments (several use `strace`, `perf`, `ss`, `tcpdump` and cgroups; on Windows, WSL2 is fine), PostgreSQL (via Docker), and a load generator (`k6`, `vegeta`, or `oha`). Module 01 has a chapter dedicated to setting up and using the lab correctly.
 
 ## Start
 

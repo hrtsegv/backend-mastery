@@ -125,6 +125,6 @@ If your predictions were right, good — the rest of the module will move faster
 
 ## Further reading
 
-- *Notes on Distributed Systems for Young Bloods* — Jeff Hodges (blog, 2013). Short, dense, and still the best statement of the mindset this curriculum is trying to build; nearly every paragraph is a chapter here.
-- *A Philosophy of Software Design* — John Ousterhout (book). The chapter on complexity and the one on "define errors out of existence" are the best short treatment of engineering judgment about design; Module 23 returns to it.
-- *The Go Memory Model* — go.dev/ref/mem (docs). Read the first two sections now, not for the details, but to see what a **[Guaranteed]** claim looks like when it is written carefully.
+- [Notes on Distributed Systems for Young Bloods](https://www.somethingsimilar.com/2013/01/14/notes-on-distributed-systems-for-young-bloods/) — Jeff Hodges (blog, 2013). Short, dense, and still the best statement of the mindset this curriculum is trying to build; nearly every paragraph is a chapter here.
+- [A Philosophy of Software Design](https://web.stanford.edu/~ouster/cgi-bin/book.php) — John Ousterhout (book). The chapter on complexity and the one on "define errors out of existence" are the best short treatment of engineering judgment about design; Module 23 returns to it.
+- [The Go Memory Model](https://go.dev/ref/mem) — go.dev/ref/mem (docs). Read the first two sections now, not for the details, but to see what a **[Guaranteed]** claim looks like when it is written carefully.

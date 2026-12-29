@@ -49,7 +49,8 @@ CREATE TABLE job_leases (
   holder          text,
   generation      bigint      NOT NULL DEFAULT 0,
   expires_at      timestamptz NOT NULL DEFAULT '-infinity',
-  last_started_at timestamptz NOT NULL DEFAULT '-infinity'
+  last_started_at timestamptz NOT NULL DEFAULT '-infinity',
+  finished_hour   timestamptz NOT NULL DEFAULT '-infinity'  -- used by Attempt 4
 );
 INSERT INTO job_leases (name) VALUES ('invoices');
 ```
@@ -76,11 +77,12 @@ Now break it.
 
 ### Attempt 4: a lease with renewal
 
-Ownership for a duration, renewed while the work continues, expiring if the holder dies:
+Ownership for a duration, renewed while the work continues, expiring if the holder dies. And one more change: the row now says which hour is *finished*, not only which one was *started*. If a claim asked for "not started yet", then after a crash nobody could take over in the same hour, because the dead holder has started it.
 
 ```sql
--- Attempt 4: claim the lease if it is free or expired, and this hour has not started.
--- Returns the new generation on success, no rows on failure.
+-- Attempt 4: claim the lease if it is free or expired, and this hour is
+-- not finished. Returns the new generation and the hour that the run is for.
+-- No rows: somebody else holds it, or this hour is done.
 UPDATE job_leases
    SET holder          = $1,
        generation      = generation + 1,
@@ -88,39 +90,52 @@ UPDATE job_leases
        last_started_at = now()
  WHERE name = $3
    AND expires_at < now()
-   AND last_started_at < date_trunc('hour', now())
-RETURNING generation;
+   AND finished_hour < date_trunc('hour', now())
+RETURNING generation, date_trunc('hour', now());
 
 -- Renew: only if we still hold it at the same generation and it has not expired.
 UPDATE job_leases
    SET expires_at = now() + ($2 * interval '1 second')
  WHERE name = $3 AND holder = $1 AND generation = $4 AND expires_at >= now()
 RETURNING generation;
+
+-- Finish: this hour is done, and the lease is free for the next one.
+UPDATE job_leases
+   SET finished_hour = $4, expires_at = now()
+ WHERE name = $1 AND holder = $2 AND generation = $3;
 ```
 
-In Go, the shape of the runner — claim, heartbeat, run, stop the job if the heartbeat fails:
+The hour is remembered at the claim and written at the end. A run for 10:00 that ends at 11:05 marks 10:00 as finished, so the run for 11:00 is late and not lost.
+
+In Go, the shape of the runner — claim, heartbeat, run, stop the job if the heartbeat fails, record the end:
 
 ```go
-// claim tries to take the lease for name. ok is false if someone else holds it
-// or this hour's run has already started.
-func claim(ctx context.Context, db *sql.DB, name, holder string, ttl time.Duration) (gen int64, ok bool, err error) {
-	err = db.QueryRowContext(ctx, claimSQL, holder, ttl.Seconds(), name).Scan(&gen)
+// lease is a claimed run: its fencing token, and the hour it is for.
+type lease struct {
+	gen  int64
+	hour time.Time
+}
+
+// claim tries to take the lease for name. ok is false if someone else
+// holds it, or if this hour's run is already finished.
+func claim(ctx context.Context, db *sql.DB, name, holder string,
+	ttl time.Duration) (l lease, ok bool, err error) {
+
+	err = db.QueryRowContext(ctx, claimSQL, holder, ttl.Seconds(), name).
+		Scan(&l.gen, &l.hour)
 	if errors.Is(err, sql.ErrNoRows) {
-		return 0, false, nil
+		return lease{}, false, nil
 	}
-	if err != nil {
-		return 0, false, err
-	}
-	return gen, true, nil
+	return l, err == nil, err
 }
 
 // runLeased claims the lease, keeps it renewed while job runs, and cancels
 // job if renewal ever fails: a job that cannot prove it holds the lease
 // must stop making side effects.
-func runLeased(ctx context.Context, db *sql.DB, name, holder string, ttl time.Duration,
-	job func(ctx context.Context, gen int64) error) error {
+func runLeased(ctx context.Context, db *sql.DB, name, holder string,
+	ttl time.Duration, job func(ctx context.Context, gen int64) error) error {
 
-	gen, ok, err := claim(ctx, db, name, holder, ttl)
+	l, ok, err := claim(ctx, db, name, holder, ttl)
 	if err != nil || !ok {
 		return err // nil error + !ok means "not ours this hour"
 	}
@@ -137,7 +152,8 @@ func runLeased(ctx context.Context, db *sql.DB, name, holder string, ttl time.Du
 				return
 			case <-t.C:
 				var g int64
-				err := db.QueryRowContext(jobCtx, renewSQL, holder, ttl.Seconds(), name, gen).Scan(&g)
+				err := db.QueryRowContext(jobCtx, renewSQL,
+					holder, ttl.Seconds(), name, l.gen).Scan(&g)
 				if err != nil { // lost the lease, or cannot reach the database
 					cancel(fmt.Errorf("lease renewal failed: %w", err))
 					return
@@ -146,7 +162,11 @@ func runLeased(ctx context.Context, db *sql.DB, name, holder string, ttl time.Du
 		}
 	}()
 
-	return job(jobCtx, gen)
+	if err := job(jobCtx, l.gen); err != nil {
+		return err // not finished: after ttl, somebody tries this hour again
+	}
+	_, err = db.ExecContext(ctx, finishSQL, name, holder, l.gen, l.hour)
+	return err
 }
 ```
 
@@ -171,9 +191,10 @@ This is the central lesson of the chapter: **idempotent side effects are the pri
 This is what the `generation` column is for. It is a **fencing token**: every claim increments it, every write the job makes can carry it, and the *destination* of the write rejects tokens older than the newest it has seen. Within the same database, do the check in the same transaction as the write:
 
 ```sql
--- Fenced write: refuse to act on behalf of a stale generation.
+-- Fenced write: refuse to act on behalf of a stale generation. FOR SHARE makes
+-- a new claim wait until this statement has committed, so none slips in between.
 WITH lease AS (
-  SELECT generation FROM job_leases WHERE name = 'invoices'
+  SELECT generation FROM job_leases WHERE name = 'invoices' FOR SHARE
 )
 INSERT INTO invoices_sent (invoice_id, sent_at, generation)
 SELECT $1, now(), $2 FROM lease WHERE lease.generation = $2
@@ -196,7 +217,7 @@ Everything else — twenty runs, zero runs from a single bad instance, two runs 
 
 ### And the alternative
 
-Notice what was never asked: *should this job run inside the twenty-instance service at all?* A single scheduled task — a Kubernetes `CronJob`, a systemd timer, a managed scheduler — runs one process, retries on failure, and needs none of the above except idempotent side effects (which it needs anyway, because it retries). At twenty instances and one job, that is probably the right design, and the lease is the right design when the job is one of many, must run in the service's process, or must fail over in seconds rather than minutes. Deriving the complex design is how you learn what the simple one is giving up; choosing the simple one when it suffices is judgment, and Module 23 is about that.
+Notice what was never asked: *should this job run inside the twenty-instance service at all?* A single scheduled task — a Kubernetes `CronJob`, a systemd timer, a managed scheduler — runs one process, retries on failure, and needs none of the above except idempotent side effects. It needs those anyway: it retries, and [Kubernetes itself promises](https://kubernetes.io/docs/concepts/workloads/controllers/cron-jobs/#job-creation) a run only "approximately once" per scheduled time. At twenty instances and one job, that is probably the right design, and the lease is the right design when the job is one of many, must run in the service's process, or must fail over in seconds rather than minutes. Deriving the complex design is how you learn what the simple one is giving up; choosing the simple one when it suffices is judgment, and Module 23 is about that.
 
 ## The walkthrough, as a method
 
@@ -207,6 +228,7 @@ The derivation above is one instance of a general procedure. For any sequence of
 | Claim lease | no run this hour → acceptable (late) | we hold it but do not know → read back holder | other claimers wait `ttl` | idempotent via holder ID | lease expires; another claims |
 | Send invoice N | not sent; next run sends | sent but unrecorded → dup on retry unless keyed | job cancelled by renewal failure | keyed by invoice ID → harmless | as "fails after" |
 | Record sent | recorded? no → resend → keyed | recorded; retry hits conflict → harmless | holds a transaction; keep it short | harmless | as "fails after" |
+| Finish the hour | hour still open → run again → keyed | finished, but we do not know → a repeat finds it done | next claim waits for `ttl` | same values → harmless | as "fails before" |
 
 Every cell must contain either "harmless", "acceptable because …", or a mechanism. A cell you cannot fill is a bug you have not met yet.
 
@@ -224,10 +246,10 @@ The claim under test: *the lease survives the failures it was designed for, and 
 
 This experiment needs PostgreSQL in Docker; the lab chapter shows the setup. Build a small program from the code above (this is the implementation exercise below) and:
 
-1. Run five copies with a 10-second `ttl` and a job that "sends" 100 invoices at 100 ms each, recording each in `invoices_sent`. Confirm exactly one copy runs the job per hour (use a one-minute "hour" for the test — `date_trunc('minute', now())`).
-2. Kill the running copy with `kill -9` after 3 seconds. Observe: the lease expires after `ttl`, another copy claims, and `invoices_sent` ends with exactly 100 rows, not 130.
-3. Remove the `ON CONFLICT` clause and repeat step 2. Count the duplicates. This is the failure the lock was supposed to prevent and cannot.
-4. Pause the running copy with `kill -STOP` for longer than `ttl`, let another copy claim, then `kill -CONT` the first. With fencing, the first copy's writes are rejected; without the `generation` check, they succeed. Verify both.
+1. Run five copies with a 5-second `ttl` and a job that "sends" 100 invoices at 50 ms each, recording each in `invoices_sent`. Confirm exactly one copy runs the job per hour (use a one-minute "hour" for the test — `date_trunc('minute', now())` — and start at the beginning of a minute).
+2. Kill the running copy with `kill -9` after 2 seconds. Observe: the lease expires after `ttl`, another copy claims, and `invoices_sent` ends with exactly 100 rows: in our run, 38 from the first copy and 62 from the second.
+3. Remove the primary key of `invoices_sent` and the `ON CONFLICT` clause, and repeat step 2. Count the duplicates (138 rows for 100 invoices in our run). This is the failure the lock was supposed to prevent and cannot.
+4. Pause the running copy with `kill -STOP` for longer than `ttl`, let another copy claim, then `kill -CONT` the first. It stops by itself almost at once, because its heartbeat fires on waking up. So take that away: a job that ignores its context. Without the `generation` check, it goes on writing next to the new holder (62 more rows in our run). With the check, all of these writes have no effect. Verify both.
 
 ## Exercises
 
@@ -263,6 +285,6 @@ If your three-line solution was a database claim or a lock, the zero-run cases y
 
 ## Further reading
 
-- *How to do distributed locking* — Martin Kleppmann (blog, 2016). The fencing-token argument in full, written as a critique of Redlock; the reply from Redis's author, and the reply to the reply, are worth reading for the shape of the disagreement.
-- *Designing Data-Intensive Applications* — Martin Kleppmann (book). Chapter 8, "The Trouble with Distributed Systems", is the long form of this chapter's first section; read it before Module 11.
-- *Idempotency Keys* — Stripe API documentation (docs). A production example of an external system that accepts idempotency keys, and what it promises about them; the pattern to demand from any provider you call.
+- [How to do distributed locking](https://martin.kleppmann.com/2016/02/08/how-to-do-distributed-locking.html) — Martin Kleppmann (blog, 2016). The fencing-token argument in full, written as a critique of Redlock; the reply from Redis's author, and the reply to the reply, are worth reading for the shape of the disagreement.
+- [Designing Data-Intensive Applications](https://dataintensive.net/) — Martin Kleppmann (book). Chapter 8, "The Trouble with Distributed Systems", is the long form of this chapter's first section; read it before Module 11.
+- [Idempotency Keys](https://docs.stripe.com/api/idempotent_requests) — Stripe API documentation (docs). A production example of an external system that accepts idempotency keys, and what it promises about them; the pattern to demand from any provider you call.

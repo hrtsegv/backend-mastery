@@ -54,7 +54,7 @@ The protocol every long-running service should implement, and the one `gracefuls
 
 1. Register for `SIGTERM` and `SIGINT` (`signal.NotifyContext`).
 2. On the first signal: **stop accepting** new work (close listeners; `http.Server.Shutdown` does this and stops keep-alive connections from being reused), **drain** in-flight work with a deadline, then stop background workers in dependency order, flush buffers, close pools, exit 0. Module 05 covers ordering; [Module 21](../21-production-engineering/06-graceful-shutdown.md) covers how the load balancer's draining fits in: in Kubernetes, the signal and the end of the traffic start at the same moment, so the process has to wait.
-3. Bound the whole thing to less than the supervisor's grace period. `docker stop` gives 10 seconds by default (`-t`); Kubernetes gives `terminationGracePeriodSeconds`, 30 by default, after running any `preStop` hook. When it expires, `SIGKILL`.
+3. Bound the whole thing to less than the supervisor's grace period. `docker stop` gives 10 seconds by default (`-t`); Kubernetes gives `terminationGracePeriodSeconds`, 30 by default, and a `preStop` hook uses up a part of it: the period begins *before* the hook runs. When it expires, `SIGKILL`.
 4. If a second `SIGTERM` or `SIGINT` arrives, exit immediately — an operator pressing Ctrl-C twice means it.
 
 Measured: the server started in **exec form** (`["/out/gracefulsrv"]`, so it is PID 1), a 2-second request in flight, then `docker stop -t 10`:
@@ -205,6 +205,6 @@ Exec form: `docker stop` returns in **~2.3 s** (when the request finishes), **ex
 
 ## Further reading
 
-- *Package `os/signal`* — Go documentation (docs). The complete contract for every signal, including the stdout `SIGPIPE` rule and the `SIGURG` note; read it once, entirely.
-- *`signal(7)`, `kill(2)`, `wait(2)`* — Linux manual pages (docs). Dispositions, the PID 1 rule, and reaping.
-- *Docker and the PID 1 zombie reaping problem* — Phusion (blog, 2015) and the `tini` README (source). The zombie and signal-forwarding problems as first widely described, and the small program that fixes both.
+- [Package `os/signal`](https://pkg.go.dev/os/signal) — Go documentation (docs). The complete contract for every signal, including the stdout `SIGPIPE` rule and the `SIGURG` note; read it once, entirely.
+- [`signal(7)`](https://man7.org/linux/man-pages/man7/signal.7.html), [`kill(2)`](https://man7.org/linux/man-pages/man2/kill.2.html), [`wait(2)`](https://man7.org/linux/man-pages/man2/wait.2.html) — Linux manual pages (docs). Dispositions, the PID 1 rule, and reaping.
+- [Docker and the PID 1 zombie reaping problem](https://web.archive.org/web/20251106202928/https://blog.phusion.nl/2015/01/20/docker-and-the-pid-1-zombie-reaping-problem/) — Phusion (blog, 2015) and the `tini` README (source). The zombie and signal-forwarding problems as first widely described, and the small program that fixes both.

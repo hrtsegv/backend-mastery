@@ -1,6 +1,6 @@
 ---
 title: "The lab"
-description: Setting up the environment every later module uses — Go toolchain, WSL2, Docker, Linux tracing tools, load generators — and the experiment hygiene that keeps you from fooling yourself.
+description: Setting up the environment every later module uses — Go toolchain, Linux tracing tools, Docker, load generators — and the experiment hygiene that keeps you from fooling yourself.
 ---
 
 # The lab
@@ -15,7 +15,7 @@ Write a Go benchmark, from memory, for a function `Format(id int64) string`. The
 
 ## What you need
 
-The curriculum assumes the following. The specific commands are for the machine this curriculum is being written on — Windows 11 with WSL2 — and are marked where they differ for Linux or macOS.
+The curriculum assumes the following. The commands are for Linux (Ubuntu 24.04). What is different on Windows and macOS is in [a section of its own](#on-windows-and-macos).
 
 ### Go
 
@@ -41,27 +41,21 @@ go install github.com/go-delve/delve/cmd/dlv@latest
 
 ### A Linux environment
 
-Several experiments need Linux: `strace`, `perf`, `ss`, `tcpdump`, cgroups, `epoll` behavior, and — on this machine — the race detector, which requires a C toolchain that the Windows side does not have. On Windows, use WSL2 with a real distribution. Docker Desktop installs a `docker-desktop` WSL distribution, but that is not a shell environment; install Ubuntu alongside it:
+Several experiments need Linux: `strace`, `perf`, `ss`, `tcpdump`, cgroups and `epoll` behavior. The race detector needs a C compiler, which `build-essential` brings:
 
 ```bash
-wsl --install -d Ubuntu
+sudo apt update
+sudo apt install -y build-essential strace ltrace tcpdump iproute2 \
+  sysstat procps bpftrace linux-tools-common linux-tools-generic
 ```
 
-Then, inside Ubuntu:
+Ubuntu doesn't let normal users read performance counters (`kernel.perf_event_paranoid` is 4), so `perf` needs `sudo` there. You won't need it before [Module 16](../16-performance/07-cache-locality.md#experiment), which runs it inside the lab container; until then, `pprof` and `strace` cover everything.
 
-```bash
-sudo apt update && sudo apt install -y build-essential strace ltrace tcpdump iproute2 sysstat procps bpftrace linux-tools-common linux-tools-generic
-```
-
-Install Go inside WSL2 as well (the official tarball, not the distribution package, which lags), so that the Linux side has its own toolchain. Keep a clone of this repository *inside the Linux filesystem* (for example `~/backend-mastery`) for Linux experiments: files under `/mnt/c/` go through a filesystem bridge that is slow and has different `fsync` semantics, which would corrupt every storage measurement in Module 07. Use the Windows clone for editing and the site; use the Linux clone for running.
-
-Two caveats, both **[Implementation detail]** of WSL2 at the time of writing. `perf` from `linux-tools-generic` is built for Ubuntu's kernel, not WSL2's; it may refuse to run or misreport. The usual workarounds are to invoke the binary directly from `/usr/lib/linux-tools/*/perf` or to build `perf` from the WSL2 kernel source. If it fights you, defer it: `pprof` and `strace` cover everything until [Module 16](../16-performance/07-cache-locality.md#experiment), which revisits `perf` inside the lab container. And `bpftrace` needs a kernel with BTF; recent WSL2 kernels have it, older ones do not.
-
-On Linux or macOS natively, none of this applies: install the same packages with your package manager (macOS lacks `strace` and `perf`; `dtrace` and Instruments are the local equivalents, and Docker gives you a Linux VM when you need one).
+If you would rather not install these tools, use the **lab container**: `projects/labs/linux/Dockerfile` contains Go and all of them, and [Module 02's guide](https://github.com/hrtsegv/backend-mastery/blob/main/projects/labs/README.md#module-02-linux-only) has the command.
 
 ### Docker
 
-Docker Desktop with the WSL2 backend (or Docker Engine on Linux). Used for PostgreSQL, Redis, Kafka, and the observability stack in later modules — and for running Linux tools in a throwaway container when WSL2 is inconvenient. Confirm the daemon is running:
+Docker Engine, used for PostgreSQL, Redis, Kafka, and the observability stack in later modules, and for the lab container. Confirm that the daemon is running and that you may use it without `sudo`:
 
 ```bash
 docker info --format '{{.ServerVersion}} {{.OSType}}'
@@ -70,11 +64,11 @@ docker info --format '{{.ServerVersion}} {{.OSType}}'
 PostgreSQL, when a chapter needs it:
 
 ```bash
-docker run --name pg -e POSTGRES_PASSWORD=postgres -p 5432:5432 -d postgres:17
+docker run --name pg -e POSTGRES_PASSWORD=postgres -p 5432:5432 -d postgres:18
 docker exec -it pg psql -U postgres
 ```
 
-Use the current major version; `17` is what this curriculum was written against. Data written inside the container is lost when the container is removed, which is what you want for experiments.
+`18` is the version that this curriculum measures from Module 08 on, where a `compose.yaml` brings it with everything else that the chapters need. Data written inside the container is lost when the container is removed, which is what you want for experiments.
 
 ### Load generators
 
@@ -87,6 +81,16 @@ go install github.com/tsenart/vegeta/v12@latest
 `vegeta attack -rate=1000/s -duration=30s` generates a fixed arrival rate and reports percentiles. `oha` (a Rust binary; download a release or `cargo install oha`) is comfortable for quick checks, but be careful: `oha -q 1000 -z 30s` limits the rate of a fixed number of connections that wait for their answers, so it is closed-loop, and you need `--latency-correction` for honest percentiles. `ab` is closed-loop without any correction. `wrk` is closed-loop too, and adds an estimate of the missing slow requests afterwards. [Module 16](../16-performance/02-load-testing.md#what-the-usual-tools-do) measures these differences against a server with a known fault.
 
 `k6` is worth installing when a test needs scripting (multi-step user flows); it supports open-loop "arrival rate" executors.
+
+### On Windows and macOS
+
+**Windows:** use WSL2 with a real distribution. Docker Desktop brings a `docker-desktop` distribution, but that one is not a shell environment. Install Ubuntu next to it with `wsl --install -d Ubuntu`, and follow the steps above *inside* it, including its own Go (the official tarball; the distribution's package lags behind). Three things to know:
+
+- Keep a clone of this repository inside the Linux filesystem, for example `~/backend-mastery`. Files under `/mnt/c/` go through a bridge that is slow and has different `fsync` semantics, which would spoil every storage measurement in Module 07.
+- `perf` from `linux-tools-generic` is built for Ubuntu's kernel and not for the one of WSL2, so it may refuse to run or misreport (**[Implementation detail]** of WSL2). Use the lab container, or leave it.
+- `bpftrace` needs a kernel with BTF. Recent WSL2 kernels have it, older ones don't.
+
+**macOS:** there is no `strace` and no `perf`; `dtrace` and Instruments are the local equivalents. Docker runs a Linux VM, so the lab container is the simplest way to run the Linux experiments.
 
 ## Experiment hygiene
 
@@ -154,7 +158,7 @@ go test ./01-foundations/labcheck -run '^$' -bench . -benchmem -count 6 | tee be
 benchstat bench.txt
 ```
 
-`-run '^$'` skips the unit tests so only benchmarks run. On this machine:
+`-run '^$'` skips the unit tests so only benchmarks run. Output from a laptop with Windows 11 and an i7-11850H (yours will differ in the first lines and in the numbers):
 
 ```
 goos: windows
@@ -234,7 +238,7 @@ Showing top 12 nodes out of 86
 go run -race ./01-foundations/racy
 ```
 
-On this machine that fails immediately with `-race requires cgo`, because the Windows side has no C compiler; in WSL2 (where `build-essential` provides one) it prints a report of the shape:
+Without a C compiler, that fails immediately with `-race requires cgo`. With one, it prints a report of the shape:
 
 ```
 ==================
@@ -257,7 +261,7 @@ Confirm you can produce this report in your Linux environment. The race detector
 
 ### 4. A system-call trace (Linux)
 
-In WSL2 or a Linux container, from the Linux clone:
+On Linux, in WSL2, or in the lab container:
 
 ```bash
 cd projects/labs
@@ -322,13 +326,13 @@ Ways a benchmark's result can be wrong without the function being at fault: the 
 
 ## Summary
 
-- The lab: Go 1.26 with `benchstat`, `staticcheck`, `govulncheck`, `dlv`; a Linux environment (WSL2 with Ubuntu on Windows) with `strace`, `tcpdump`, `ss`, `perf`, `bpftrace`; Docker for databases and queues; open-loop load generators.
+- The lab: Go 1.26 with `benchstat`, `staticcheck`, `govulncheck`, `dlv`; a Linux environment (your own, WSL2, or the lab container) with `strace`, `tcpdump`, `ss`, `perf`, `bpftrace`; Docker for databases and queues; open-loop load generators.
 - Hygiene: one variable, warm-up, repetition with `benchstat`, a controlled machine, no `-race` while measuring, a recorded environment, raw data kept, work verified to happen (`b.Loop()`), the harness excluded, a sanity check against the ladder.
-- Verified here: benchmarks and `benchstat`, CPU profiles, the race detector's requirements (cgo — WSL2 on this machine), the shape of `strace` and `tcpdump` output, a database round trip.
+- Verified here: benchmarks and `benchstat`, CPU profiles, the race detector's requirements (cgo, so a C compiler), the shape of `strace` and `tcpdump` output, a database round trip.
 - Record every result as claim, setup, procedure, data, result, interpretation — including what was not shown.
 
 ## Further reading
 
-- *Package testing* — Go documentation (docs). The sections on benchmarks and on `B.Loop` state exactly what the harness guarantees; read them once so you never write the old form again.
-- *Systems Performance*, 2nd ed. — Brendan Gregg (book). Chapter 12, "Benchmarking", is the definitive catalogue of ways benchmarks lie, with the "active benchmarking" method that this chapter's hygiene rules summarize.
-- *benchstat* — golang.org/x/perf (docs, in the module's README). What the `±` and `p` values mean and how to structure comparisons; two pages, and required reading before you cite one.
+- [Package testing](https://pkg.go.dev/testing) — Go documentation (docs). The sections on benchmarks and on `B.Loop` state exactly what the harness guarantees; read them once so you never write the old form again.
+- [Systems Performance](https://www.brendangregg.com/systems-performance-2nd-edition-book.html), 2nd ed. — Brendan Gregg (book). Chapter 12, "Benchmarking", is the definitive catalogue of ways benchmarks lie, with the "active benchmarking" method that this chapter's hygiene rules summarize.
+- [benchstat](https://pkg.go.dev/golang.org/x/perf/cmd/benchstat) — golang.org/x/perf (docs, in the module's README). What the `±` and `p` values mean and how to structure comparisons; two pages, and required reading before you cite one.

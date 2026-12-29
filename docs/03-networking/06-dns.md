@@ -50,7 +50,7 @@ lookup 10:   2.8ms  addrs=[104.20.23.154 172.66.147.243] err=<nil>
 10 lookups, mean 14.3ms — every one a network round trip
 ```
 
-The first lookup was 104 ms (the full recursive walk, cold). The rest were single-digit milliseconds — but *not zero*, and not free: each is a real query to the recursive resolver, which had the answer cached and returned it fast. **Go's `net` package does not cache DNS results** (**[Implementation detail]**, and a deliberate design choice — the standard library leaves caching to the recursive resolver and the OS). So a Go service that resolves the same name on every request makes a DNS query on every request; the recursive resolver's cache makes each cheap, but each is still a round trip to that resolver, and if the resolver is slow, overloaded, or far away, that cost is on every request — the 8% incident. This is different from a browser or many other runtimes, which keep an in-process cache, and it is the reason production Go services that call a small set of names often add a small caching layer (or rely on connection reuse, Chapter 11, so the name is resolved once per connection rather than once per request — the real mitigation).
+The first lookup was 104 ms (the full recursive walk, cold). The rest were single-digit milliseconds — but *not zero*, and not free: each is a real query to the recursive resolver, which had the answer cached and returned it fast. **Go's `net` package does not cache DNS results** (**[Implementation detail]**, and a deliberate design choice — the standard library leaves caching to the recursive resolver and the OS). It only merges lookups for the same name that run at the same moment into one. So a Go service that resolves the same name on every request makes a DNS query on every request; the recursive resolver's cache makes each cheap, but each is still a round trip to that resolver, and if the resolver is slow, overloaded, or far away, that cost is on every request — the 8% incident. This is different from a browser or many other runtimes, which keep an in-process cache, and it is the reason production Go services that call a small set of names often add a small caching layer (or rely on connection reuse, Chapter 11, so the name is resolved once per connection rather than once per request — the real mitigation).
 
 The 104 ms first lookup versus 3 ms warm is the caching hierarchy working; the fact that even the warm ones are round trips is the thing to design around.
 
@@ -61,7 +61,7 @@ Go has two resolvers, and which one runs affects behavior in ways that cause rea
 - **The pure-Go resolver** — Go's own DNS client, which reads `/etc/resolv.conf` and talks to the nameservers directly. It runs each lookup on a goroutine (no thread pinned), respects the `context` deadline, and does not depend on the C library.
 - **The cgo resolver** — calls the C library's `getaddrinfo`, which respects the full system configuration (`/etc/nsswitch.conf`, NSS modules like `mdns`, `sssd`, LDAP), but blocks an OS thread per lookup (Module 02: `getaddrinfo` is a blocking syscall path) and does not honor Go context deadlines as cleanly.
 
-Go chooses at runtime based on the platform and configuration, and you can force it with `GODEBUG=netdns=go` or `netdns=cgo`. The lab's `dnslookup` with `GODEBUG=netdns=go+2` shows the decision:
+Go chooses at runtime. On Linux it prefers its own resolver, and switches to cgo if `/etc/nsswitch.conf` or `/etc/resolv.conf` ask for something that it can't do (**[Implementation detail]**, Go 1.26). You can force the choice with `GODEBUG=netdns=go` or `netdns=cgo`. The lab's `dnslookup` with `GODEBUG=netdns=go+2` shows the decision:
 
 ```
 go package net: confVal.netCgo = false  netGo = true
@@ -69,7 +69,7 @@ go package net: GODEBUG setting forcing use of the Go resolver
 go package net: hostLookupOrder(example.com) = files,dns
 ```
 
-`hostLookupOrder(example.com) = files,dns` means: check `/etc/hosts` first (`files`), then DNS. The order and the resolver choice come from the system configuration, and the surprises are: (a) on a musl-based image (Alpine) the behavior differs from glibc, a classic "works on my Ubuntu, breaks in the Alpine container" bug; (b) the cgo resolver blocking a thread per lookup means a DNS outage under load can exhaust threads (Module 02's 10,000-thread limit); (c) the pure-Go resolver's handling of `/etc/resolv.conf` options (search domains, `ndots`) is what produces the Kubernetes storm below. The **[Common practice]** for Go services in containers is the pure-Go resolver (often the default in a `FROM scratch` or distroless image with no libc), which is why understanding its `resolv.conf` handling matters.
+`hostLookupOrder(example.com) = files,dns` means: check `/etc/hosts` first (`files`), then DNS. The order and the resolver choice come from the system configuration, and the surprises are: (a) on a musl-based image (Alpine) the behavior differs from glibc, a classic "works on my Ubuntu, breaks in the Alpine container" bug; (b) the cgo resolver blocks a thread per lookup, and Go allows at most 500 of them at once, so in a DNS outage the 501st lookup waits in a queue behind lookups that are all timing out; (c) the pure-Go resolver's handling of `/etc/resolv.conf` options (search domains, `ndots`) is what produces the Kubernetes storm below. The **[Common practice]** for Go services in containers is the pure-Go resolver (often the default in a `FROM scratch` or distroless image with no libc), which is why understanding its `resolv.conf` handling matters.
 
 ## DNS as service discovery
 
@@ -89,20 +89,22 @@ nameserver 10.96.0.10
 options ndots:5
 ```
 
-The `search` list and `ndots:5` are the trap. `ndots:5` means: if the name you are resolving has *fewer than 5 dots*, try it with each search domain appended *first*, and only try it as-is if all of those fail. So resolving the bare name `payments` (zero dots) generates:
+The `search` list and `ndots:5` are the trap. `ndots:5` means: if the name you are resolving has *fewer than 5 dots*, try it with each search domain appended *first*, and only try it as-is if all of those fail. The search ends at the first name that exists. So the cost depends on where the name lives (this pod is in the namespace `default`):
 
-1. `payments.default.svc.cluster.local` — try
-2. `payments.svc.cluster.local` — try
-3. `payments.cluster.local` — try
-4. `payments` — finally, as-is
+| Name | Tried | DNS queries (A and AAAA) |
+|---|---|---|
+| `payments`, same namespace | `payments.default.svc.cluster.local`: found | 2 |
+| `payments.shop`, another namespace | `….default.svc.cluster.local`: no; `payments.shop.svc.cluster.local`: found | 4 |
+| `api.stripe.com`, external | three search domains: no; then `api.stripe.com`: found | **8**, six of them for nothing |
+| `payments`, but it doesn't exist (a typo, or deleted) | all four: no | 8 |
 
-Four lookups for one name — and because each name has both A and AAAA queries, potentially **eight DNS queries** for one `payments`. Resolving an *external* name like `api.stripe.com` (2 dots, still < 5) does the same: it tries `api.stripe.com.default.svc.cluster.local` (fails), then the other search domains (fail), then finally `api.stripe.com` — so every external lookup pays for several failed cluster-internal lookups first. Multiply by every pod resolving every dependency on a short TTL through one CoreDNS deployment, and DNS becomes the cluster's bottleneck — the storm. The fixes are well known and instructive: use fully-qualified names with a trailing dot (`api.stripe.com.`, which has enough dots or the explicit root to skip the search list), lower `ndots`, run a node-local DNS cache (NodeLocal DNSCache), and cache in the application. Knowing that `ndots:5` turns one name into many queries is one of the highest-value pieces of Kubernetes networking knowledge there is.
+External names are the expensive ones, and they are often the ones that a service resolves most. Even `payments.default.svc.cluster.local` has only 4 dots, so without a final dot it goes through the search list as well. Multiply by every pod resolving every dependency on a short TTL through one CoreDNS deployment, and DNS becomes the cluster's bottleneck — the storm. The fixes are well known and instructive: use fully-qualified names with a trailing dot (`api.stripe.com.`: the dot says that the name is complete, so the search list is skipped), lower `ndots`, run a node-local DNS cache (NodeLocal DNSCache), and cache in the application. Knowing that `ndots:5` turns one name into many queries is one of the highest-value pieces of Kubernetes networking knowledge there is.
 
 ## Failure modes
 
 DNS fails in ways that masquerade as other problems:
 
-- **`no such host` (NXDOMAIN)** — the name genuinely does not resolve, *or* a resolver returned NXDOMAIN spuriously (an overloaded resolver, a search-domain miss cached). Intermittent NXDOMAIN for a name that exists is often **negative caching**: a failed lookup is cached (by the SOA record's negative-TTL) and returned for that duration, so a transient resolver failure sticks for seconds to minutes.
+- **`no such host` (NXDOMAIN)** — some server said that the name does not exist. If it does exist, there are two usual explanations. One is **negative caching**: somebody asked before the record was created, and the "no" is cached for the negative TTL of the zone (from its SOA record), so it lives on for seconds to minutes. The other is several nameservers that don't know the same things, for example one inside the company network and one outside. An *overloaded* resolver gives other errors: `i/o timeout`, or `server misbehaving` (SERVFAIL). Go keeps the three apart, and so should your logs.
 - **Slow resolution** — the resolver is overloaded or far; every request pays it (the 8% incident); the fix is caching and connection reuse.
 - **Stale answers** — a cached mapping outlives a service's move; short TTLs and active re-resolution mitigate.
 - **Resolver unavailable** — `/etc/resolv.conf` points at a dead nameserver, or CoreDNS is down; everything that resolves a name fails, which in a microservice cluster is everything. DNS is a single point of failure that is easy to forget is on the critical path of every request.
@@ -135,7 +137,7 @@ Predict, then look:
 
 1. **Debugging.** A Go service's p99 has a 100 ms component that appears only on cold connections and disappears under sustained load. Traces show the time is before the TCP connect. Name the cause, explain why load makes it disappear (connection reuse), and give two fixes.
 2. **Debugging.** After migrating a service from an Ubuntu base image to Alpine, DNS resolution of an internal name starts failing in ways it never did. What changed (glibc vs. musl `getaddrinfo`, resolver selection), and how would you confirm it with `GODEBUG`?
-3. **Estimation.** A cluster has 500 pods, each with 8 dependencies, at 100 requests/s per pod, resolving service names with `ndots:5` (4 attempts each) and no application caching, on a 30 s TTL. Estimate the DNS query rate hitting CoreDNS. Which single change reduces it most?
+3. **Estimation.** A cluster has 500 pods at 100 requests/s each. Every request calls 8 external APIs by name, with `ndots:5`, without connection reuse and without a cache in the application. Estimate the DNS query rate that hits CoreDNS. What remains of it with a trailing dot in every name? With connection reuse, if a connection lives for 5 minutes and each pod holds 10 per API? Which change would you make first?
 4. **Design.** Your service calls three external APIs by name and its p99 shows DNS on the critical path. Design the caching: where (application, node-local, connection reuse), what TTL, and how you handle the API's addresses actually changing. What does each choice trade?
 
 ## Common misconceptions
@@ -143,8 +145,8 @@ Predict, then look:
 - **"DNS is resolved once and cached by my program."** Go's `net` package does not cache; every lookup is a query. Caching is in the recursive resolver and (sometimes) the OS, not your process.
 - **"A DNS lookup is instant."** It is a network round trip, single-digit milliseconds warm, 100+ ms cold; on every request if you resolve per request.
 - **"DNS-based service discovery load-balances."** It spreads load only with uniform client selection and frequent re-resolution; caching and connection reuse pin clients to answers.
-- **"`ndots` is an obscure setting."** In Kubernetes `ndots:5` turns one bare name into several queries and makes every external lookup pay for failed internal ones — a top cause of cluster DNS overload.
-- **"If the name exists, resolution succeeds."** Negative caching can return NXDOMAIN for an existing name after a transient failure, for the negative TTL.
+- **"`ndots` is an obscure setting."** In Kubernetes `ndots:5` makes every external lookup pay for three failed internal ones first — a top cause of cluster DNS overload.
+- **"If the name exists, resolution succeeds."** If somebody asked before the name existed, negative caching repeats the "no" for the negative TTL.
 
 ## Interview perspective
 
@@ -152,18 +154,18 @@ DNS questions are usually incident-shaped: "requests are intermittently failing 
 
 ## Solution to the prediction
 
-Ten `http.Get` calls to the same name make **ten DNS lookups** — Go's `net` package does not cache between them (though the recursive resolver does, making 2–10 fast but not free). In practice a single `http.Client` reusing one pooled connection resolves once at dial time, so the *lookups* happen per new connection, not per request — which is the real mitigation. In a Kubernetes pod, resolving the bare name `payments` with `ndots:5` tries it against each `search` domain first — `payments.default.svc.cluster.local`, `payments.svc.cluster.local`, `payments.cluster.local`, then `payments` — and each attempt issues both an A and a AAAA query, so **up to eight DNS queries** for the one name.
+Ten `http.Get` calls to the same name make **ten DNS lookups** — Go's `net` package does not cache between them (though the recursive resolver does, making 2–10 fast but not free). In practice a single `http.Client` reusing one pooled connection resolves once at dial time, so the *lookups* happen per new connection, not per request — which is the real mitigation. In a Kubernetes pod, resolving the bare name `payments` with `ndots:5` tries it against each `search` domain first — `payments.default.svc.cluster.local`, `payments.svc.cluster.local`, `payments.cluster.local`, then `payments` — and each attempt issues both an A and a AAAA query. It stops at the first hit: **two queries** if the service is in the same namespace, and **eight** in the worst case. External names are always that worst case.
 
 ## Summary
 
 - A name resolves through a recursive resolver walking the root → TLD → authoritative hierarchy, cached at each level by TTL, over UDP with TCP fallback; A/AAAA/CNAME/SRV are the records a backend meets.
 - Go's `net` package does not cache; every lookup is a round trip (measured: 104 ms cold, ~3–6 ms warm, never 0), so per-request resolution puts DNS on every request — mitigated by connection reuse and application caching.
-- Go chooses the pure-Go resolver (context-aware, no thread pinned) or the cgo resolver (`getaddrinfo`, full NSS, blocks a thread); the choice (`GODEBUG=netdns`) causes glibc-vs-musl and thread-exhaustion surprises.
+- Go chooses the pure-Go resolver (context-aware, no thread pinned) or the cgo resolver (`getaddrinfo`, full NSS, blocks a thread); the choice (`GODEBUG=netdns`) causes glibc-vs-musl surprises, and a queue behind 500 blocked threads in an outage.
 - DNS-based service discovery is cached and eventually consistent — a preview of Modules 09 and 12; connection pools pin to a resolved IP and miss changes until the connection breaks.
-- `ndots:5` plus the Kubernetes search list turns one bare name into several queries (and every external name into several failed internal ones); fully-qualified names, node-local DNS cache, and application caching are the fixes.
+- `ndots:5` plus the Kubernetes search list turns every external name into eight queries, six of which fail; fully-qualified names, node-local DNS cache, and application caching are the fixes.
 
 ## Further reading
 
 - *DNS and BIND*, 5th ed. — Liu & Albitz (book). The reference for how the hierarchy, caching, and record types actually work; dense but definitive.
-- *Kubernetes DNS-Based Service Discovery* and the `ndots` discussion in the Kubernetes docs and CoreDNS docs (docs). The `search`/`ndots` behavior and the NodeLocal DNSCache mitigation, from the source.
-- *Go's `net` package resolver documentation and the `GODEBUG=netdns` settings* (docs). Which resolver runs when, and how to force and observe the choice — required before debugging any Go DNS behavior.
+- [Kubernetes DNS-Based Service Discovery](https://kubernetes.io/docs/concepts/services-networking/dns-pod-service/) and the `ndots` discussion in the Kubernetes docs and CoreDNS docs (docs). The `search`/`ndots` behavior and the NodeLocal DNSCache mitigation, from the source.
+- [Go's `net` package resolver documentation and the `GODEBUG=netdns` settings](https://pkg.go.dev/net#hdr-Name_Resolution) (docs). Which resolver runs when, and how to force and observe the choice — required before debugging any Go DNS behavior.

@@ -5,9 +5,9 @@ description: The complete curriculum architecture — seven stages, twenty-three
 
 # Roadmap
 
-This is the complete plan for the curriculum. It is the reference for *what exists, in what order, and why*. Each module's landing page carries the detailed chapter plan; this page carries the architecture.
+This is the map of the whole curriculum: *what exists, in what order, and why*. Each module's landing page lists its chapters and labs; this page shows how the modules fit together.
 
-The plan is intentionally large. It will be built **one module at a time**, reviewed, and revised. Chapter lists on module pages are tentative until the module is written.
+The curriculum is intentionally large. You don't have to read it in one go: every module ends with a checkpoint, and every stage with something that you can show.
 
 ## Design principles behind the ordering
 
@@ -40,7 +40,7 @@ Sizing below is a rough estimate of focused hours (reading, experiments, project
 | XL | 70–120 |
 | Capstone | 150–300 |
 
-Total: on the order of 900–1300 hours. At 10 focused hours per week that is roughly two years; at 20, roughly one. This is a multi-year program by design.
+Added up over all modules, that is 930 to 1,700 hours. At 10 focused hours per week, it takes two to three years; at 20, one to one and a half. This is a multi-year program by design. Reading alone is the small part: about 100 hours.
 
 ---
 
@@ -74,7 +74,7 @@ By the end you should be able to:
 - Explain what `fsync` does and does not guarantee, and the path from `write()` to durable bytes.
 - Diagnose fd exhaustion, `TIME_WAIT` accumulation, and throttling from `/proc` and standard tools.
 
-Projects: none; twenty-five Linux experiments in `projects/labs/02-operating-systems` (run in WSL2 or the lab container `projects/labs/linux`), every result measured and pasted into the chapters. Checkpoint: six incidents — a container killed with a small heap, a 90 ms latency floor from CPU throttling, descriptor exhaustion behind a passing health check, a full accept queue after deploy, "we call fsync" on an ephemeral volume, and reading a syscall profile.
+Projects: none; twenty-seven Linux experiments in `projects/labs/02-operating-systems` (run in WSL2 or the lab container `projects/labs/linux`), every result measured and pasted into the chapters. Checkpoint: six incidents — a container killed with a small heap, a 90 ms latency floor from CPU throttling, descriptor exhaustion behind a passing health check, a full accept queue after deploy, "we call fsync" on an ephemeral volume, and reading a syscall profile.
 
 ### 03 · Networking — *L*
 
@@ -156,7 +156,7 @@ By the end you should be able to:
 - Implement a crash-safe write-ahead log and a simplified LSM-tree with Bloom filters and compaction.
 - Reason about a storage engine's behavior under a described workload with numbers.
 
-Projects: [**P2.2 WAL**](../07-storage-engines/11-project-wal.md), [**P2.3 minikv**](../07-storage-engines/12-project-minikv.md), and [**P2.4 COW B+ tree**](../07-storage-engines/13-project-btree.md) (recommended, optional). Eight runnable labs distinguish real I/O/codec measurements from explicit work and persistence models. Source reading: bbolt v1.4.3's commit path and LevelDB 1.23's skip-list concurrency contract. [Checkpoint](../07-storage-engines/14-checkpoint.md): six incidents covering durability, amplification, deletion/version retention, root/lifetime ordering, backups and byte-format contracts.
+Projects: [**P2.2 WAL**](../07-storage-engines/11-project-wal.md), [**P2.3 minikv**](../07-storage-engines/12-project-minikv.md), and [**P2.4 COW B+ tree**](../07-storage-engines/13-project-btree.md) (recommended, optional). Ten runnable labs distinguish real I/O/codec measurements from explicit work and persistence models. Source reading: bbolt v1.4.3's commit path and LevelDB 1.23's skip-list concurrency contract. [Checkpoint](../07-storage-engines/14-checkpoint.md): six incidents covering durability, amplification, deletion/version retention, root/lifetime ordering, backups and byte-format contracts.
 
 ### 08 · Databases — *L*
 
@@ -439,7 +439,7 @@ By the end of its fourth part (second half of the capstone) you should be able t
 
 ### 23 · Expert Practice — *L*
 
-Engineering judgment: evaluating code and designs (coupling, cohesion, dependency direction, abstraction timing, when *not* to use patterns, technical debt as a model, API stability); code review as a skill with flawed-PR exercises; design review and ADRs; the index of source-code expeditions (Go runtime, `net/http`, `grpc-go`, PostgreSQL, Redis, Kafka, NATS, etcd); grand multi-domain checkpoints; interview synthesis across system design, debugging, concurrency, databases, networking, distributed systems, and performance; the graduation review; a curated reading list for continuing.
+Engineering judgment: evaluating code and designs (coupling, cohesion, dependency direction, abstraction timing, when *not* to use patterns, technical debt as a model, API stability); code review as a skill with flawed-PR exercises; design review and ADRs; the index of all source-code expeditions in the book, and eight new ones; the cold read of a system you don't know; incidents that run through several systems; interviews, with a program that draws questions from the whole book; the graduation review with its material; a rhythm and a short reading list for the time after.
 
 By the end you should be able to:
 - Review a PR or a design and find what matters, and explain it to its author constructively.
@@ -451,11 +451,11 @@ By the end you should be able to:
 
 ## Traversal notes
 
-- **Default path:** numeric order. It is the path with no forward references.
+- **Default path:** numeric order. It is the path on which nothing is used before it has been explained.
 - **If you need distributed systems sooner:** 01 → 03 (through TCP) → 05 → 07 (through WAL) → 11 → 12 → 13. You will backfill 02, 04, 06, 08, 09, 10 afterwards; expect some forward references to be uncomfortable.
 - **If you need interview readiness sooner:** 01 → 10 → 11 → 12 → 20 in read-only mode, then return to build projects. Reading without building produces weak answers; treat this as triage, not a path.
 - **Do not skip 01.** It is short and every later module assumes its vocabulary (the question framework, claim tags, Little's Law, the lab).
 
 ## How this roadmap changes
 
-The roadmap is revised after each module is written and reviewed. Chapter lists on module pages move from "planned" to "written"; outcomes get sharpened when a module's checkpoint reveals what actually matters; new prerequisites discovered during writing are added to the [Dependency Graph](./02-dependency-graph.md). The [Knowledge Map](./08-knowledge-map.md) tracks the learner's side of the same story.
+All modules are written. What still changes: outcomes get sharper when a checkpoint shows what actually matters, and prerequisites that turn up while working through a module are added to the [Dependency Graph](./02-dependency-graph.md). The [Knowledge Map](./08-knowledge-map.md) tells the learner's side of the same story.

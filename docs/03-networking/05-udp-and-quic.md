@@ -5,7 +5,7 @@ description: What UDP gives you (a thin wrapper over IP) and what it makes you b
 
 # UDP and QUIC
 
-A team builds a metrics pipeline on UDP because "it's faster than TCP" and loses 3% of metrics under load with no idea which 3% or why. A different team can't understand why HTTP/3 — which runs over UDP — is *not* slower than HTTP/2, given that "UDP is unreliable". A third wonders why QUIC, a transport protocol, ships inside every major browser and Go's `net/http` client rather than in the kernel.
+A team builds a metrics pipeline on UDP because "it's faster than TCP" and loses 3% of metrics under load with no idea which 3% or why. A different team can't understand why HTTP/3 — which runs over UDP — is *not* slower than HTTP/2, given that "UDP is unreliable". A third wonders why QUIC, a transport protocol, ships inside every major browser rather than in the kernel.
 
 Chapter 4 was TCP's reliability machinery. This chapter is the two protocols that do *not* use it: UDP, which hands you IP's raw unreliability with almost nothing added, and QUIC, which rebuilds all of TCP's machinery — plus TLS — in user space over UDP, to fix two things TCP cannot. The point is not to make you a QUIC implementer; it is to know what UDP actually costs you, why QUIC exists, and when either is the right choice for a backend service.
 
@@ -49,14 +49,14 @@ QUIC is a full transport protocol — reliable, ordered, congestion-controlled, 
 
 ## Why QUIC is in user space
 
-The question in the prediction, and a genuinely instructive one. QUIC lives in user-space libraries (in the browser, in Go's `golang.org/x/net/http3` and the `quic-go` library, in `ngtcp2`) rather than in the kernel, and this is a deliberate design choice with real trade-offs:
+The question in the prediction, and a genuinely instructive one. QUIC lives in user-space libraries (in the browser, in Go's `golang.org/x/net/quic` and the `quic-go` library, in `ngtcp2`) rather than in the kernel, and this is a deliberate design choice with real trade-offs:
 
 - **Deployability.** TCP changes must ship in the kernel, which means waiting years for every OS on every client to update — TCP Fast Open and even basic congestion-control improvements took a decade to become usable because of this. A user-space protocol ships with the application; QUIC could iterate rapidly precisely because a browser update, not a kernel update, deploys a new version. This "ossification" of TCP — middleboxes and kernels frozen around its exact wire format — is the deeper reason QUIC also *encrypts almost its entire packet*, including most of the header: so that middleboxes cannot inspect it, cannot come to depend on its format, and cannot ossify it the way they ossified TCP.
 - **The cost: CPU.** A kernel-space, hardware-offloaded TCP stack is highly optimized; QUIC in user space processes every packet in application code, with a syscall (`recvmsg`/`sendmsg`) per packet or batch and encryption on every packet. Early QUIC implementations used 2–3× the CPU of TCP for the same throughput; `sendmmsg`/`recvmmsg` batching, UDP segmentation offload (GSO/GRO), and kernel support have narrowed but not closed the gap. For a backend service moving bulk data between two datacenters you control, QUIC's fixes (client mobility, cross-stream HOL) may buy nothing while the CPU cost is real — which is why **backend-to-backend traffic is often still TCP/HTTP2 while edge-to-client traffic moves to QUIC/HTTP3**.
 
 ## QUIC and HTTP/3 in Go
 
-Go's standard `net/http` does not implement HTTP/3 or QUIC in the standard library as of Go 1.26 (**[Implementation detail]** — HTTP/1.1 and HTTP/2 are built in; HTTP/3 support lives in `golang.org/x/net/http3` and the third-party `quic-go`, and there is ongoing work toward a standard-library `crypto/quic`/`net/quic`). So a Go backend that wants to *serve* or *call* HTTP/3 today reaches for a library, and a Go backend that does nothing special speaks HTTP/1.1 and HTTP/2 (Chapters 8–9). This is worth knowing before designing around HTTP/3: it is not the free default in Go that HTTP/2 is.
+Go's standard `net/http` does not implement HTTP/3 or QUIC in the standard library as of Go 1.26 (**[Implementation detail]** — HTTP/1.1 and HTTP/2 are built in; HTTP/3 support lives in the third-party `quic-go` and in `golang.org/x/net/http3` with `golang.org/x/net/quic`, whose documentation still said "not ready for production usage" in December 2026). So a Go backend that wants to *serve* or *call* HTTP/3 today reaches for a library, and a Go backend that does nothing special speaks HTTP/1.1 and HTTP/2 (Chapters 8–9). This is worth knowing before designing around HTTP/3: it is not the free default in Go that HTTP/2 is.
 
 ## What breaks this design
 
@@ -71,7 +71,7 @@ Go's standard `net/http` does not implement HTTP/3 or QUIC in the standard libra
 QUIC needs a library and HTTP/3 needs a server that speaks it, so this chapter's experiment is UDP loss under load, using the tools directly (a full Go QUIC experiment is left for the interested reader with `quic-go`):
 
 ```bash
-# lab container
+# lab container (apt-get update && apt-get install -y pv)
 # a UDP sink that reads slowly, and a fast sender, to force buffer-drop:
 # terminal 1: nc -u -l 9100 | pv -L 10k > /dev/null      # slow reader (10 KB/s)
 # terminal 2: yes | head -c 10000000 | nc -u 127.0.0.1 9100   # fast sender
@@ -119,6 +119,6 @@ UDP lacks, versus TCP: reliability (retransmission), ordering, de-duplication, c
 
 ## Further reading
 
-- *QUIC: A UDP-Based Multiplexed and Secure Transport* — RFC 9000, and the HTTP/3 RFC 9114 (specs). The authoritative definition; read the introduction and the streams section for the HOL-blocking argument.
-- *The QUIC Transport Protocol: Design and Internet-Scale Deployment* — Langley et al., SIGCOMM (paper, 2017). Google's account of why they built it, the ossification problem, and the measured deployment results.
-- *HTTP/3 explained* — Daniel Stenberg (book, free online). The clearest practitioner narrative of QUIC and HTTP/3, by curl's author, including the fallback and CPU realities.
+- [QUIC: A UDP-Based Multiplexed and Secure Transport](https://www.rfc-editor.org/rfc/rfc9000) — [RFC 9000](https://www.rfc-editor.org/rfc/rfc9000), and the HTTP/3 [RFC 9114](https://www.rfc-editor.org/rfc/rfc9114) (specs). The authoritative definition; read the introduction and the streams section for the HOL-blocking argument.
+- [The QUIC Transport Protocol: Design and Internet-Scale Deployment](https://research.google/pubs/the-quic-transport-protocol-design-and-internet-scale-deployment/) — Langley et al., SIGCOMM (paper, 2017). Google's account of why they built it, the ossification problem, and the measured deployment results.
+- [HTTP/3 explained](https://http3-explained.haxx.se/) — Daniel Stenberg (book, free online). The clearest practitioner narrative of QUIC and HTTP/3, by curl's author, including the fallback and CPU realities.

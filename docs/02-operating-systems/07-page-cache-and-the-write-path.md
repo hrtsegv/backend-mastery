@@ -118,7 +118,7 @@ Predict, then change:
 1. In `writepath`, use 64 KiB writes instead of 4 KiB. Which regimes get proportionally more expensive and which barely change? What does that say about where the fixed cost is?
 2. Write 512 MiB with plain `write` and watch `Dirty` in `/proc/meminfo` every 100 ms from another shell, then call `fsync` and watch `Writeback`. How long does the kernel take to write it back on its own if you do not?
 3. Read `coldwarm`'s file with a 4 KiB buffer at random offsets instead of sequentially, cold. What happened to readahead, and to the throughput? Now add `unix.Fadvise(..., FADV_RANDOM)`; then `FADV_WILLNEED` on the whole file before reading.
-4. Run `writepath` on the Windows-side bind mount (`/work/...`, a 9p filesystem). Do not trust any number it gives you; explain why, and what that implies for running storage experiments on a mounted host directory.
+4. Run `writepath -dir` on two different places: your home directory and `/dev/shm`. On Windows or macOS, also run it on a directory that Docker mounts from the host. For each, name the filesystem (`findmnt -T <dir>`) and say whether you would trust the number, and why.
 
 ## Exercises
 
@@ -154,6 +154,6 @@ After `write`: the bytes are in the **page cache**, ~**4 µs**. After `fsync`: o
 
 ## Further reading
 
-- *`fsync(2)`, `open(2)` (the `O_DIRECT` and `O_SYNC` notes), `fadvise(2)`, `mincore(2)`* — Linux manual pages (docs). The exact guarantees, the alignment rules, and the hints.
-- *Ensuring data reaches disk* — Jeff Moyer, LWN (article, 2011). The four-buffer model, drive caches, `FUA`, and the directory-fsync rule in one careful piece; the best single read on this chapter's subject.
-- *PostgreSQL's fsync() surprise* — LWN (article, 2018), and the PostgreSQL wiki page "Fsync Errors". What happens when `fsync` fails, why it lost data, and what changed in the kernel and the database; Module 07 returns to it.
+- [`fsync(2)`](https://man7.org/linux/man-pages/man2/fsync.2.html), [`open(2)`](https://man7.org/linux/man-pages/man2/open.2.html) (the `O_DIRECT` and `O_SYNC` notes), [`posix_fadvise(2)`](https://man7.org/linux/man-pages/man2/posix_fadvise.2.html), [`mincore(2)`](https://man7.org/linux/man-pages/man2/mincore.2.html) — Linux manual pages (docs). The exact guarantees, the alignment rules, and the hints.
+- [Ensuring data reaches disk](https://lwn.net/Articles/457667/) — Jeff Moyer, LWN (article, 2011). The four-buffer model, drive caches, `FUA`, and the directory-fsync rule in one careful piece; the best single read on this chapter's subject.
+- [PostgreSQL's fsync() surprise](https://lwn.net/Articles/752063/) — LWN (article, 2018), and the PostgreSQL wiki page "Fsync Errors". What happens when `fsync` fails, why it lost data, and what changed in the kernel and the database; Module 07 returns to it.

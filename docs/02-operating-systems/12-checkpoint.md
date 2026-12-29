@@ -18,25 +18,25 @@ A Go 1.26 service runs in Kubernetes with `limits.memory: 1Gi`. It is OOM-killed
 ```
 memory.max      1073741824
 memory.current  1072300032
-memory.stat:    anon 1010 MiB   file 48 MiB   kernel 12 MiB
+memory.stat:    anon 970 MiB   file 40 MiB   kernel 12 MiB
 memory.events:  oom_kill 3
 ```
 
 `docker inspect` on a killed instance: `ExitCode 137, OOMKilled true`.
 
-(1) Account for the ~1,010 MiB of anonymous memory: list the components and estimate each. (2) Explain why doubling the limit to 2 Gi will not end the kills. (3) Set the runtime configuration you would ship, with numbers, and say what you would watch afterwards. (4) What does the `file 48 MiB` line tell you, and what would it have told you if it were 500 MiB?
+(1) Account for the 970 MiB of anonymous memory: list the components and estimate each. (2) Explain why doubling the limit to 2 Gi will not end the kills. (3) Set the runtime configuration you would ship, with numbers, and say what you would watch afterwards. (4) What does the `file 40 MiB` line tell you, and what would it have told you if it were 500 MiB?
 :::
 
 <details>
 <summary>Solution</summary>
 
-**The accounting.** Anonymous memory is what the kill is about. The Go heap at `GOGC=100` grows to twice the live heap before each collection: **410 MiB live → up to ~820 MiB of heap**, plus the runtime keeps the whole span resident because it is about to reuse it (Chapter 2 measured 210 MB RSS for 100 MiB live). Goroutine stacks and GC metadata add perhaps **30–60 MiB** for a mid-sized service. The cgo library's allocations are invisible to the Go heap and profile entirely; **100–150 MiB** would be typical for image processing buffers. Sum: ~950–1,030 MiB, which is what `anon` shows. Nothing is leaking; the process is simply twice its live heap plus what Go cannot see.
+**The accounting.** Anonymous memory is what the kill is about. The Go heap at `GOGC=100` grows to twice the live heap before each collection: **410 MiB live → up to ~820 MiB of heap**, plus the runtime keeps the whole span resident because it is about to reuse it (Chapter 2 measured 210 MB RSS for 100 MiB live). Goroutine stacks and GC metadata add perhaps **30–60 MiB** for a mid-sized service. The cgo library's allocations are invisible to the Go heap and profile entirely; **100–150 MiB** would be typical for image processing buffers. Sum: ~950–1,030 MiB, and `anon` shows 970. Nothing is leaking; the process is simply twice its live heap plus what Go cannot see.
 
 **Why 2 Gi does not fix it.** With no `GOMEMLIMIT`, the heap target is always 2× live. The live heap grows with traffic and data; at 900 MiB live the same arithmetic hits 2 Gi. The limit is being consumed by *headroom*, and doubling the limit doubles the headroom the collector is allowed to take. The kills return with the next growth in live data — the opening story of Chapter 2.
 
-**Configuration.** `GOMEMLIMIT` at roughly 80–85% of the container limit, leaving room for cgo and kernel memory the runtime does not count: **`GOMEMLIMIT=800MiB`** for a 1 Gi limit with a 150 MiB C footprint. Keep `GOGC=100` so the collector is not fighting the limit under normal load. If the live heap is 410 MiB, the collector will now run at about 800 MiB instead of 820, and the *total* stays under 1 Gi. Watch: **GC CPU fraction** (from runtime metrics) — if it rises toward the runtime's ~50% cap, the limit is too tight for the live heap and the service is GC-bound rather than killed, which is a different outage; `memory.stat anon` against `memory.max`; and the C library's footprint, which `GOMEMLIMIT` does not bound — if it grows, the kills return regardless.
+**Configuration.** `GOMEMLIMIT` at roughly 80–85% of the container limit, leaving room for cgo and kernel memory the runtime does not count: **`GOMEMLIMIT=800MiB`** for a 1 Gi limit with a 150 MiB C footprint. Keep `GOGC=100` so the collector is not fighting the limit under normal load. If the live heap is 410 MiB, the collector will now run a little earlier, when heap, stacks and metadata *together* reach 800 MiB, and the total stays under 1 Gi. More important: when the live heap grows, this ceiling doesn't grow with it. Watch: **GC CPU fraction** (from runtime metrics) — if it rises toward the runtime's ~50% cap, the limit is too tight for the live heap and the service is GC-bound rather than killed, which is a different outage; `memory.stat anon` against `memory.max`; and the C library's footprint, which `GOMEMLIMIT` does not bound — if it grows, the kills return regardless.
 
-**The `file` line.** 48 MiB of page cache charged to this cgroup: the binary's pages and whatever files it reads. It is not part of the problem — the kernel reclaims cache before killing (Chapter 10 measured it). If it were 500 MiB, it would mean the service streams files through the cache and `memory.current` overstates the danger by that much; the kill still depends on `anon`.
+**The `file` line.** 40 MiB of page cache charged to this cgroup: the binary's pages and whatever files it reads. It is not part of the problem — the kernel reclaims cache before killing (Chapter 10 measured it). If it were 500 MiB, it would mean the service streams files through the cache and `memory.current` overstates the danger by that much; the kill still depends on `anon`.
 
 **What a weak answer misses.** Treating the heap profile as the footprint. Proposing a bigger limit. Forgetting cgo. Setting `GOMEMLIMIT` equal to the container limit (no room for non-Go memory) or setting it at the live heap (GC death spiral).
 
@@ -49,18 +49,19 @@ A Go 1.22 service runs with `limits.cpu: 2`, `requests.cpu: 2`, no `GOMAXPROCS` 
 
 ```
 cpu.max          200000 100000
-cpu.stat:        nr_periods 100   nr_throttled 97   throttled_usec 27400000
+cpu.stat:        usage_usec 9000000
+                 nr_periods 100   nr_throttled 42   throttled_usec 27400000
 ```
 
-(1) Explain the floor with arithmetic. (2) Explain why "45% CPU" and "97% of periods throttled" are both correct. (3) List three fixes, each with its trade-off, and say which you would choose for a latency-sensitive service. (4) Would the problem exist on Go 1.26 with the same manifest?
+(1) Explain the floor with arithmetic. (2) Explain why "45% CPU" and "42% of periods throttled" are both correct, using `usage_usec`. (3) List three fixes, each with its trade-off, and say which you would choose for a latency-sensitive service. (4) Would the problem exist on Go 1.26 with the same manifest?
 :::
 
 <details>
 <summary>Solution</summary>
 
-**The arithmetic.** `GOMAXPROCS` defaults to the visible CPU count on Go 1.22: 32. The quota is 200 ms per 100 ms period. Thirty-two runnable threads — during a GC cycle, a burst of requests, or any moment more than two goroutines are runnable — consume 200 ms of CPU in **6.25 ms** of wall-clock time and are then throttled for the remaining **93.75 ms**. Any request that arrives, or is mid-flight, during that window waits until the next period. The p99 floor of ~90 ms is the throttle window; at low traffic it persists because a single GC cycle (which uses a quarter of `GOMAXPROCS` — eight threads — in background workers) exhausts the quota by itself.
+**The arithmetic.** `GOMAXPROCS` defaults to the visible CPU count on Go 1.22: 32. The quota is 200 ms per 100 ms period. Thirty-two runnable threads — during a GC cycle, a burst of requests, or any moment more than two goroutines are runnable — consume 200 ms of CPU in **6.25 ms** of wall-clock time and are then throttled for the remaining **93.75 ms**. Any request that arrives, or is mid-flight, during that window waits until the next period. The p99 floor of ~90 ms is the throttle window. At low traffic it persists because a GC cycle can spend the quota by itself: its background workers use a quarter of `GOMAXPROCS`, eight threads, and those need only 25 ms for 200 ms of CPU time.
 
-**Both numbers are correct.** The service's average usage is 45% of two CPUs — it does not have much work. But the work arrives in bursts that use many threads at once, each burst spends the period's quota in a few milliseconds, and the *rest of the period* is stalled. `throttled_usec` of 27.4 s over 10 s says the cgroup's threads spent, in aggregate, 27 thread-seconds stalled — with tens of threads, that is most of every period. Average utilization measures work; throttling measures *when* the work was allowed to happen.
+**Both numbers are correct.** The service used 9 of the 20 CPU-seconds that it could have had in ten seconds: 45%. But a period is only counted as throttled if its whole quota was spent, so 42 throttled periods account for 42 × 0.2 = 8.4 s of those 9 s. The remaining 58 periods share 0.6 s, about 10 ms each. The work arrives in bursts that use many threads at once, each burst spends the period's quota in a few milliseconds, and the *rest of that period* is stalled. `throttled_usec` says the same from the other side: 27.4 s / 42 = 650 ms per throttled period, for example eight threads that stood still for 80 ms each. Average utilization measures work; throttling measures *when* the work was allowed to happen.
 
 **Fixes.** (a) **Set `GOMAXPROCS=2`** to match the quota (or use `uber-go/automaxprocs` on Go under 1.25): no throttling from parallelism; the trade-off is that GC and request handling share two Ps, and a fractional limit would still throttle a little. (b) **Remove the CPU limit and keep the request**: the service gets its weight-based share under contention and can burst when the node is idle; no throttling ever; the trade-off is less isolation from and for neighbours, and capacity planning that must account for bursts. (c) **Raise the limit** to cover the bursts (e.g., `limits.cpu: 8`): reduces the frequency of throttling but not its mechanism, and wastes reserved capacity. For a latency-sensitive service the strong answer is (a) plus a review of whether (b) is acceptable in this cluster — and either way, an alert on `nr_throttled / nr_periods`.
 
@@ -136,7 +137,7 @@ return decode(resp.Body)
 ## Part 4 — Slow connects after every deploy
 
 :::warning[Attempt first]
-After each deploy of a service, clients (on a Linux 5.15 kernel) experience connect latencies of exactly 1 s or 3 s, and some connect timeouts, for about 40 seconds per new pod. The pod's readiness probe is a TCP socket probe on port 8080 and reports ready within a second of the container starting. On a freshly started pod during the window:
+After each deploy of a service, clients (on a Linux 5.15 kernel, with a dial timeout of 5 s) get many connect timeouts and some connect latencies of exactly 1 s or 3 s, for about 40 seconds per new pod. The pod's readiness probe is a TCP socket probe on port 8080 and reports ready within a second of the container starting. On a freshly started pod during the window:
 
 ```
 ss -tln:        LISTEN  4097  4096   *:8080
@@ -151,7 +152,7 @@ The service's `main` does, in order: open the listener with `net.Listen`; load a
 <details>
 <summary>Solution</summary>
 
-**The delays.** The listener exists, so the kernel completes handshakes into its accept queue — 4,096 deep, plus one. Nobody calls `accept` for 40 seconds, so the queue fills (`Recv-Q 4097 / Send-Q 4096`). Every further SYN is dropped silently (`ListenOverflows`/`ListenDrops` incrementing); the client retransmits its SYN **1 s**, **3 s** and 7 s after the first one — the exponential SYN retry schedule (since Linux 6.5 it would be 1, 2, 3, 4, 5, 7 s) — until the queue drains or the client's dial timeout expires. Clients whose first SYN found a free slot connected instantly and then waited for a response that came 40 seconds later; clients whose SYN was dropped saw the 1 s / 3 s delays; clients with short dial timeouts saw timeouts.
+**The delays.** The listener exists, so the kernel completes handshakes into its accept queue — 4,096 deep, plus one. Nobody calls `accept` for 40 seconds, so the queue fills (`Recv-Q 4097 / Send-Q 4096`). Every further SYN is dropped silently (`ListenOverflows`/`ListenDrops` incrementing); the client retransmits its SYN **1 s**, **3 s** and 7 s after the first one — the exponential SYN retry schedule (since Linux 6.5 it would be 1, 2, 3, 4, 5, 7 s) — until the queue has room or the client's dial timeout expires. So what a client sees depends on when it came. The first 4,097 connected instantly and then waited for a response that came up to 40 seconds later. Everybody after them found a full queue, and their retries did, too: they ran into the dial timeout of 5 s. Only those whose retry came *after* the 40 seconds got through: who had started less than a second before the end connected after exactly 1 s, and who had started one to three seconds before the end after exactly 3 s.
 
 **The probe.** A TCP socket probe succeeds when the *kernel* completes the handshake, which it does the instant the listener exists — the application is not involved (Chapter 5). The pod was marked ready while its process was 39 seconds from serving anything, and Kubernetes routed traffic to it.
 
@@ -174,7 +175,7 @@ A queue service persists messages to segment files, calls `fdatasync` after each
 <details>
 <summary>Solution</summary>
 
-**What survives, today.** *(a) Process crash:* everything written — the page cache belongs to the kernel, and `fdatasync`ed segments are on the volume's disk. *(b) Pod eviction:* nothing — an `emptyDir` lives with the pod; when the pod is deleted or rescheduled, the directory is deleted. `fdatasync` made the bytes durable on a disk the service will never see again. *(c) Node reboot or power loss:* the `emptyDir` (default medium) is on the node's disk and survives a reboot only if the *pod* survives — which it does not; the data is gone either way. On power loss, additionally, the un-fsynced index rename (Chapter 7: the directory entry is metadata with its own dirty pages) may be rolled back, leaving segments without an index that references them.
+**What survives, today.** *(a) Process crash:* everything written — the page cache belongs to the kernel, and `fdatasync`ed segments are on the volume's disk. *(b) Pod eviction:* nothing — an `emptyDir` lives with the pod; when the pod is deleted or rescheduled, the directory is deleted. `fdatasync` made the bytes durable on a disk the service will never see again. *(c) Node reboot or power loss:* the `emptyDir` (default medium) is on the node's disk and lives as long as the *pod* is assigned to this node. If the node returns quickly, the same pod starts again and finds its files. If it stays away for longer than about five minutes (the default toleration), Kubernetes deletes the pod and starts a new one elsewhere, with an empty directory. So whether the data survives depends on how long a reboot takes. On power loss, additionally, the un-fsynced index rename (Chapter 7: the directory entry is metadata with its own dirty pages) may be rolled back, leaving segments without an index that references them.
 
 **The 10×.** On `medium: Memory` the volume is tmpfs; `fdatasync` is a no-op (Chapter 7 measured 2 µs vs. 1.4 ms). The speedup is real and it is the durability, removed. On tmpfs the queue survives a process crash and nothing else — and the pod's memory limit now includes the queue's data (tmpfs is charged to the cgroup, Chapter 10), so the queue also becomes an OOM-kill risk.
 
@@ -189,40 +190,57 @@ A queue service persists messages to segment files, calls `fdatasync` after each
 ## Part 6 — Read the trace
 
 :::warning[Attempt first]
-A ten-second `strace -c -f` of a production-like service handling ~1,000 requests per second:
+A Go service answers 200 requests per second and is slower than its owners expect. Someone runs it under `strace` in staging for eleven seconds, 2,200 requests, and counts the calls (`strace -c -f -S calls -U calls,errors,name`; a real run, Go 1.26.6, Linux 6.8):
 
 ```
-% time     seconds  usecs/call     calls    errors syscall
------- ----------- ----------- --------- --------- ------------------
- 38.12    3.812400          19    200412           write
- 22.04    2.204100        1102      2000           fdatasync
- 15.30    1.530000          51     30000           openat
- 12.20    1.220000          40     30412           close
-  6.10    0.610000         102      6000      3000 read
-  3.00    0.300000          31      9800           futex
-  1.90    0.190000          63      3010           epoll_pwait
-  0.80    0.080000          40      2000           fstat
-  ...
-100.00   10.000000                283634      3012 total
+    calls    errors syscall
+--------- --------- ------------------
+    44442           write
+    42663           nanosleep
+    17830        55 futex
+    17616           fcntl
+    15412      4399 read
+     6644         2 epoll_pwait
+     4413           close
+     4410      4402 epoll_ctl
+     4410         1 openat
+     4403           fstat
+      440           fsync
+      ...
+   163165      8864 total
 ```
 
-A sample with `-e trace=write -T` shows `write` calls of 30–60 bytes to descriptor 7, which is `/var/log/app/service.log`, and `openat` calls opening `/etc/service/config.yaml` and `/srv/templates/response.tmpl`.
+Some lines from a second run, with `-y -T` (the time of each call is at the end, shortened here):
 
-(1) Attribute each of the top five syscalls to a cause in the application. (2) Rank the fixes by expected gain. (3) Which line is normal and should be left alone? (4) The service's total wall time was 10 s on 4 threads; what fraction of a core is being spent at the syscall boundary, and does that match the latency the users are complaining about?
+```
+openat("/tmp/app/config.yaml", O_RDONLY|O_CLOEXEC) = 9     <0.000034>
+read(9</tmp/app/config.yaml>, "..."..., 701)       = 700   <0.000026>
+read(9</tmp/app/config.yaml>, "", 1)               = 0     <0.000021>
+write(3</tmp/app/service.log>, "req=1 step=1 ...") = 23    <0.000019>
+write(3</tmp/app/service.log>, "req=1 step=2 ...") = 23    <0.000026>
+openat("/tmp/app/response.tmpl", O_RDONLY|...)     = 9     <...>
+fsync(6</tmp/app/events.dat>)                      = 0     <0.002256>
+```
+
+(1) Divide the counts by the number of requests, and attribute `write`, `openat`, `read` and `fsync` to causes in the application. (2) Which "errors" are there, and which of them are normal? (3) Rank the fixes by expected gain, for CPU and for latency separately. (4) Which lines should be left alone? (5) What fraction of a core does this service spend at the syscall boundary? Is that what the users feel?
 :::
 
 <details>
 <summary>Solution</summary>
 
-**Attribution.** `write` — 20,000 per second at 30–60 bytes to the log file: **unbuffered logging**, one syscall per line, ~20 lines per request (Chapter 4's 27× problem). `fdatasync` — 200 per second at 1.1 ms each: **a flush per write batch or per request** to some data file; 2.2 s of a 10 s window spent waiting for the disk, one thread at a time (Chapter 7). `openat` and `close` — 3,000 per second, exactly three per request: **the config file and the template are opened and read on every request** instead of once (plus one more file to find — the `fstat` count suggests a stat-then-open pattern). `read` with 3,000 `EAGAIN`s — half the reads are the edge-triggered poller's drain (Chapter 6): **normal**. `futex` — thread parking: **normal** at this ratio.
+**Per request.** `write` 20.2, `openat` 2.0, `fstat` 2.0, `close` 2.0, `fcntl` 8.0, `epoll_ctl` 2.0, `read` 7.0, `fsync` 0.2.
 
-**Ranking.** (1) **Buffer the logging** — removes ~199,000 syscalls per ten seconds, 38% of traced time, and the largest CPU cost; a `bufio.Writer` with a periodic and shutdown flush. (2) **Cache the config and template** — removes 60,000 `openat`/`close` (and the `fstat`s), 27% of traced time; reload on `SIGHUP` or a watcher, not per request. (3) **Batch the `fdatasync`** — group commit: if the 200 flushes per second can be made 20 by batching 50 ms of writes, the disk time drops 10× and the per-request latency *improves* for most requests (they wait for the group, not their own flush); this is the only fix that touches a durability contract and needs the most care.
+**Attribution.** `write`: 19 log lines of about 25 bytes, each with its own syscall (**unbuffered logging**, Chapter 4's 27× problem), one response, and 0.2 writes to the data file. `openat`: **the configuration and the template are opened and read on every request.** Each file costs ten calls: `openat`, two `fcntl` that make the descriptor non-blocking, an `epoll_ctl` that fails, two `fcntl` that undo it, `fstat`, two `read`s (one gets the content, one finds the end), and `close`. `read`: 4 of the 7 belong to these two files. `fsync`: **every fifth request waits for the disk**, 2.3 ms each time (Chapter 7).
 
-**Leave alone.** The `read`/`EAGAIN` line and `futex`. They are the runtime working correctly.
+**The errors.** Two groups, both normal. 4,399 of the `read`s answer `EAGAIN`, two per request: `net/http` watches the connection in the background while the handler runs, and afterwards it waits for the next request. Both times there is nothing yet (Chapter 6). And 4,402 `epoll_ctl` calls answer `EPERM`: Go offers every opened file to the poller, and regular files refuse.
 
-**The fraction.** 283,634 syscalls in 10 s ≈ 28,000 per second. At ~200 ns of boundary each, that is ~6 ms per second of CPU — under 1% of a core — *for the boundary alone*. The 3.8 s of `write` time is mostly the page-cache copy and lock, not the boundary; the 2.2 s of `fdatasync` is disk wait. So the syscall *count* costs little CPU; the syscall *choices* cost a lot of latency: every request pays three file opens and, if its writes are on the flush path, a 1.1 ms `fdatasync` — that, not the boundary, is what users feel. The trace's `% time` column already told you where to look; the rest was attribution.
+**Ranking.** For the CPU: (1) **Read the configuration and the template once** and keep them; reload on `SIGHUP` or with a watcher. That removes about 20 of the 47 calls per request that aren't thread management. (2) **Buffer the log**, with a flush on a timer and at shutdown. That removes almost 19 more. For the latency, the order is different: (1) **batch the `fsync`** (group commit), because 2.3 ms is more than everything else in this request together. It is also the only fix that touches a promise about durability, so it needs the most care. The two others save microseconds.
 
-**What a weak answer misses.** Blaming `futex` or the `read` errors. Fixing the `openat` before the `write`. Removing the `fdatasync` instead of batching it. Confusing syscall count with syscall cost.
+**Leave alone.** `futex`, `nanosleep` and `epoll_pwait`: threads that park, wake, and look for work. `nanosleep` in second place looks alarming, but it is the runtime's `sysmon` thread and idle spinning. It is a sign of a service with little to do. The `EAGAIN`s as well.
+
+**The boundary.** 163,165 calls in 11 s are 14,800 per second. At ~200 ns each, that is 3 ms per second, **0.3% of a core**. So the *number* of syscalls isn't what the users feel. What they feel is one kind of call that waits: a fifth of the requests take at least 2.3 ms longer than the others, and if several of them arrive together, they stand in line at the same disk.
+
+**What a weak answer misses.** Blaming `nanosleep` or `futex` because they are at the top. Calling 8,800 errors a problem. Starting with the most frequent call when the complaint is about latency. Removing the `fsync` instead of batching it. Confusing the number of calls with their cost.
 
 </details>
 

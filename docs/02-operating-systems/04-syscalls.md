@@ -28,10 +28,10 @@ syscall.Getpid()   137.9 ns/op  (real syscall: user->kernel->user)
 
 ## How Go makes a syscall
 
-A Go program does not call the C library; the runtime issues syscalls directly, through assembly stubs in `syscall` and `internal/runtime/syscall`. The interesting part is what happens around the instruction:
+A Go program does not call the C library; the runtime issues syscalls directly, through assembly stubs in `syscall` and `internal/runtime/syscall/linux`. The interesting part is what happens around the instruction:
 
 - `syscall.Syscall` (and everything built on it — `os`, `net`, `syscall`) brackets the call with `runtime.entersyscall` and `runtime.exitsyscall`. On entry, the goroutine's P is marked *in syscall*; if the call does not return promptly, `sysmon` retakes the P and gives it to another thread, as Chapter 1 described. On exit, the goroutine must reacquire a P (fast path: its old one is still free; slow path: queue for one). This bracketing costs a few tens of nanoseconds and is what lets a blocking syscall stall only one thread rather than the scheduler.
-- `syscall.RawSyscall` skips the bracketing and is used for calls the runtime knows cannot block (a `getpid`, a non-blocking `read` that will return `EAGAIN` immediately). If you use it for something that blocks, you have stalled a P.
+- `syscall.RawSyscall` skips the bracketing and is used for calls that cannot block: creating a socket, registering it with `epoll_ctl`, `getsockname`. A `read` is always bracketed, also on a non-blocking descriptor. If you use `RawSyscall` for something that blocks, you have stalled a P.
 - Network and pipe descriptors are opened **non-blocking** (Chapter 6). A `read` that would block returns `EAGAIN` instantly, and the goroutine parks on the poller instead of the thread parking in the kernel. That is why a Go server's trace shows *errors* on `read` — they are not errors.
 - Regular files are the exception: they are always "ready", so file `read`/`write` block the thread for the duration of the disk I/O. A Go program reading files from many goroutines will hold many threads (Chapter 1) and, under `strace`, will show long `read` calls.
 
@@ -79,7 +79,7 @@ Learn to read this table; it is the single most informative artifact about what 
 
 **`epoll_pwait`** — 3.3 per request. The poller asking the kernel which descriptors are ready (Chapter 6).
 
-**`read` with 2,300 errors out of 4,310.** Those "errors" are `EAGAIN`: after reading everything available, Go reads once more until the kernel says there is nothing, because the poller is edge-triggered and must drain the socket fully before waiting again (Chapter 6). Roughly one wasted `read` per successful one, by design.
+**`read` with 2,300 errors out of 4,310.** Those "errors" are `EAGAIN`: every `Read` in Go tries the syscall first, and only if the kernel says that there is nothing does the goroutine wait for the poller (Chapter 6). A connection that handles one message and then waits for the next therefore makes two calls per message: one that finds nothing, and one that gets the bytes. Roughly one wasted `read` per successful one, by design.
 
 **The per-connection cost.** The second table's new entries are exactly the price of a TCP connection: `socket`, `connect` (whose "error" is `EINPROGRESS` — the non-blocking connect in progress), `accept4` twice (one success, one `EAGAIN`), `getsockname`, **ten `setsockopt` calls per connection** (Go configures `TCP_NODELAY`, keep-alive and its three timing parameters, and a few more, on every socket it creates — **[Implementation detail]**), four `epoll_ctl` (register and unregister both ends), and two `close`. About 22 syscalls to create and destroy a connection, before a byte is exchanged.
 
@@ -98,7 +98,7 @@ Under `strace -c -f`: 989 µs and 3,170 µs per request — **8–10× slower**.
 
 The unbuffered-write experiment below makes it starker: 198 ms of real time became **27.5 seconds** under `strace` — 140×, because the program was *nothing but* syscalls. The rule: **`strace` is a diagnostic for development, staging, and a process you are prepared to slow to a crawl. It is never attached to a production process that matters.** For production, `perf trace` uses kernel tracepoints and costs a few percent; eBPF tools (`bpftrace -e 'tracepoint:raw_syscalls:sys_enter { @[comm] = count(); }'`, or the `syscount` tool from BCC) cost less still and can aggregate across the machine. Chapter 11 covers them.
 
-Flags you will use: `-f` (threads), `-c` (summary), `-p PID` (attach), `-e trace=network` or `-e trace=file` or `-e trace=read,write` (filter), `-T` (time in each call), `-tt` (timestamps), `-s 200` (longer string dumps), `-o file` (do not mix with the program's output), `-k` (stack trace per call, expensive). Start with `-c -f` for the shape, then `-e trace=... -T` for the specific calls that look wrong.
+Flags you will use: `-f` (threads), `-c` (summary; its seconds are CPU time in the kernel, and with `-w` they are elapsed time, which is what you want for calls that wait), `-p PID` (attach), `-e trace=network` or `-e trace=file` or `-e trace=read,write` (filter), `-T` (time in each call), `-tt` (timestamps), `-s 200` (longer string dumps), `-o file` (do not mix with the program's output), `-k` (stack trace per call, expensive). Start with `-c -f` for the shape, then `-e trace=... -T` for the specific calls that look wrong.
 
 ## Batching: the 27× rule
 
@@ -122,7 +122,7 @@ The same rule everywhere:
 
 ## A cost model
 
-A trivial syscall costs ~150–300 ns; a `read`/`write` that copies data costs that plus ~0.3 ns per byte (memory copy at 3–5 GB/s in the kernel); a syscall that blocks costs a thread for its duration (Chapter 1) plus two context switches (~2–4 µs). Per request, a Go service typically makes 15–30 syscalls over kept-alive connections (measured: 18 for the trivial server; a real handler with a database call and a cache lookup adds the calls those make). At 20,000 requests per second that is 300,000–600,000 syscalls per second, about 0.1–0.2 CPU-cores on the boundary — real, not dominant. It becomes dominant when a hot path does something per byte, per line, or per item that should be done per batch, and the trace's `total` line tells you when that has happened.
+A trivial syscall costs ~150–300 ns; a `read`/`write` that copies data costs that plus ~0.3 ns per byte (memory copy at 3–5 GB/s in the kernel); a syscall that blocks costs a thread for its duration (Chapter 1) plus two context switches (~2–4 µs). Per request, a Go service typically makes 15–30 syscalls over kept-alive connections (measured: 18 for the trivial server; a real handler with a database call and a cache lookup adds the calls those make). At 20,000 requests per second that is 300,000–600,000 syscalls per second, about 0.05–0.2 CPU-cores on the boundary — real, not dominant. It becomes dominant when a hot path does something per byte, per line, or per item that should be done per batch, and the trace's `total` line tells you when that has happened.
 
 ## Experiment
 
@@ -141,7 +141,7 @@ strace -c -f -o /tmp/u.txt /tmp/bufwrite -mode unbuffered; grep -E 'write|total'
 
 Predict, then change:
 
-1. Trace with `-e trace=network -T` instead of `-c` and find the `setsockopt` calls for one connection. Which options does Go set? Cross-check against `net/sockopt_linux.go` and `net/tcpsockopt_linux.go`.
+1. Trace with `-e trace=network -T` instead of `-c` and find the `setsockopt` calls for one connection. Which options does Go set? Cross-check against `net/sockopt_linux.go` and `net/tcpsockopt_unix.go`.
 2. Change the handler to write the response in three `w.Write` calls instead of one. Does the `write` count triple? (Read about `net/http`'s response buffering before guessing.)
 3. Make the handler read a small file per request with `os.ReadFile`. Count the new syscalls per request. Then cache the file. This is the "config file per request" anti-pattern, measured.
 4. In `bufwrite`, try buffer sizes of 4 KiB, 64 KiB, and 1 MiB. Where does the benefit stop, and why? (Chapter 7's page cache is part of the answer.)
@@ -151,7 +151,7 @@ Predict, then change:
 1. **Estimation.** A service makes 25 syscalls per request at 40,000 requests per second on 16 cores. Estimate the fraction of CPU spent at the boundary. Now assume 200 of the requests per second each read a 1 MB file in 4 KiB `read`s; how many syscalls does that add, and what is the fix?
 2. **Debugging.** An `strace -c` summary of a service shows 400,000 `write` calls per second averaging 40 bytes, and 300,000 `futex` calls. Name the most likely cause of each, the confirmation step for each, and the fix for the first.
 3. **Design.** You are writing a metrics library that records a timestamp and a counter increment on every request. Decide, with the numbers from this chapter, whether each of `time.Now()`, an atomic add, a mutex, and a channel send is acceptable on that path, and why.
-4. **Reading.** Find `entersyscall` and `exitsyscall` in `runtime/proc.go`. What does the fast path of `exitsyscall` check, and what happens on the slow path? Then find where the runtime decides to use `RawSyscall` for a `read` on a non-blocking descriptor (`internal/poll/fd_unix.go`).
+4. **Reading.** Find `entersyscall` and `exitsyscall` in `runtime/proc.go`. What does the fast path of `exitsyscall` check, and what happens on the slow path? Then find what `(*FD).Read` in `internal/poll/fd_unix.go` does when the kernel answers `EAGAIN`.
 5. **Measurement.** Attach `strace -c -f -p` to a service of yours in a staging environment for ten seconds. List the top ten syscalls and, for each, say what in the code produces it. Anything you cannot attribute is the exercise.
 
 ## Common misconceptions
@@ -180,6 +180,6 @@ About **18 syscalls per request** kept-alive, **54** with a new connection each 
 
 ## Further reading
 
-- *`syscalls(2)`, `strace(1)`, `vdso(7)`* — Linux manual pages (docs). The list of syscalls, every `strace` flag, and what the vDSO provides on each architecture.
-- *Meltdown and Spectre* — meltdownattack.com and the KPTI documentation, `Documentation/arch/x86/pti.rst` (papers/docs, 2018). Why syscalls got more expensive and what the mitigations do on every entry.
-- *Efficient IO with io_uring* — Jens Axboe (design doc, 2019). The shared-ring model that removes the per-operation boundary cost; read to understand what Go's poller does not yet do.
+- [`syscalls(2)`](https://man7.org/linux/man-pages/man2/syscalls.2.html), [`strace(1)`](https://man7.org/linux/man-pages/man1/strace.1.html), [`vdso(7)`](https://man7.org/linux/man-pages/man7/vdso.7.html) — Linux manual pages (docs). The list of syscalls, every `strace` flag, and what the vDSO provides on each architecture.
+- [Meltdown and Spectre](https://meltdownattack.com/) — meltdownattack.com and the KPTI documentation, `Documentation/arch/x86/pti.rst` (papers/docs, 2018). Why syscalls got more expensive and what the mitigations do on every entry.
+- [Efficient IO with io_uring](https://kernel.dk/io_uring.pdf) — Jens Axboe (design doc, 2019). The shared-ring model that removes the per-operation boundary cost; read to understand what Go's poller does not yet do.

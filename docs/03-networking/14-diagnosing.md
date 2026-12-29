@@ -46,7 +46,7 @@ Three things to read off this table, and they are the chapter's core.
 
 **`connection refused` is good news.** It is fast (1 ms, measured), unambiguous, and it means the host is up and the network path works — a process is simply not listening on that port. Wrong port, service not started, or crashed. It is never a network problem, and it is always safe to retry.
 
-**Dial timeouts are slow and blind.** The blackhole case took 6 s and produced five SYN retransmissions ~1 s apart (measured in the same run; the SYN retry schedule from Chapter 3). You learn nothing except "no answer" — the host may be down, a firewall may be dropping, or a route may be missing. The *duration* is the tell: a refused comes back in milliseconds; a timeout takes seconds because it is waiting out retransmissions.
+**Dial timeouts are slow and blind.** The blackhole case took 6 s and produced five SYN retransmissions ~1 s apart (measured in the same run; Module 02, Chapter 5 has the schedule). You learn nothing except "no answer" — the host may be down, a firewall may be dropping, or a route may be missing. The *duration* is the tell: a refused comes back in milliseconds; a timeout takes seconds because it is waiting out retransmissions.
 
 **"Timed out after connecting" is the ambiguous one** — the answer to the prediction. The connection was established, the request was written, and then nothing came back in time. **You cannot know whether the server processed it.** It may have completed the work and the response was lost; it may have been slow; it may have died mid-handler. This is the timeout ambiguity from Module 01's failure-first chapter, appearing here as a concrete error class, and it is why retry safety depends on idempotency (Module 01, Module 11) rather than on the error text. `connection reset` shares the ambiguity for the same reason.
 
@@ -85,7 +85,7 @@ What to look for, mapping back to the module:
 
 | In the capture | Means | Chapter |
 |---|---|---|
-| `[S]` with no `[S.]` reply, repeating at 1 s, 2 s, 4 s… | blackhole / dropped SYN / full accept queue | 3, 5 |
+| `[S]` with no `[S.]` reply, repeating with gaps of 1, 2, 4 s… (from Linux 6.5: 1, 1, 1, 1, 1, 2, 4…) | blackhole / dropped SYN / full accept queue | 3, 5 |
 | `[R]` or `[R.]` | abortive close — peer died, aborted, or a middlebox reset it | 3 |
 | `[F.]` then `[F.]` then `[.]` | normal graceful close | 3 |
 | Repeated identical `seq` | retransmission — loss on the path | 4 |
@@ -123,7 +123,7 @@ The signatures worth recognizing on sight, each from its chapter:
 |---|---|---|
 | Fast `connection refused` | nothing listening (wrong port, crashed) | `ss -tlnp` on the server |
 | Connects, then hangs to exactly the client timeout | full accept queue, or slow handler | `ss -tln` `Recv-Q`; server handler latency |
-| Connect delays of exactly 1 s / 3 s / 7 s | SYN retransmission — accept queue full or packet loss | `nstat` ListenOverflows; capture |
+| Connect delays of exactly 1 s / 3 s / 7 s (from Linux 6.5: any whole number up to 5) | SYN retransmission — accept queue full or packet loss | `nstat` ListenOverflows; capture |
 | Large responses hang, small ones fine | PMTUD black hole (MTU + blocked ICMP) | `tracepath`; `ping -M do -s` sweep |
 | Idle connections die after N minutes | NAT/LB idle timeout | keep-alive setting; path's idle timeouts |
 | POSTs fail intermittently after quiet periods | idle-timeout mismatch race | `IdleConnTimeout` vs. LB idle timeout |
@@ -157,7 +157,7 @@ Predict, then look:
 ## Exercises
 
 1. **Debugging.** An alert fires: 3% of requests to one upstream fail with `connection reset by peer`, always on POSTs, always after quiet periods, and always succeed on manual retry. Give the mechanism, the two configuration values to compare, and the application-level change that makes the residual failures harmless.
-2. **Debugging.** A service's dependency calls show a bimodal latency: most 8 ms, a cluster at exactly 1,008 ms and 3,008 ms. Name the mechanism (Chapter 3), what it implies about the upstream, and the `ss`/`nstat` evidence you would collect to confirm.
+2. **Debugging.** A service's dependency calls show a bimodal latency: most 8 ms, a cluster at exactly 1,008 ms and 3,008 ms (the clients run Linux 5.15). Name the mechanism, what it implies about the upstream, and the `ss`/`nstat` evidence you would collect to confirm.
 3. **Design.** Specify the networking metrics and alerts for a Go service that calls three upstreams. For each metric, state the failure from this module it detects and the threshold you would alert at. Keep it under eight metrics.
 4. **Code review.** A client wraps every network error as `fmt.Errorf("upstream call failed: %w", err)` and logs `err.Error()`. List what diagnostic information is lost, and rewrite the error handling so the taxonomy above survives to the dashboard.
 
@@ -187,6 +187,6 @@ This chapter *is* the interview: "walk me through debugging a service that inter
 
 ## Further reading
 
-- *`ss(8)`, `nstat(8)`, `tcpdump(1)`* — manual pages (docs). The filter and state-selector syntax; an hour here pays for itself in every incident.
-- *Systems Performance*, 2nd ed. — Brendan Gregg (book), chapter 10 (Network). The USE method applied to the network, with the counters and their interpretations.
-- *Wireshark's TCP Analysis flags* — Wireshark documentation (docs). What Wireshark labels as retransmission, dup-ACK, zero-window, and out-of-order — the automated version of reading the capture shapes in this chapter.
+- [`ss(8)`](https://man7.org/linux/man-pages/man8/ss.8.html), [`nstat(8)`](https://man7.org/linux/man-pages/man8/nstat.8.html), [`tcpdump(1)`](https://man7.org/linux/man-pages/man1/tcpdump.1.html) — manual pages (docs). The filter and state-selector syntax; an hour here pays for itself in every incident.
+- [Systems Performance](https://www.brendangregg.com/systems-performance-2nd-edition-book.html), 2nd ed. — Brendan Gregg (book), chapter 10 (Network). The USE method applied to the network, with the counters and their interpretations.
+- [Wireshark's TCP Analysis flags](https://www.wireshark.org/docs/wsug_html_chunked/ChAdvTCPAnalysis.html) — Wireshark documentation (docs). What Wireshark labels as retransmission, dup-ACK, zero-window, and out-of-order — the automated version of reading the capture shapes in this chapter.

@@ -86,7 +86,7 @@ What not to do: set `SO_LINGER` with a zero timeout to make close send `RST` ins
 Every socket Go creates gets configured with a burst of `setsockopt` calls — ten per connection in Chapter 4's trace. The ones that matter operationally (**[Implementation detail]** throughout; the source is `net/sockopt_linux.go`, `net/tcpsockopt_*.go`):
 
 - **`TCP_NODELAY` on**, disabling Nagle's algorithm, for every TCP connection. Nagle holds small writes until the previous segment is acknowledged, which interacts with the receiver's delayed ACK to produce 40 ms stalls on write-write-read patterns. Go disables it so each write goes out immediately; the cost is more, smaller packets when you make many small writes — which you should not be doing anyway (Chapter 4's buffering rule).
-- **Keep-alive on** with a 15-second idle time by default (`net.Dialer.KeepAlive`, and since Go 1.23 the finer-grained `KeepAliveConfig`: idle, interval, and count), so that a dead peer is detected within a few minutes rather than never. Kernel defaults are two *hours*.
+- **Keep-alive on** with a 15-second idle time by default (30 seconds in `http.DefaultTransport`; `net.Dialer.KeepAlive`, and since Go 1.23 the finer-grained `KeepAliveConfig`: idle, interval, and count), so that a dead peer is detected within a few minutes rather than never. Kernel defaults are two *hours*.
 - **`SO_REUSEADDR` on listeners**, so a server can rebind its port while old connections linger in `TIME_WAIT`. Without it, a restart fails with `address already in use` for a minute.
 - **`SO_REUSEPORT` available but not default**: multiple processes can bind the same port and the kernel load-balances accepts among them; set it through `net.ListenConfig.Control`. Useful for zero-downtime restarts and multi-process servers.
 - **Non-blocking mode** on everything, and registration with the poller (Chapter 6).
@@ -142,7 +142,7 @@ Predict, then change:
 1. **Debugging.** A service's clients see connect times of exactly 1 s or 3 s for a minute after each deploy, then normal. The server's CPU is low. Explain the mechanism, name the `ss` and `nstat` evidence, and propose two fixes on different layers.
 2. **Estimation.** A proxy opens a new upstream connection per request to one upstream at 2,000 requests per second, closing each after the response. How long until it fails, and with what error? Which of the five fixes would you apply, and what does each buy in connections per second?
 3. **Design.** A service must hold 200,000 idle WebSocket connections per instance. Estimate kernel and user-space memory, list the sysctls and limits that must be raised (`somaxconn` is not one of them — say why), and identify the first thing that breaks when the instance restarts and all 200,000 clients reconnect within ten seconds.
-4. **Reading.** In `net/tcpsock.go` and `net/tcpsockopt_linux.go`, find where `TCP_NODELAY` and keep-alive are set, and the default keep-alive values. Then find `maxListenerBacklog` in `net/sock_linux.go` and what it does when `/proc` is unreadable.
+4. **Reading.** In `net/tcpsock.go` and `net/tcpsockopt_unix.go`, find where `TCP_NODELAY` and keep-alive are set, and in `net/dial.go` the default keep-alive values. Then find `maxListenerBacklog` in `net/sock_linux.go` and what it does when `/proc` is unreadable.
 5. **Reasoning.** Explain why `TIME_WAIT` must be on the side that closes first, using a delayed-packet scenario, and what could go wrong if `SO_LINGER` with a zero timeout were used to skip it.
 
 ## Common misconceptions
@@ -171,6 +171,6 @@ With the default backlog (4,096) all twenty succeed and sit in the accept queue,
 
 ## Further reading
 
-- *`tcp(7)`, `listen(2)`, `ss(8)`* — Linux manual pages (docs). Every sysctl named here, the backlog semantics, and the `ss` filter language.
-- *How TCP backlog works in Linux* — Andreas Veithen (blog, 2014). The SYN queue and accept queue with diagrams and the exact overflow behavior; still accurate.
-- *Coping with the TCP TIME-WAIT state on busy Linux servers* — Vincent Bernat (blog, 2014, updated). The most careful treatment of `TIME_WAIT`, `tcp_tw_reuse`, and why `tcp_tw_recycle` was removed; read before changing any of these settings.
+- [`tcp(7)`](https://man7.org/linux/man-pages/man7/tcp.7.html), [`listen(2)`](https://man7.org/linux/man-pages/man2/listen.2.html), [`ss(8)`](https://man7.org/linux/man-pages/man8/ss.8.html) — Linux manual pages (docs). Every sysctl named here, the backlog semantics, and the `ss` filter language.
+- [How TCP backlog works in Linux](https://veithen.io/2014/01/01/how-tcp-backlog-works-in-linux.html) — Andreas Veithen (blog, 2014). The SYN queue and accept queue with diagrams and the exact overflow behavior; still accurate.
+- [Coping with the TCP TIME-WAIT state on busy Linux servers](https://vincent.bernat.ch/en/blog/2014-tcp-time-wait-state-linux) — Vincent Bernat (blog, 2014, updated). The most careful treatment of `TIME_WAIT`, `tcp_tw_reuse`, and why `tcp_tw_recycle` was removed; read before changing any of these settings.

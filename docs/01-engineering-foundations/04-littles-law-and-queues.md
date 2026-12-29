@@ -25,7 +25,7 @@ That is the whole law. It is **[Guaranteed]** as a theorem: it holds for any sta
 
 **Requests in flight.** λ = 2,000 req/s, W = 30 ms → L = 60 concurrent requests. Each holds a goroutine, some memory, perhaps a pooled connection. At W = 3 s, L = 6,000. That is the opening story, and it is the reason timeouts exist: a timeout bounds W, and therefore bounds L, and therefore bounds resource consumption.
 
-**Connection pool sizing.** A service makes 14,000 database queries per second (7k req/s × 2 queries) at 3 ms per query. L = 14,000 × 0.003 = **42 connections busy on average.** With a margin for variance and peaks, a pool of 60–80 suffices. The 480 connections estimated in the previous chapter (24 instances × 20) is 8× more than the work requires — and, since PostgreSQL connections are expensive, that overprovisioning is itself a cost. Little's Law turned a guess into a number.
+**Connection pool sizing.** A service makes 14,000 database queries per second (7k req/s × 2 queries) at 3 ms per query. L = 14,000 × 0.003 = **42 connections busy on average.** With a margin for variance and peaks, a pool of 60–80 suffices. The 480 connections estimated in the previous chapter (24 instances × 20) is six to eight times more than the work requires — and, since PostgreSQL connections are expensive, that overprovisioning is itself a cost. Little's Law turned a guess into a number.
 
 **Queue depth.** Messages arrive at 500/s and each waits 4 s before a consumer picks it up → 2,000 messages are in the queue. Or backwards: the queue has 2,000 messages and arrivals are 500/s → the average message waits 4 s. Consumer lag, in time, *is* Little's Law applied to the queue.
 
@@ -191,7 +191,7 @@ When λ exceeds capacity — the campaign in the prediction — the queue grows 
 ## Common misconceptions
 
 - **"Latency grows linearly with load."** It grows as 1/(1−ρ): slowly at first, then explosively. Linear thinking is why "we have 30% headroom" turns out to mean "we have one bad afternoon of headroom".
-- **"80% is a rule of thumb someone made up."** It is where 1/(1−ρ) = 5 and where the tail passes 20× the service time; it is also roughly where a one-third capacity loss (a zone) pushes you past 100%. It is derived, not decreed.
+- **"80% is a rule of thumb someone made up."** It is where 1/(1−ρ) = 5 and where the tail passes 20× the service time; and it leaves room to lose one instance in five. It is derived, not decreed. If you have to survive the loss of a whole zone out of three, the same arithmetic gives a lower limit: 67%.
 - **"Doubling the servers halves latency."** Doubling capacity halves ρ. From ρ = 0.9 to 0.45, mean response goes from 10× S to 1.8× S — better than half. From ρ = 0.3 to 0.15, it goes from 1.4× to 1.2× — nearly nothing. Where you are on the curve determines what capacity buys.
 - **"A queue smooths out load."** A queue absorbs *transient* bursts by trading latency for throughput. Sustained ρ ≥ 1 is not smoothed; it is deferred, and it must still be paid.
 - **"Utilization is 50%, so we have 2× headroom."** A one-minute average of 50% can contain ten seconds at 100%. Utilization must be measured at a resolution close to the latency you care about; [Module 15](../15-observability/03-metrics-and-cardinality.md#2-between-two-scrapes) shows what a gauge misses and what to count instead.
@@ -222,6 +222,6 @@ When λ exceeds capacity — the campaign in the prediction — the queue grows 
 
 ## Further reading
 
-- *Performance Modeling and Design of Computer Systems* — Mor Harchol-Balter (book). The standard modern text; chapters 1–2 and 13–14 cover everything in this chapter rigorously and readably. Module 10 draws on it.
-- *The Essential Guide to Queueing Theory* — Baron Schwartz, VividCortex (short ebook, free). A practitioner's introduction with database examples; the best twenty pages to read after this chapter.
-- *Little's Law as Viewed on Its 50th Anniversary* — John D. C. Little (paper, 2011). Where the law came from, why it is so general, and its limits; short and surprisingly readable.
+- [Performance Modeling and Design of Computer Systems](https://www.cs.cmu.edu/~harchol/PerformanceModeling/book.html) — Mor Harchol-Balter (book). The standard modern text; chapters 1–2 and 13–14 cover everything in this chapter rigorously and readably. Module 10 draws on it.
+- [The Essential Guide to Queueing Theory](https://web.archive.org/web/20191209202240/https://www.vividcortex.com/resources/queueing-theory) — Baron Schwartz, VividCortex (short ebook, free). A practitioner's introduction with database examples; the best twenty pages to read after this chapter.
+- [Little's Law as Viewed on Its 50th Anniversary](https://doi.org/10.1287/opre.1110.0940) — John D. C. Little (paper, 2011). Where the law came from, why it is so general, and its limits; short and surprisingly readable.

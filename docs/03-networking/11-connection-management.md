@@ -24,7 +24,7 @@ stateDiagram-v2
     Idle --> InUse: reuse (fast path)
     InUse --> Idle: request done, body closed
     Idle --> Closed: IdleConnTimeout, or pool full (MaxIdleConnsPerHost), or peer closed
-    InUse --> Closed: error, or MaxConnLifetime
+    InUse --> Closed: error, or older than the pool allows
     Closed --> [*]
 ```
 
@@ -76,13 +76,13 @@ total: 4 requests, 4 dials — the keep-alive pool bought nothing; every request
 
 **No errors — and no reuse either.** Go's transport runs a background read on each idle pooled connection; when the server's FIN arrives, the transport notices the connection is dead, removes it from the pool, and dials a fresh one *before* the request is written. So the common symptom of an idle-timeout mismatch is not failures; it is **silent connection churn**: the pool exists, is configured, and buys nothing, because every entry is dead by the time it is reused. The service pays a handshake on every request while its dashboards show a healthy pool.
 
-The failure case is the **race**, and it is why the prediction asks about POST. If the server's FIN has *not yet arrived* when the client takes the connection from the pool and writes the request, the write succeeds (Chapter 3: a write to a closed peer succeeds), the server's RST comes back, and the read fails with `EOF` or `connection reset`. Go's transport **retries** such a failure automatically — but only for requests it considers safely retryable: idempotent methods (GET, HEAD, PUT, DELETE...) or requests with no body, and only if the request was not yet written in a way that makes retry unsafe (**[Implementation detail]**, `net/http`'s `shouldRetryRequest`). **A POST with a body is not retried**, so it surfaces as an error to the caller — the opening incident exactly: 59 seconds fine, 61 seconds a failed POST.
+The failure case is the **race**, and it is why the prediction asks about POST. If the server's FIN has *not yet arrived* when the client takes the connection from the pool and writes the request, the write succeeds (Chapter 3: a write to a closed peer succeeds), the server's RST comes back, and the read fails with `EOF` or `connection reset`. Go's transport **retries** such a failure automatically — but only if the connection had been used before, and only for requests that it considers safe: GET, HEAD, OPTIONS and TRACE, or any request that carries an `Idempotency-Key` header (**[Implementation detail]**, `shouldRetryRequest` and `isReplayable` in `net/http`, Go 1.26). PUT and DELETE are *not* on this list, although HTTP calls them idempotent. **A POST is not retried**, so it surfaces as an error to the caller — the opening incident exactly: 59 seconds fine, 61 seconds a failed POST.
 
-The fix is a rule worth memorizing: **set the client's `IdleConnTimeout` shorter than the shortest idle timeout anywhere in the path** (server, load balancer, NAT — Chapter 2). If the LB closes at 60 s, set `IdleConnTimeout` to 30–50 s and the client closes first, so it never holds a dead entry and never races. Add `MaxConnLifetime`-style recycling if the path has other reasons to rotate connections. And make POSTs idempotent (Module 01's failure-first chapter, [Module 11's idempotency keys](../11-distributed-foundations/05-delivery-semantics.md)) so that a retry — whether the transport's or yours — is safe, because the race can never be fully eliminated.
+The fix is a rule worth memorizing: **set the client's `IdleConnTimeout` shorter than the shortest idle timeout anywhere in the path** (server, load balancer, NAT — Chapter 2). If the LB closes at 60 s, set `IdleConnTimeout` to 30–50 s and the client closes first, so it never holds a dead entry and never races. `http.Transport` has no maximum age for connections. If the path has other reasons to rotate them, close the idle ones yourself from time to time (`CloseIdleConnections`), or let the server do it. And make POSTs idempotent (Module 01's failure-first chapter, [Module 11's idempotency keys](../11-distributed-foundations/05-delivery-semantics.md)) so that a retry — whether the transport's or yours — is safe, because the race can never be fully eliminated.
 
 ## Connection storms
 
-The third incident. When a service restarts, its pool starts empty, and every in-flight request dials. With 200 instances restarting together (a rolling deploy that is not rolling enough, or a cluster-wide event), the upstream sees a *synchronized burst* of thousands of connection attempts — filling its accept queue (Module 02: SYNs dropped, clients retrying at 1 s / 3 s / 7 s), consuming its handshake CPU (Chapter 7: ~3 ms of CPU per TLS handshake — 3,000 simultaneous handshakes is 9 CPU-seconds), and in the worst case pushing it into the metastable state of Module 01 where retries keep the storm alive.
+The third incident. When a service restarts, its pool starts empty, and every in-flight request dials. With 200 instances restarting together (a rolling deploy that is not rolling enough, or a cluster-wide event), the upstream sees a *synchronized burst* of thousands of connection attempts — filling its accept queue (Module 02: SYNs dropped, clients retrying after whole seconds), consuming its handshake CPU (Chapter 7: 1 to 3 ms of CPU per TLS handshake, so 3,000 simultaneous handshakes are 3 to 9 CPU-seconds), and in the worst case pushing it into the metastable state of Module 01 where retries keep the storm alive.
 
 The same effect appears without a restart: Chapter 9's `h2` experiment showed that a *cold* burst to an HTTP/2 host opens many connections before ALPN consolidates them — a storm in miniature, inside one process. And the "thundering herd" of many clients reconnecting after an upstream restart is the mirror image.
 
@@ -141,13 +141,13 @@ Predict, then look:
 1. **Estimation.** A service makes 800 requests/s to an upstream with p50 15 ms and p99 120 ms latency. Size `MaxIdleConnsPerHost` using Little's Law at the mean and at the tail. Which number do you pick, and why is the tail number the one that matters for avoiding dials?
 2. **Debugging.** A service's POSTs to an upstream fail with `EOF` roughly once every few hundred requests, always after a quiet period, and retrying always works. GETs never fail. Name the mechanism precisely (including why GETs are unaffected), give the configuration fix, and give the application-level fix that makes the residual race harmless.
 3. **Design.** Your service calls an upstream that can handle 5,000 concurrent connections total, and you will run 100 instances. Choose `MaxIdleConnsPerHost`, `MaxConnsPerHost`, and `IdleConnTimeout`, stating the constraint each one respects and what happens at peak when your chosen limit binds.
-4. **Reasoning.** A rolling deploy restarts 200 instances over 10 minutes; each opens 50 connections to a shared upstream on startup. Compare the upstream's handshake load to a simultaneous restart of all 200. Using Chapter 7's ~3 ms TLS handshake CPU, estimate the CPU-seconds in each case.
+4. **Reasoning.** A rolling deploy restarts 200 instances over 10 minutes; each opens 50 connections to a shared upstream on startup. Compare the upstream's handshake load to a simultaneous restart of all 200. Using 3 ms of CPU per TLS handshake (Chapter 7's upper limit), estimate the CPU-seconds, and the CPU *cores* that are busy, in each case.
 
 ## Common misconceptions
 
 - **"The pool is working because I configured one."** A pool whose entries are dead on arrival (idle-timeout mismatch) or whose idle limit is 2 dials on most requests. Measure reuse, do not assume it.
 - **"An idle-timeout mismatch causes errors."** Usually it causes *silent churn* — Go detects the dead connection and re-dials. Errors appear only in the race, and only for non-retryable requests like POST.
-- **"Go retries failed requests, so the race is harmless."** Go retries *idempotent* requests only; a POST with a body surfaces the error.
+- **"Go retries failed requests, so the race is harmless."** Go repeats GET, HEAD, OPTIONS, TRACE, and requests with an `Idempotency-Key` header. A plain POST, PUT or DELETE surfaces the error.
 - **"Bigger pools are always better."** Every connection costs the upstream a socket and memory; your pool size multiplied by your instance count is the upstream's problem.
 - **"Connection setup is a one-time cost."** Only if connections are reused. With churn it is a per-request cost, and it is the largest single item on a fresh request (Chapter 1).
 
@@ -157,7 +157,7 @@ Pool questions are where Go networking knowledge shows: "your service is slow ca
 
 ## Solution to the prediction
 
-With `http.DefaultClient` (`MaxIdleConnsPerHost = 2`) and 50 concurrent goroutines, 2,000 requests open **hundreds of connections** — measured at **630** — because only 2 are kept idle between bursts. With the server closing at 60 s and the client holding 90 s, the client does **not** reuse the dead connection and fail: Go's transport detects the peer's FIN on the idle connection, discards the entry, and **dials a fresh connection** — so the request succeeds but the pool bought nothing (measured: 4 requests, 4 dials, no errors). The answer *does* change for a POST in the **race** case — if the FIN has not yet been processed when the connection is taken, the write succeeds, the read fails, and Go retries only idempotent requests, so a POST with a body surfaces the error to the caller.
+With `http.DefaultClient` (`MaxIdleConnsPerHost = 2`) and 50 concurrent goroutines, 2,000 requests open **hundreds of connections** — measured at **630** — because only 2 are kept idle between bursts. With the server closing at 60 s and the client holding 90 s, the client does **not** reuse the dead connection and fail: Go's transport detects the peer's FIN on the idle connection, discards the entry, and **dials a fresh connection** — so the request succeeds but the pool bought nothing (measured: 4 requests, 4 dials, no errors). The answer *does* change for a POST in the **race** case — if the FIN has not yet been processed when the connection is taken, the write succeeds, the read fails, and Go repeats only GET-like requests and those with an `Idempotency-Key` header, so a plain POST surfaces the error to the caller.
 
 ## Summary
 
@@ -169,6 +169,6 @@ With `http.DefaultClient` (`MaxIdleConnsPerHost = 2`) and 50 concurrent goroutin
 
 ## Further reading
 
-- *`net/http.Transport`* — Go documentation (docs). Every field in this chapter, including the retry rules for failed reused connections; read `MaxIdleConnsPerHost`, `MaxConnsPerHost`, and `IdleConnTimeout` carefully before configuring a service.
-- *The complete guide to Go net/http timeouts* — Filippo Valsorda, Cloudflare (blog). Pairs with Chapter 8; the timeout and pool settings are one subject in practice.
-- *Little's Law as Viewed on Its 50th Anniversary* — John D. C. Little (paper, 2011), revisited from Module 01. Pool sizing is Little's Law applied to connections; the paper's generality is why the same equation sizes threads, connections, and queues alike.
+- [`net/http.Transport`](https://pkg.go.dev/net/http#Transport) — Go documentation (docs). Every field in this chapter, including the retry rules for failed reused connections; read `MaxIdleConnsPerHost`, `MaxConnsPerHost`, and `IdleConnTimeout` carefully before configuring a service.
+- [The complete guide to Go net/http timeouts](https://blog.cloudflare.com/the-complete-guide-to-golang-net-http-timeouts/) — Filippo Valsorda, Cloudflare (blog). Pairs with Chapter 8; the timeout and pool settings are one subject in practice.
+- [Little's Law as Viewed on Its 50th Anniversary](https://doi.org/10.1287/opre.1110.0940) — John D. C. Little (paper, 2011), revisited from Module 01. Pool sizing is Little's Law applied to connections; the paper's generality is why the same equation sizes threads, connections, and queues alike.

@@ -24,7 +24,7 @@ One backend, 1,000,000 requests (ms):
   mean    9.7   p50    5.0   p90    8.1   p99  197.2   p99.9  455.2   max 1517.2
 ```
 
-The mean is 9.7 ms. No user experiences 9.7 ms: half of them get about 5 ms, and one in fifty gets 200 ms or worse. The mean is a *weighted sum that no request produced*. It is still useful — Little's Law works with means, capacity planning works with means — but it answers the question "how much total time is being spent", not "what is it like to use this".
+The mean is 9.7 ms. No user experiences 9.7 ms: most of them get about 5 ms, and one in fifty waits for around 200 ms, some of those much longer. The mean is a *weighted sum that no request produced*. It is still useful — Little's Law works with means, capacity planning works with means — but it answers the question "how much total time is being spent", not "what is it like to use this".
 
 The median (p50) says what the typical request looks like: 5 ms. It says nothing about the tail. A change that makes the slow 2% ten times slower does not move the median at all.
 
@@ -181,5 +181,5 @@ Interviewers probe distributions to see whether you design for users or for dash
 ## Further reading
 
 - *The Tail at Scale* — Jeffrey Dean and Luiz André Barroso, Communications of the ACM (paper, 2013). The definitive short paper on fan-out amplification and the techniques that tame it (hedged and tied requests, micro-partitions, selective replication). Read it now; [Module 16](../16-performance/03-tail-latency.md) revisits it.
-- *How NOT to Measure Latency* — Gil Tene (talk, various years; slides and video online). Coordinated omission, why percentile "averages" are meaningless, and the origin of HdrHistogram. Abrasive and correct.
+- [How NOT to Measure Latency](https://www.youtube.com/watch?v=lJ8ydIuPFeU) — Gil Tene (talk, various years; slides and video online). Coordinated omission, why percentile "averages" are meaningless, and the origin of HdrHistogram. Abrasive and correct.
 - *Metrics, tracing, and logging* and the histogram sections of the Prometheus documentation (docs). How classic and native histograms represent distributions and what `histogram_quantile` actually computes; needed for [Module 15](../15-observability/04-histograms.md).

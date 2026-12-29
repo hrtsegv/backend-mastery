@@ -236,6 +236,6 @@ Three things before the logs: **PSI** (`/proc/pressure/*` — is anything stalli
 
 ## Further reading
 
-- *Linux Performance Analysis in 60,000 Milliseconds* — Netflix Technology Blog / Brendan Gregg (blog, 2015). The original checklist with one paragraph per tool; still the best first hour on any Linux host.
-- *Systems Performance*, 2nd ed. — Brendan Gregg (book). Chapters 2 (USE method), 6 (CPUs), 7 (memory), 9 (disks), and 15 (BPF) are the reference behind this whole chapter; Module 16 returns to it.
-- *PSI — Pressure Stall Information* — kernel documentation, `Documentation/accounting/psi.rst` (docs). What `some` and `full` mean exactly, and how to use the trigger interface for alerting.
+- [Linux Performance Analysis in 60,000 Milliseconds](https://netflixtechblog.com/linux-performance-analysis-in-60-000-milliseconds-accc10403c55) — Netflix Technology Blog / Brendan Gregg (blog, 2015). The original checklist with one paragraph per tool; still the best first hour on any Linux host.
+- [Systems Performance](https://www.brendangregg.com/systems-performance-2nd-edition-book.html), 2nd ed. — Brendan Gregg (book). Chapters 2 (USE method), 6 (CPUs), 7 (memory), 9 (disks), and 15 (BPF) are the reference behind this whole chapter; Module 16 returns to it.
+- [PSI — Pressure Stall Information](https://docs.kernel.org/accounting/psi.html) — kernel documentation, `Documentation/accounting/psi.rst` (docs). What `some` and `full` mean exactly, and how to use the trigger interface for alerting.

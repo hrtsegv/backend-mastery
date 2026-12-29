@@ -62,7 +62,7 @@ Overwriting in place (`O_TRUNC` then `write`) left the reader seeing an empty or
 
 **`O_APPEND` makes the offset atomic.** Each `write` on an `O_APPEND` descriptor is positioned at the current end-of-file as one operation, so multiple processes appending to the same log do not overwrite each other. Combined with the serialization above, line-oriented logging from many processes into one file works in practice on local filesystems — **[Common practice]**, not a portable guarantee, and false on NFS.
 
-**`mkdir`, `link`, `unlink`, and `open(O_CREAT|O_EXCL)` are atomic** — exactly one caller succeeds — which is why a lock file created with `O_EXCL` is a valid mutual-exclusion primitive between processes on one machine (and only on one machine; Module 06's lease is for the distributed case).
+**`mkdir`, `link`, `unlink`, and `open(O_CREAT|O_EXCL)` are atomic** — exactly one caller succeeds — which is why a lock file created with `O_EXCL` is a valid mutual-exclusion primitive between processes on one machine (and only on one machine; [Module 01's lease](../01-engineering-foundations/06-failure-first.md) is for the distributed case).
 
 ## What survives a crash
 
@@ -156,6 +156,6 @@ Overwriting in place: **most reads** — 98.7% in the measurement — see an emp
 
 ## Further reading
 
-- *All File Systems Are Not Created Equal: On the Complexity of Crafting Crash-Consistent Applications* — Pillai et al., OSDI (paper, 2014). The study that showed real applications assuming crash properties their filesystems lack; sections 2–4 are essential.
-- *Ext4 Disk Layout* and *ext4 data=ordered* — kernel documentation, `Documentation/filesystems/ext4/` (docs). What the journal does and does not cover, and the `auto_da_alloc` heuristics.
-- *`rename(2)`, `unlink(2)`, `open(2)` (`O_EXCL`, `O_APPEND`), `stat(2)`, `mount(8)` (overlay section)* — Linux manual pages (docs). The atomicity statements and the overlayfs copy-up semantics, in the words that count.
+- [All File Systems Are Not Created Equal: On the Complexity of Crafting Crash-Consistent Applications](https://www.usenix.org/conference/osdi14/technical-sessions/presentation/pillai) — Pillai et al., OSDI (paper, 2014). The study that showed real applications assuming crash properties their filesystems lack; sections 2–4 are essential.
+- [Ext4 Disk Layout](https://docs.kernel.org/filesystems/ext4/index.html) and [ext4 data=ordered](https://docs.kernel.org/admin-guide/ext4.html) — kernel documentation, `Documentation/filesystems/ext4/` (docs). What the journal does and does not cover, and the `auto_da_alloc` heuristics.
+- [`rename(2)`](https://man7.org/linux/man-pages/man2/rename.2.html), [`unlink(2)`](https://man7.org/linux/man-pages/man2/unlink.2.html), [`open(2)`](https://man7.org/linux/man-pages/man2/open.2.html) (`O_EXCL`, `O_APPEND`), [`stat(2)`](https://man7.org/linux/man-pages/man2/stat.2.html), [`mount(8)`](https://man7.org/linux/man-pages/man8/mount.8.html) (overlay section) — Linux manual pages (docs). The atomicity statements and the overlayfs copy-up semantics, in the words that count.

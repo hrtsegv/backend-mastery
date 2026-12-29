@@ -15,14 +15,14 @@ go run ./01-foundations/ladder      # the latency ladder on your hardware
 go run ./01-foundations/queuesim    # queueing delay vs. utilization
 go run ./01-foundations/tail        # latency distributions and fan-out
 go test ./01-foundations/labcheck -run '^$' -bench . -benchmem -count 6
-go run -race ./01-foundations/racy  # needs a C toolchain; on Windows, run it in WSL2
+go run -race ./01-foundations/racy  # needs a C compiler (Ubuntu: build-essential)
 ```
 
 ## Module 02 (Linux only)
 
 The `02-operating-systems` programs carry a `//go:build linux` constraint and
-read `/proc`, `/sys/fs/cgroup`, and Linux-only syscalls. Run them in WSL2 or in
-the lab container, which also has `strace`, `ss`, `vmstat`, `iostat`,
+read `/proc`, `/sys/fs/cgroup`, and Linux-only syscalls. Run them on Linux, in WSL2,
+or in the lab container, which also has `strace`, `ss`, `vmstat`, `iostat`,
 `pidstat`, `lsof`, and `taskset`:
 
 ```bash
@@ -76,7 +76,7 @@ when the checkpoint says so. Both need Linux and no container.
 Their tests pass as they are. With `-impl flawed` (Stage 2 also has `-impl pr`) they fail on
 purpose, for example `go test ./06-go-production/grandlab/flight -impl pr`.
 
-## Modules 07 to 22
+## Modules 07 to 23
 
 These have guides of their own, with setup, commands, running times and the recorded
 environment:

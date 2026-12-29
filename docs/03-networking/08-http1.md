@@ -21,7 +21,7 @@ HTTP/1.1 is text (until HTTP/2 made it binary — Chapter 9). A request is a req
 POST /v1/orders HTTP/1.1\r\n
 Host: api.internal\r\n
 Content-Type: application/json\r\n
-Content-Length: 18\r\n
+Content-Length: 16\r\n
 \r\n
 {"amount": 1000}
 ```
@@ -40,10 +40,10 @@ Everything is CRLF-delimited; headers are `Name: value`; the blank line separate
 
 ## Framing: how the body ends
 
-The receiver must know where a body ends, because the connection is reused for the next request (keep-alive, below), so it cannot just read until the connection closes. HTTP/1.1 has three framing mechanisms, in priority order:
+The receiver must know where a body ends, because the connection is reused for the next request (keep-alive, below), so it cannot just read until the connection closes. HTTP/1.1 has three framing mechanisms:
 
-1. **`Content-Length: N`** — the body is exactly N bytes. Simple, requires knowing the length up front. If the sender writes fewer than N bytes and closes, the receiver hangs waiting or errors; if more, the extra is misread as the next request. A wrong `Content-Length` is a framing bug that corrupts the *stream*, not just the message.
-2. **`Transfer-Encoding: chunked`** — the body is a series of chunks, each prefixed with its size in hex and a CRLF, terminated by a zero-size chunk. This is how you stream a response whose length you do not know in advance (a large generated document, a proxied stream): write chunks as you produce them, end with `0\r\n\r\n`. Go's `net/http` uses chunked automatically when a handler writes without setting `Content-Length`.
+1. **`Content-Length: N`** — the body is exactly N bytes. Simple, requires knowing the length up front. If the sender writes fewer than N bytes, the receiver waits for the rest, and gets an error (`unexpected EOF` in Go) if the connection closes; if more, the extra is misread as the next request. A wrong `Content-Length` is a framing bug that corrupts the *stream*, not just the message.
+2. **`Transfer-Encoding: chunked`** — the body is a series of chunks, each prefixed with its size in hex and a CRLF, terminated by a zero-size chunk. This is how you stream a response whose length you do not know in advance (a large generated document, a proxied stream): write chunks as you produce them, end with `0\r\n\r\n`. If a message has both headers, this one counts (RFC 9112). Go's `net/http` uses chunked automatically when a handler flushes or writes more than 2 KB without setting `Content-Length`. A shorter response fits into its buffer, so it knows the length and sets the header itself (**[Implementation detail]**, Go 1.26).
 3. **Close-delimited** — HTTP/1.0 style: the body ends when the connection closes. This *works* but defeats keep-alive (the connection cannot be reused) and — the answer to the prediction's second half — leaves the client unable to distinguish a complete body from a truncated one, because "connection closed" is both the success signal and the failure signal. A response with neither `Content-Length` nor chunked encoding falls back to this, and a truncated download looks identical to a complete one. This is why well-behaved servers always frame explicitly.
 
 The two explicit framings are also where **request smuggling** lives ([Module 19](../19-security/10-two-parsers.md)): if a proxy and a backend disagree about which header wins when *both* `Content-Length` and `Transfer-Encoding` are present, or parse chunk sizes differently, an attacker can smuggle a second request past the proxy inside the first request's body. Go's parser is strict about part of this: it refuses two different `Content-Length` values, a sign in the number, and any `Transfer-Encoding` other than `chunked`. If both headers are present, it doesn't refuse the message, but uses the chunks and ignores the length, so a front end that counts by length still disagrees with it **[Implementation detail: Go 1.26.6]**. Strictness here is a security property, not just pedantry.
@@ -72,7 +72,7 @@ But keep-alive is **serial**: one request, its complete response, then the next 
 
 ## `net/http` Transport: the pool and its defaults
 
-The client side is `http.Transport`, which is a connection pool (Chapter 11 is entirely about pools; here is what the transport specifically does). Its defaults, from the source:
+The client side is `http.Transport`, which is a connection pool (Chapter 11 is entirely about pools; here is what the transport specifically does). The defaults of `http.DefaultTransport`, from the source (in a `Transport{}` of your own, all of these are zero, and only the first one still means 2):
 
 - **`MaxIdleConnsPerHost = 2`** — the trap. Only two idle connections are kept *per host*; beyond that, connections are closed after use rather than pooled. Under concurrency this means most requests get a fresh connection and a fresh handshake. Measured in `projects/labs/03-networking/pooltrap`: with the default, 2,000 requests from 50 concurrent workers to one host made **630 dials** and left **630 TIME_WAIT** sockets; raising `MaxIdleConnsPerHost` to 50 made **50 dials** and 50 TIME_WAIT, and ran faster. **Any Go service that calls one upstream concurrently must raise `MaxIdleConnsPerHost`**, and the default catches nearly everyone once.
 - **`MaxIdleConns = 100`** — total idle connections across all hosts (0 = unlimited).
@@ -106,7 +106,7 @@ Predict, then look:
 
 1. In `timeouts`, the `ReadHeaderTimeout` case closes the slowloris at ~1.2 s. Remove that timeout (set the server with no timeouts) and predict what happens to the connection. Why is `ReadHeaderTimeout` the one to set even if you set no other?
 2. In `pooltrap`, the default made 630 dials for 2,000 requests; 50 made 50. Compute the handshake cost saved (use Chapter 7's ~3 ms TLS handshake, or a plaintext TCP handshake at your RTT). At 80 ms RTT to a real upstream, what does the default cost per request?
-3. Build a tiny server with a handler that writes a response *without* setting `Content-Length`. Capture the response with `curl -v` or `tcpdump` — is it chunked? Now set `Content-Length` and compare the wire bytes.
+3. Build a tiny server with a handler that writes 100 bytes *without* setting `Content-Length`. Look at the response with `curl -v`: is it chunked? Now write 3,000 bytes, and then 100 bytes followed by a flush. Explain the three answers.
 
 ## Exercises
 
@@ -141,6 +141,6 @@ An `&http.Server{Handler: h}` with no fields set has **none** of the four timeou
 
 ## Further reading
 
-- *RFC 9112 (HTTP/1.1 message syntax)* and *RFC 9110 (HTTP semantics)* (specs). The framing rules and the `Content-Length`/`Transfer-Encoding` priority; the smuggling attacks live in the gaps between implementations of these.
-- *The complete guide to Go net/http timeouts* — Filippo Valsorda, Cloudflare blog (blog, 2016, still accurate). The canonical explanation of every `Server` and `Transport` timeout and the dangerous defaults; read it once and set your timeouts deliberately forever after.
-- *`net/http` package documentation* — Go (docs). The `Server`, `Transport`, and `Client` field docs are the source of every default in this chapter; the P1.2 project reads the server source directly.
+- [RFC 9112 (HTTP/1.1 message syntax)](https://www.rfc-editor.org/rfc/rfc9112) and [RFC 9110 (HTTP semantics)](https://www.rfc-editor.org/rfc/rfc9110) (specs). The framing rules and the `Content-Length`/`Transfer-Encoding` priority; the smuggling attacks live in the gaps between implementations of these.
+- [The complete guide to Go net/http timeouts](https://blog.cloudflare.com/the-complete-guide-to-golang-net-http-timeouts/) — Filippo Valsorda, Cloudflare blog (blog, 2016, still accurate). The canonical explanation of every `Server` and `Transport` timeout and the dangerous defaults; read it once and set your timeouts deliberately forever after.
+- [`net/http` package documentation](https://pkg.go.dev/net/http) — Go (docs). The `Server`, `Transport`, and `Client` field docs are the source of every default in this chapter; the P1.2 project reads the server source directly.

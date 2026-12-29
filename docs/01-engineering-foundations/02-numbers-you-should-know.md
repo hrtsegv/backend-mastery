@@ -56,7 +56,7 @@ Third, **the numbers are converging in some places and diverging in others.** SS
 
 ## Measured on one machine
 
-Here is the ladder measured on the machine this curriculum is being written on — a laptop with an Intel i7-11850H (8 cores, 24 MB L3), 32 GB of RAM, Windows 11, Go 1.26. The program is `projects/labs/01-foundations/ladder`; run it on yours:
+Here is the ladder measured on a laptop with an Intel i7-11850H (8 cores, 24 MB L3), 32 GB of RAM, Windows 11, Go 1.26. (The measurements of Modules 01 to 05 come from this machine, or from a Linux container on it. From Module 06 on, it is a Ryzen 7 5800U with Ubuntu. Each chapter says so.) The program is `projects/labs/01-foundations/ladder`; run it on yours:
 
 ```bash
 cd projects/labs && go run ./01-foundations/ladder
@@ -149,14 +149,14 @@ The ladder turns into design rules once you take ratios.
 
 **Memory is a thousand times closer than anything else.** A cache hit in process memory costs ~100 ns; the same lookup in a distributed cache costs ~500 µs — 5,000× more, plus serialization. An in-process cache of 100 MB in front of a distributed cache is often the largest single latency improvement available, and it is cheap. It is also the beginning of a consistency problem, which is Module 09's subject.
 
-**A goroutine is cheap relative to I/O and expensive relative to a function call.** At ~300 ns per switch, a goroutine-per-request model costs nothing next to a 500 µs network call. But a design that passes each item of a hot loop through a channel to another goroutine pays ~300–700 ns per item, against ~25 ns for a mutex-protected batch: a channel-heavy pipeline processing 10 million items per second is spending most of a core on scheduling. Module 05 makes this concrete.
+**A goroutine is cheap relative to I/O and expensive relative to a function call.** At ~300 ns per switch, a goroutine-per-request model costs nothing next to a 500 µs network call. But a design that passes each item of a hot loop through a channel to another goroutine pays ~300–700 ns per item, against ~25 ns for a mutex-protected batch: a channel-heavy pipeline processing 10 million items per second needs three to seven cores for the hand-offs alone. Module 05 makes this concrete.
 
 **Cross-region is a different world.** At ~100 ms per round trip, a synchronous cross-region write caps a single client at ~10 sequential operations per second and adds 100 ms to every one of them. Any design that needs strong consistency across regions is choosing to pay that; any design that does not pay it is choosing eventual consistency, whether or not it says so. Module 12 is about that choice.
 
 ## Common misconceptions
 
 - **"Memory access is 100 ns."** For a small working set with a warm TLB, yes. For a large heap with 4 KiB pages, 200–300 ns is typical, as measured above. Plan with the larger number for anything bigger than the L3 cache.
-- **"Loopback is free."** It is 10–50 µs per round trip and a full trip through the kernel's network stack on both sides. A sidecar or a local proxy adds this to every call. It is 100× cheaper than a datacenter hop, and 500× more expensive than a function call.
+- **"Loopback is free."** It is 10–50 µs per round trip and a full trip through the kernel's network stack on both sides. A sidecar or a local proxy adds this to every call. It is about 10× cheaper than a datacenter hop, and about 10,000× more expensive than a function call.
 - **"SSDs made random I/O free."** They made it ~100× cheaper than HDD; it is still ~500× more expensive than memory and on the same rung as a network round trip. Database engines still care about sequential access, for bandwidth and for write amplification (Module 07).
 - **"Goroutines are free."** Each starts with a 2 KiB stack (which grows), costs a few hundred nanoseconds to switch, and adds scheduler work. A million goroutines is 2 GB of stacks before they do anything. Cheap, not free.
 - **"`fsync` means the data is on the disk."** It means the OS has asked the drive to make it durable. Some drives lie, some filesystems have had bugs, and some cloud volumes have their own semantics. Module 07 takes this apart; for now, treat `fsync` as "as durable as this hardware can promise", and measure what it costs.
@@ -166,7 +166,7 @@ The ladder turns into design rules once you take ratios.
 The claim under test: *the ladder is real on your hardware, and the ratios between rungs hold.*
 
 1. Run `go run ./01-foundations/ladder` from `projects/labs`. Record the output in your notes, with the machine (CPU, memory, OS).
-2. Before running again, predict how each line changes when run inside WSL2 (Linux) on the same machine. Then run it there. Loopback TCP and the goroutine switch usually improve noticeably; `fsync` may change dramatically depending on where the temp file lives (a `/mnt/c` path goes through the Windows filesystem bridge and is very slow; a path inside the Linux filesystem does not).
+2. Before running again, predict how each line changes in a second environment on the same machine: in a container if you work on Linux, in WSL2 if you work on Windows. Then run it there. In a container, almost nothing changes except the lines that touch files: a temp file on `overlay` or `tmpfs` is not the same as one on your disk. In WSL2, loopback TCP and the goroutine switch usually improve noticeably, and `fsync` depends on where the file lives (a `/mnt/c` path goes through the Windows filesystem bridge and is very slow).
 3. Change one variable: run the pointer chase with 8 MiB and 128 MiB added to the list. Predict the numbers first. What does the shape of the curve tell you about the sizes of L2, L3, and the TLB reach on your CPU?
 4. Start a PostgreSQL container (the lab chapter shows how) and time a trivial `SELECT 1` round trip from a Go program with `pgx`, one query at a time. Where on the ladder does it land, and how much of it is the loopback TCP cost you already measured?
 
@@ -193,6 +193,6 @@ Common traps: quoting cloud-provider marketing numbers as latency (they are usua
 
 ## Further reading
 
-- *Latency Numbers Every Programmer Should Know* — Jeff Dean, popularized by Peter Norvig (reference, ~2012). The original table; useful for the ratios, dated for the absolute values. Compare it to your own measurements.
-- *What Every Programmer Should Know About Memory* — Ulrich Drepper (paper, 2007). Long and partly dated, but sections 3 and 4 remain the clearest explanation of why the memory numbers above are what they are, including the TLB.
-- *Systems Performance*, 2nd ed. — Brendan Gregg (book). Chapter 2 ("Methodologies") has a latency table with the scaled-to-human-time version that makes the ratios visceral; the rest of the book is the reference for Module 16.
+- [Latency Numbers Every Programmer Should Know](https://www.norvig.com/21-days.html#answers) — Jeff Dean, popularized by Peter Norvig (reference, ~2012). The original table; useful for the ratios, dated for the absolute values. Compare it to your own measurements.
+- [What Every Programmer Should Know About Memory](https://www.akkadia.org/drepper/cpumemory.pdf) — Ulrich Drepper (paper, 2007). Long and partly dated, but sections 3 and 4 remain the clearest explanation of why the memory numbers above are what they are, including the TLB.
+- [Systems Performance](https://www.brendangregg.com/systems-performance-2nd-edition-book.html), 2nd ed. — Brendan Gregg (book). Chapter 2 ("Methodologies") has a latency table with the scaled-to-human-time version that makes the ratios visceral; the rest of the book is the reference for Module 16.

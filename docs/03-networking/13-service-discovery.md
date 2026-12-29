@@ -39,7 +39,7 @@ Now the part that matters most, and the answer to the prediction's second half. 
 - **Stale-positive**: a caller sends to an instance that is already gone → connection refused, reset, or timeout (Chapter 3's taxonomy). The dangerous variant is a *silent* one: the address is reassigned to a different, healthy process, and requests go somewhere unintended.
 - **Stale-negative**: a caller does not yet know about a new instance → it receives no traffic (the second incident), so capacity added during a spike does not help until the window closes.
 
-The window's size is the sum of propagation delays: for DNS, the record's TTL plus resolver caching plus (the big one) **how long the caller's existing connections live**, because a pooled connection to an old address survives re-resolution entirely. That is the answer to the prediction's first half: with long-lived pools, adding replicas may deliver *no* traffic to them **indefinitely** — not 30 seconds — because nothing forces existing clients to re-dial. This is why practical systems add: bounded connection lifetime (recycle connections every N minutes so re-resolution happens), active re-resolution on a timer (gRPC's resolver does this), or push-based updates (a registry watch or mesh control plane) that explicitly tell the client to rebalance.
+The window's size is the sum of propagation delays: for DNS, the record's TTL plus resolver caching plus (the big one) **how long the caller's existing connections live**, because a pooled connection to an old address survives re-resolution entirely. That is the answer to the prediction's first half: with long-lived pools, adding replicas may deliver *no* traffic to them **indefinitely** — not 30 seconds — because nothing forces existing clients to re-dial. This is why practical systems add: bounded connection lifetime (recycle connections every N minutes so re-resolution happens), active re-resolution (grpc-go's DNS resolver asks again when a connection breaks, at most every 30 s, but not on a timer: **[Implementation detail]**, grpc-go 1.84), or push-based updates (a registry watch or mesh control plane) that explicitly tell the client to rebalance.
 
 The deeper point, which Module 11 will formalize: **you cannot distinguish "the instance is dead" from "I cannot reach the instance right now"** — the only tool is a timeout, and a timeout is a guess. That makes every discovery system a **failure detector** with a tuning knob between two bad outcomes:
 
@@ -69,7 +69,7 @@ go run ./03-networking/dnslookup -host api.github.com -n 5   # Go re-resolves ev
 Predict, then reason:
 
 1. Resolve a name with several A records twice. Does the order change (some resolvers rotate)? If a client always picks the first, what does that do to load distribution — and what does connection pooling do on top?
-2. In a Kubernetes cluster (if you have one): `kubectl get endpoints <svc>` shows the live set; scale the deployment and watch how fast Endpoints change versus how fast an existing client's traffic actually shifts. The gap is the pinning effect.
+2. In a Kubernetes cluster (if you have one): `kubectl get endpointslices -l kubernetes.io/service-name=<svc>` shows the live set; scale the deployment and watch how fast it changes versus how fast an existing client's traffic actually shifts. The gap is the pinning effect.
 3. Using Chapter 11's reuse-rate instrumentation: if a caller's connections live 90 seconds and a service's instances change every 5 minutes, what fraction of the time is the caller's view stale?
 
 ## Exercises
@@ -105,6 +105,6 @@ With DNS-based discovery, a 30-second TTL, and clients holding long-lived pools,
 
 ## Further reading
 
-- *Kubernetes Services, Endpoints, and EndpointSlices* (docs). How the live set is maintained and propagated, and why Endpoints changing is not the same as traffic shifting.
-- *gRPC Load Balancing* — the gRPC design documentation (docs). The client-side resolver/balancer model, why it exists (Chapter 9's connection problem), and the trade-offs against proxy-based balancing.
+- [Kubernetes Services, Endpoints, and EndpointSlices](https://kubernetes.io/docs/concepts/services-networking/service/) (docs). How the live set is maintained and propagated, and why Endpoints changing is not the same as traffic shifting.
+- [gRPC Load Balancing](https://grpc.io/blog/grpc-load-balancing/) — the gRPC design documentation (docs). The client-side resolver/balancer model, why it exists (Chapter 9's connection problem), and the trade-offs against proxy-based balancing.
 - *SWIM: Scalable Weakly-consistent Infection-style Process Group Membership Protocol* — Das, Gupta, Motivala (paper, 2002). Membership and failure detection done properly; [Module 11](../11-distributed-foundations/07-failure-detection-and-membership.md) builds on it, and reading it now shows why the "is it dead?" question has no clean answer.

@@ -115,7 +115,7 @@ Where do blocking syscalls come from in a real service? File I/O: reads and writ
 
 ## Consequences for a backend service
 
-**Thread count is a metric.** Export it (the Go runtime metric `/sched/threads:threads`, or `Threads:` from `/proc/self/status`) and alert on growth. A count that climbs with load and does not come back down is a blocking syscall path you did not know you had.
+**Thread count is a metric.** Export it (the Go runtime metric `/sched/threads/total:threads` since Go 1.26, or `Threads:` from `/proc/self/status`) and alert on growth. A count that climbs with load and does not come back down is a blocking syscall path you did not know you had.
 
 **Runnable tasks beyond CPUs are latency.** With more runnable tasks than CPUs, each waits in a run queue for a slice; with a few milliseconds per slice and a queue depth of five, a task waits tens of milliseconds to run — the queueing curve from Module 01, applied to the CPU. `vmstat`'s `r` column and the `/proc/pressure/cpu` file (Chapter 11) measure exactly this.
 
@@ -179,5 +179,5 @@ Then change one thing and predict first:
 ## Further reading
 
 - *Linux Kernel Development*, 3rd ed. — Robert Love (book). Chapter 4 is the clearest short description of the process scheduler's data structures; dated on CFS details, right on the model.
-- *EEVDF Scheduler* — kernel documentation, `Documentation/scheduler/sched-eevdf.rst`, and Peter Zijlstra's LWN coverage (docs/articles, 2023). What replaced CFS and why; short.
-- *Scalable Go Scheduler Design Doc* — Dmitry Vyukov (design doc, 2012). The origin of the P abstraction and the syscall hand-off; read it before Module 04.
+- [EEVDF Scheduler](https://docs.kernel.org/scheduler/sched-eevdf.html) — kernel documentation, `Documentation/scheduler/sched-eevdf.rst`, and Peter Zijlstra's LWN coverage (docs/articles, 2023). What replaced CFS and why; short.
+- [Scalable Go Scheduler Design Doc](https://docs.google.com/document/d/1TTj4T2JO42uD5ID9e89oa0sLKhJYD0Y_kqxDv3I3XMw/edit) — Dmitry Vyukov (design doc, 2012). The origin of the P abstraction and the syscall hand-off; read it before Module 04.

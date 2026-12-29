@@ -120,9 +120,8 @@ for {
         if s.closing.Load() {
             return nil                  // Shutdown closed the listener: expected
         }
-        var ne net.Error
-        if errors.As(err, &ne) && ne.Timeout() {
-            // transient (e.g. EMFILE): back off rather than spin or die
+        if errors.Is(err, syscall.EMFILE) || errors.Is(err, syscall.ENFILE) {
+            // out of descriptors: back off rather than spin or die
             delay = min(max(delay*2, 5*time.Millisecond), time.Second)
             time.Sleep(delay)
             continue
@@ -134,7 +133,7 @@ for {
 }
 ```
 
-The three cases are the whole lesson: a *closing* listener is not an error, a *temporary* error must back off (or a descriptor-exhausted server spins at 100% CPU — Module 02's `fdleak` showed `net/http` doing exactly this backoff), and a real error stops the server.
+The three cases are the whole lesson: a *closing* listener is not an error, a *temporary* error must back off (or a descriptor-exhausted server spins at 100% CPU — Module 02's `fdleak` showed `net/http` doing exactly this backoff), and a real error stops the server. Don't write `ne.Timeout()` for the second case: `EMFILE` isn't a timeout, so the server would stop. `net/http` asks `ne.Temporary()`, which includes it but is deprecated.
 
 **Framing**, and the single most common mistake in hand-written protocols:
 

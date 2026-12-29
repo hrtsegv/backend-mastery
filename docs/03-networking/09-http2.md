@@ -5,7 +5,7 @@ description: Streams and multiplexing over one connection, HPACK header compress
 
 # HTTP/2
 
-A service makes 200 concurrent calls to one upstream over HTTP/1.1 and opens ~200 TCP connections — 200 handshakes, 200 sockets, 200 slow-starts. Switched to HTTP/2 it makes the same 200 calls over *one* connection and finishes in a third of the time. But then a lossy network link appears between them, and now the HTTP/2 version is *slower* than HTTP/1.1 was, because one lost packet stalls all 200 calls at once. And gRPC, which everyone runs over HTTP/2, turns out to be HTTP/2 in a specific costume, and knowing the costume explains its behavior.
+A service makes 200 concurrent calls to one upstream over HTTP/1.1 and opens ~200 TCP connections — 200 handshakes, 200 sockets, 200 slow-starts. Switched to HTTP/2 it makes the same 200 calls over *one* connection and finishes in less than half the time. But then a lossy network link appears between them, and now the HTTP/2 version is *slower* than HTTP/1.1 was, because one lost packet stalls all 200 calls at once. And gRPC, which everyone runs over HTTP/2, turns out to be HTTP/2 in a specific costume, and knowing the costume explains its behavior.
 
 HTTP/2 is HTTP/1.1's semantics (methods, headers, status codes — unchanged) over a completely different wire format designed to fix HTTP/1.1's concurrency problem (Chapter 8: serial keep-alive, dead pipelining, one connection per concurrent request). This chapter is that wire format — streams, multiplexing, header compression, flow control — what it buys, what it costs, and the one problem (Chapter 4's TCP head-of-line blocking) it moves rather than solves. It is the protocol most internal gRPC and modern service-to-service traffic actually uses.
 
@@ -62,6 +62,7 @@ This is the lossy-link incident exactly: on a clean link HTTP/2's single connect
 
 - **TCP HOL blocking under loss** — one lost packet stalls all multiplexed streams; worse than HTTP/1.1's independent connections on lossy paths; the reason for HTTP/3.
 - **Cold-connection storms** — a burst to an h2 host before ALPN is known opens many connections anyway (measured); warm the connection or accept the storm.
+- **The stream limit** — a server says how many streams it accepts at once on one connection. Go's server says 250 (**[Implementation detail]**, Go 1.26). The 251st concurrent request opens a second connection in Go's client, and waits in clients that insist on one. If a burst through HTTP/2 suddenly queues, look at this number.
 - **HTTP/2 flow-control windows** — a too-small per-stream or per-connection window caps throughput independently of TCP; check both layers on a slow bulk transfer.
 - **One connection = one balancing unit** — L4 load balancers pin all of a client's gRPC/h2 calls to one backend; needs L7 or client-side balancing (Chapter 12).
 - **Long-lived connections and rebalancing** — because connections are sticky and long-lived, adding a backend does not rebalance existing gRPC clients until they reconnect (Chapter 13's discovery problem).
@@ -118,6 +119,6 @@ HTTP/1.1: ~**200 connections** for 200 parallel requests (one per concurrent req
 
 ## Further reading
 
-- *RFC 9113 (HTTP/2)* and the HPACK spec RFC 7541 (specs). Streams, framing, flow control, and the header-compression table; the multiplexing and HOL-blocking behavior is defined here.
-- *HTTP/2 in Action* — Barry Pollard (book). The clearest practitioner treatment of streams, HPACK, flow control, and the push deprecation, with the trade-offs spelled out.
-- *gRPC over HTTP/2* — the gRPC documentation's "gRPC on HTTP/2" page (docs). The exact mapping of a gRPC call onto HTTP/2 frames and trailers; makes the "gRPC is HTTP/2 in a costume" point concrete.
+- [RFC 9113 (HTTP/2)](https://www.rfc-editor.org/rfc/rfc9113) and the HPACK spec [RFC 7541](https://www.rfc-editor.org/rfc/rfc7541) (specs). Streams, framing, flow control, and the header-compression table; the multiplexing and HOL-blocking behavior is defined here.
+- [HTTP/2 in Action](https://www.manning.com/books/http2-in-action) — Barry Pollard (book). The clearest practitioner treatment of streams, HPACK, flow control, and the push deprecation, with the trade-offs spelled out.
+- [gRPC over HTTP/2](https://github.com/grpc/grpc/blob/master/doc/PROTOCOL-HTTP2.md) — the gRPC documentation's "gRPC on HTTP/2" page (docs). The exact mapping of a gRPC call onto HTTP/2 frames and trailers; makes the "gRPC is HTTP/2 in a costume" point concrete.

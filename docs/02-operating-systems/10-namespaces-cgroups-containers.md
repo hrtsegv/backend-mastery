@@ -81,7 +81,9 @@ heartbeat gaps over 5 s: p50 1.1ms   p99 2.2ms   max 32.9ms
 cpu.stat delta: usage_usec=10109105 nr_periods=50 nr_throttled=49 throttled_usec=5528382
 ```
 
-With a runtime that knows it has two CPUs: p99 of 1.6 ms, no throttling. With sixteen threads on the same quota: **every period throttled, a p99 of 90 ms, a worst case of 186 ms** — the 87.5 ms from the arithmetic, plus a period in which the heartbeat lost the race twice. Note that the *average* CPU usage was the same 200% in both throttled runs; the dashboard in the opening story was right that the service used its two CPUs, and useless about *how*. `throttled_usec` of 67 seconds in a 5-second run is the sum over the 15 throttled threads; `nr_throttled == nr_periods` is the signature to alert on.
+With a runtime that knows it has two CPUs: p99 of 1.6 ms, no throttling. With sixteen threads on the same quota: **every period throttled, a p99 of 90 ms, a worst case of 186 ms** — the 87.5 ms from the arithmetic, plus a period in which the heartbeat lost the race twice. `throttled_usec` of 67 seconds in a 5-second run is the sum over the 15 throttled threads.
+
+The spinners in this experiment never rest, so the average is 200% of a CPU, the full quota. A real service works in bursts, and that is how the opening story's dashboard can say 40%. A garbage collection or twenty requests at once spend one period's 200 ms in the first 13 ms, and everything stands still for the rest of it. In the next two periods, there is almost nothing to do. The average over the second is low, and yet a third of all requests meet a standstill. So don't alert on the average, alert on the share of periods with throttling: `nr_throttled / nr_periods`.
 
 The Go runtime's response, since Go 1.25 (**[Implementation detail]**): `GOMAXPROCS` defaults to the CPU quota, rounded up, with a floor of 2, and is re-read periodically (the open `cpu.max` descriptor from Chapter 3):
 
@@ -92,7 +94,7 @@ The Go runtime's response, since Go 1.25 (**[Implementation detail]**): `GOMAXPR
 --cpus=3.2 -> 4
 ```
 
-Before 1.25, every Go service in a container needed `uber-go/automaxprocs` or an explicit `GOMAXPROCS` to avoid the trap, and many still run with it set wrong by an old environment variable — the `GOMAXPROCS=16` run above is exactly a stale setting. The rounding up means a fractional quota still throttles a little (the `2.5 → 3` case runs three threads against 250 ms of quota: 49 of 50 periods throttled in the `4-on-2` run, but with a 33 ms worst case instead of 186), which is the argument for whole-number CPU limits on latency-sensitive services.
+Before 1.25, every Go service in a container needed `uber-go/automaxprocs` or an explicit `GOMAXPROCS` to avoid the trap, and many still run with it set wrong by an old environment variable — the `GOMAXPROCS=16` run above is exactly a stale setting. The rounding up means that a fractional quota can still throttle a little: with `--cpus=2.5`, three busy threads spend 250 ms of quota in 83 ms and stand still for 17. The `4-on-2` run above shows the same effect in a stronger form (49 of 50 periods throttled, but a worst case of 33 ms instead of 186). That is the argument for whole-number CPU limits on latency-sensitive services.
 
 Whether to set a CPU *limit* at all is a live trade-off. A limit guarantees a noisy neighbour cannot take more than its share and makes capacity predictable; it also introduces the throttling cliff for any process whose parallelism exceeds it, even briefly (a garbage-collection cycle uses 25% of `GOMAXPROCS` in background workers — Module 04 — and that burst counts against the quota). Many teams set `requests.cpu` (weight) and no limit for latency-sensitive services, accepting less predictability for no throttling; others set limits equal to requests for isolation. Decide with `cpu.stat` in front of you, per service, and write the decision down.
 
@@ -203,7 +205,7 @@ Predict, then change:
 ## Common misconceptions
 
 - **"A container is a lightweight VM."** It is a process with namespaces, cgroups, capabilities, and seccomp. Same kernel, same scheduler, same page cache.
-- **"CPU at 40% means no CPU problem."** Throttling stalls a cgroup for most of each period while its average stays low. `nr_throttled` is the metric.
+- **"CPU at 40% means no CPU problem."** Throttling can stop a cgroup for most of a period, several times per second, while its average stays low. `nr_throttled` is the metric.
 - **"`docker stats` memory is what the process uses."** It is `memory.current`, which includes reclaimable page cache. `anon` or the working set predicts kills.
 - **"`requests.memory` is a reservation."** It affects scheduling and OOM priority; only `limits.memory` is enforced.
 - **"Go handles containers automatically now."** `GOMAXPROCS` since 1.25, yes; `GOMEMLIMIT`, no; and a stale `GOMAXPROCS` environment variable still wins.
@@ -226,6 +228,6 @@ Predict, then change:
 
 ## Further reading
 
-- *Control Group v2* — kernel documentation, `Documentation/admin-guide/cgroup-v2.rst` (docs). Every file named in this chapter, its exact semantics, and the memory controller's reclaim and OOM behaviour.
-- *CPU Throttling — Unthrottled: Fixing CPU Limits in the Cloud* — Indeed Engineering (blog, 2019) and the kernel fix discussion it references. The throttling trap as it was discovered in production, including a kernel bug that made it worse.
-- *Go 1.25 release notes, runtime section* and the `runtime` package documentation on `GOMAXPROCS` (docs). What the runtime now reads from the cgroup, how often, and how to turn it off.
+- [Control Group v2](https://docs.kernel.org/admin-guide/cgroup-v2.html) — kernel documentation, `Documentation/admin-guide/cgroup-v2.rst` (docs). Every file named in this chapter, its exact semantics, and the memory controller's reclaim and OOM behaviour.
+- [CPU Throttling — Unthrottled: Fixing CPU Limits in the Cloud](https://engineering.indeedblog.com/blog/2019/12/unthrottled-fixing-cpu-limits-in-the-cloud/) — Indeed Engineering (blog, 2019) and the kernel fix discussion it references. The throttling trap as it was discovered in production, including a kernel bug that made it worse.
+- [Go 1.25 release notes, runtime section](https://go.dev/doc/go1.25#runtime) and the `runtime` package documentation on `GOMAXPROCS` (docs). What the runtime now reads from the cgroup, how often, and how to turn it off.

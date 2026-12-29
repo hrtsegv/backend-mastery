@@ -7,7 +7,7 @@ description: Every step and every timeout between a Go client's client.Do and th
 
 A Go service calls another with `http.Client{Timeout: 5 * time.Second}`. Under load its p99 climbs to *exactly* five seconds and the errors read `context deadline exceeded`. Nobody can say whether the time went to DNS, to opening a TCP connection, to a TLS handshake, to waiting for a free connection in the pool, to the server's accept queue, to the handler, or to reading the response body — because the one timeout that was set covers all of them at once, and it fired.
 
-This module answers one question in fifteen chapters: **what actually happens when a Go service makes an HTTP request to another service?** This first chapter lays out the whole path — every hop and every timeout — as the map the rest of the module fills in. Module 02 already gave you the kernel side of a socket (the accept queue, `TIME_WAIT`, the options Go sets); this module is what travels over it and how Go drives it.
+This module answers one question in fourteen chapters: **what actually happens when a Go service makes an HTTP request to another service?** This first chapter lays out the whole path — every hop and every timeout — as the map the rest of the module fills in. Module 02 already gave you the kernel side of a socket (the accept queue, `TIME_WAIT`, the options Go sets); this module is what travels over it and how Go drives it.
 
 :::tip[Predict first]
 List, in order, everything that has to happen between `resp, err := client.Get("https://api.internal/v1/x")` and the first byte of the response arriving, for a *fresh* connection. Then mark which steps a plain `http.Client{Timeout: 5*time.Second}` bounds individually, and which it bounds only in aggregate. Aim for at least eight steps.
@@ -34,7 +34,7 @@ sequenceDiagram
     T->>Srv: TLS ClientHello …
     Srv-->>T: … TLS handshake (1 RTT in TLS 1.3)
     T->>Srv: write request (headers, body)
-    Note over Srv: SYN completed by kernel into accept queue;<br/>Accept() returns; handler runs
+    Note over Srv: SYN completed by kernel into accept queue.<br/>Accept() returns, the handler runs
     Srv-->>T: response headers (first byte)
     Srv-->>T: response body
     T->>T: body closed → conn returned to pool
@@ -72,20 +72,20 @@ The opening incident is a timeout question, so here is the full set, mapped to t
 | Stage | Timeout | Side | Default | What it bounds |
 |---|---|---|---|---|
 | DNS | `Resolver` / context deadline | client | none | name resolution (Chapter 6) |
-| Dial | `net.Dialer.Timeout` (or `DialContext` deadline) | client | none | TCP connect + (if the dialer does it) DNS |
-| TLS | `Transport.TLSHandshakeTimeout` | client | 10 s | the TLS handshake |
+| Dial | `net.Dialer.Timeout` (or `DialContext` deadline) | client | 30 s¹ | TCP connect + (if the dialer does it) DNS |
+| TLS | `Transport.TLSHandshakeTimeout` | client | 10 s¹ | the TLS handshake |
 | Pool wait | (covered by the request context/`Client.Timeout`) | client | — | waiting for a free connection when the pool is at its limit |
 | Request write | (part of `Client.Timeout`) | client | — | writing headers and body |
 | Response headers | `Transport.ResponseHeaderTimeout` | client | none | from request written to first response byte |
 | Whole exchange | `Client.Timeout` / request context | client | none | **everything above, added together** |
 | — | — | — | — | — |
-| Read headers | `Server.ReadHeaderTimeout` | server | none¹ | slow client sending headers a byte at a time (slowloris) |
+| Read headers | `Server.ReadHeaderTimeout` | server | falls back to `ReadTimeout` | slow client sending headers a byte at a time (slowloris) |
 | Read whole request | `Server.ReadTimeout` | server | none | reading the request including body |
 | Write response | `Server.WriteTimeout` | server | none | writing the response |
 | Idle keep-alive | `Server.IdleTimeout` | server | falls back to `ReadTimeout` | how long a kept-alive connection may sit idle |
-| Idle pool entry | `Transport.IdleConnTimeout` | client | 90 s | how long the client keeps an idle pooled connection |
+| Idle pool entry | `Transport.IdleConnTimeout` | client | 90 s¹ | how long the client keeps an idle pooled connection |
 
-¹ Go 1.something set some framework defaults over the years; **[Implementation detail]**, and the safe assumption is "none unless you set it". A production `http.Server` with no timeouts set is one slow client away from tying up a connection forever.
+¹ These are the values of `http.DefaultTransport` (**[Implementation detail]**, Go 1.26). In a `Transport{}` that you build yourself, each of them is zero, which means no limit. On the server side nothing is set for you: an `http.Server` without timeouts is one slow client away from tying up a connection forever.
 
 Two things this table makes visible, both central to the module.
 
@@ -102,7 +102,7 @@ The rest of the module walks down and back up this path:
 - **TLS** (Chapter 7): the handshake's cost in CPU and round trips, resumption (and the honest fact that it saves no round trip over a TLS 1.3 full handshake — measured), and what a certificate proves.
 - **HTTP framing** (Chapters 8–10): how the request and response are put on the wire in HTTP/1.1, and what changes with HTTP/2's multiplexing (200 parallel requests over *one* connection — measured) and HTTP/3.
 - **The pool** (Chapter 11): the single most consequential component, its settings, and the classic mistakes — `MaxIdleConnsPerHost` defaulting to 2 turning 2,000 requests into 630 fresh connections (measured).
-- **The accept queue and the handler** (Module 02, Chapters 5, 9 here): the kernel side you already have, plus what proxies and load balancers do to the whole path (Chapter 12) and how services find each other (Chapter 13).
+- **The accept queue** you already have from Module 02 (Chapter 5). What proxies and load balancers do to the whole path is in Chapter 12, and how services find each other in Chapter 13.
 - **Diagnosis** (Chapter 14): the refused/reset/timed-out taxonomy and the tools — `ss`, `tcpdump`, and the metrics to emit — pulled together.
 
 ## The three projects
@@ -145,6 +145,6 @@ Predict, then look:
 
 ## Further reading
 
-- *Package `net/http/httptrace`* — Go documentation (docs). The hooks used above; the fastest way to attribute latency in any Go client.
-- *High Performance Browser Networking* — Ilya Grigorik (book, free online). Chapters 1–4 on latency, TCP, TLS, and HTTP are the best single narrative of this path; written for browsers but the mechanisms are identical.
-- *The `net/http` package* — Go documentation (docs). Skim the `Server`, `Transport`, and `Client` types now; every field in the timeout table is documented there, and Chapters 8 and 11 read the source.
+- [Package `net/http/httptrace`](https://pkg.go.dev/net/http/httptrace) — Go documentation (docs). The hooks used above; the fastest way to attribute latency in any Go client.
+- [High Performance Browser Networking](https://hpbn.co/) — Ilya Grigorik (book, free online). Chapters 1–4 on latency, TCP, TLS, and HTTP are the best single narrative of this path; written for browsers but the mechanisms are identical.
+- [The `net/http` package](https://pkg.go.dev/net/http) — Go documentation (docs). Skim the `Server`, `Transport`, and `Client` types now; every field in the timeout table is documented there, and Chapters 8 and 11 read the source.

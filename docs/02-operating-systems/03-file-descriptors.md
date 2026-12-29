@@ -124,7 +124,7 @@ ss -tanp | grep <pid> | awk '{print $1}' | sort | uniq -c
 
 `CLOSE_WAIT` deserves its own sentence: it is the state of a TCP connection the *peer* has closed and *we* have not. Thousands of them are the signature of the `resp.Body` leak, of an `rows.Close()` missing on an error path, of a connection pool whose returned connections are never actually returned. Chapter 5 has the state machine.
 
-Then from inside, over time: the Go runtime metric for open descriptors (`process_open_fds` if you use the Prometheus client) plotted against the limit (`process_max_fds`), with an alert at 80%. A leak is a line with a positive slope; the slope's units are "descriptors per request" and tell you what to grep for.
+Then from inside, over time: the number of open descriptors (`process_open_fds` in the Prometheus client's process collector; the Go runtime has no metric for it) plotted against the limit (`process_max_fds`), with an alert at 80%. A leak is a line with a positive slope; the slope's units are "descriptors per request" and tell you what to grep for.
 
 ## Experiment
 
@@ -177,6 +177,6 @@ At rest, with no I/O and no timers yet: **three** — stdin, stdout, stderr — 
 
 ## Further reading
 
-- *The Linux Programming Interface* — Michael Kerrisk (book). Chapters 4–5 on file I/O and the descriptor/description/inode model; the definitive text, with the diagram every engineer should have seen once.
-- *`open(2)`, `dup(2)`, `proc(5)`, `getrlimit(2)`* — Linux manual pages (docs). `O_CLOEXEC`, the semantics of shared descriptions, and the `/proc/[pid]/fd` and `/proc/[pid]/limits` files.
-- *Package `net/http`* — Go documentation (docs), the `Response.Body` contract: "The client must close the response body when finished with it" and the note that reading to EOF is what allows connection reuse. Two sentences that explain most descriptor leaks in Go services.
+- [The Linux Programming Interface](https://man7.org/tlpi/) — Michael Kerrisk (book). Chapters 4–5 on file I/O and the descriptor/description/inode model; the definitive text, with the diagram every engineer should have seen once.
+- [`open(2)`](https://man7.org/linux/man-pages/man2/open.2.html), [`dup(2)`](https://man7.org/linux/man-pages/man2/dup.2.html), [`proc(5)`](https://man7.org/linux/man-pages/man5/proc.5.html), [`getrlimit(2)`](https://man7.org/linux/man-pages/man2/getrlimit.2.html) — Linux manual pages (docs). `O_CLOEXEC`, the semantics of shared descriptions, and the `/proc/[pid]/fd` and `/proc/[pid]/limits` files.
+- [Package `net/http`](https://pkg.go.dev/net/http#Response) — Go documentation (docs), the `Response.Body` contract: "The client must close the response body when finished with it" and the note that reading to EOF is what allows connection reuse. Two sentences that explain most descriptor leaks in Go services.

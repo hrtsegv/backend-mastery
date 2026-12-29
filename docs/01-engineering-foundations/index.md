@@ -30,14 +30,14 @@ By the end of this module:
 ## Chapters
 
 1. [Reasoning over tools](./01-reasoning-over-tools.md) — what the curriculum optimizes for; the ten questions applied to a queue between two services; how to work through the material; claim tags; what a strong answer looks like.
-2. [Numbers every backend engineer should know](./02-numbers-you-should-know.md) — the latency and throughput ladder, measured on this machine (with a surprise about DRAM), and the design rules that fall out of the ratios.
+2. [Numbers every backend engineer should know](./02-numbers-you-should-know.md) — the latency and throughput ladder, measured on a laptop (with a surprise about DRAM), and the design rules that fall out of the ratios.
 3. [Estimation](./03-estimation.md) — the method, the constants, four worked examples (an event pipeline, a fleet, a cache, a bill), error propagation, and the dominant-assumption habit.
 4. [Little's Law and the shape of queues](./04-littles-law-and-queues.md) — L = λW, utilization, the 1/(1−ρ) curve, variance, multi-server effects, open vs. closed systems, and what happens past saturation; with a simulator.
 5. [Latency is a distribution](./05-latency-is-a-distribution.md) — why the mean lies, percentiles, the tail at scale (1 − 0.99ᴺ), why percentiles cannot be averaged, and where the tail comes from; with an experiment.
 6. [Failure first](./06-failure-first.md) — partial failure and the timeout ambiguity; a job that must run once an hour on twenty instances, derived from its failures into a lease with fencing and idempotent side effects; the failure-table method.
 7. [Trade-off reasoning](./07-trade-off-reasoning.md) — the shape of a decision, reversibility, a ten-minute decision record with a worked example, the cargo-cult taxonomy, and how to disagree with a best practice.
 8. [Reading large codebases](./08-reading-large-codebases.md) — the ten-step method and two expeditions: `sync.Once` and `singleflight`, read for their invariants, transitions, and production worries.
-9. [The lab](./09-the-lab.md) — the toolchain (Go, WSL2, Docker, Linux tracing tools, open-loop load generators), ten rules of experiment hygiene, six verification steps with real output, and how to record a result.
+9. [The lab](./09-the-lab.md) — the toolchain (Go, Linux tracing tools, Docker, open-loop load generators), ten rules of experiment hygiene, six verification steps with real output, and how to record a result.
 10. [Checkpoint](./10-checkpoint.md) — six scenarios: an estimation twist, a campaign that overloads a service, a dashboard that averages percentiles, an upload flow to make failure-safe, a caching decision record, and an incident investigation graded on order.
 
 ## Experiments

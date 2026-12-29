@@ -64,7 +64,7 @@ Ten million users, twenty events per user per day, 200 bytes per event. Retain 9
 
 **Bytes.** 2 × 10⁸ × 200 B = 4 × 10¹⁰ B = **40 GB/day raw.** Peak ingress: 20k × 200 B = 4 MB/s — trivial for any network; the constraint is not bandwidth.
 
-**Storage.** Raw bytes on disk become more: encoding overhead and indexes, say 1.5×; replication 3×. 40 × 1.5 × 3 = **180 GB/day.** Over 90 days: **~16 TB.** If the storage compresses well (structured events often compress 3–10×), the number could be 3–5 TB; if there is a secondary index per event, it could be double. Range: **5–30 TB.**
+**Storage.** Raw bytes on disk become more: encoding overhead and indexes, say 1.5×; replication 3×. 40 × 1.5 × 3 = **180 GB/day.** Over 90 days: **~16 TB.** If the storage compresses well (structured events often compress 3–10×), the number could be 2–5 TB; if there is a secondary index per event, it could be double. Range: **2–30 TB.**
 
 **Dominant assumption.** "Twenty events per day" — is that a click, a page view, a purchase? The plausible range is 2 to 200. It moves every other number by 100×. Second: the peak factor (3–10×), which determines the fleet size but not the storage. Third: compressibility, which determines the storage bill but nothing else. The honest summary: *"On the order of 2k events/s average, 10k at peak, 10 TB retained; the event definition dominates — before sizing anything, sample a day of real events."*
 
@@ -74,7 +74,7 @@ A consumer product with 5 million daily active users. Each session makes ~30 req
 
 **Requests.** 5 × 10⁶ × 30 × 1.5 = 2.25 × 10⁸/day → **~2,300 req/s average.** Consumer traffic is strongly diurnal; assume **peak 3× → ~7k req/s.**
 
-**CPU.** 7,000 req/s × 15 ms = 105 core-seconds per second = **105 cores fully busy.** Nobody runs at 100% (the next chapter is about why); at a 60% utilization target, **175 cores.** On 8-core instances that is 22; add failure headroom (N+2 for a zone loss), **~24 instances**, spread across zones.
+**CPU.** 7,000 req/s × 15 ms = 105 core-seconds per second = **105 cores fully busy.** Nobody runs at 100% (the next chapter is about why); at a 60% utilization target, **175 cores.** On 8-core instances that is 22; add two for failed instances and deployments: **~24 instances**, spread across three zones. If one zone is lost, eight of them are gone and the other sixteen run at 82% instead of 55%. Whether that is acceptable is a decision of its own ([Module 10](../10-scalability/02-capacity-planning.md)).
 
 **Database.** 7,000 req/s × 2 calls = 14k queries/s at peak. If they are indexed point reads, one well-provisioned PostgreSQL primary handles this; if 20% are writes, that is 2.8k writes/s, which is fine with group commit and a fast disk, and a problem on a cloud volume with 2 ms `fsync` and no batching. **This is where the plan needs data**, not estimation: the read/write mix and the query shapes.
 
@@ -96,7 +96,7 @@ Same service as example 2, responses average 4 KB.
 
 Egress: 7k req/s × 4 KB = 28 MB/s at peak, ~10 MB/s average. Per month: 10 MB/s × 2.6 × 10⁶ s ≈ **26 TB/month.** Cloud egress to the internet costs on the order of $0.05–0.09 per GB (**[Approximation]** — it varies by provider, region, and volume tier; check the current price list): **$1,300–2,300/month**, before any CDN.
 
-Storage from example 1: 16 TB on object storage at ~$0.02/GB-month ≈ **$350/month**; on replicated NVMe-backed instances, 10–30× that.
+Storage from example 1: 16 TB on object storage at ~$0.023/GB-month ≈ **$370/month**; on replicated NVMe-backed instances, 10–30× that.
 
 The pattern: **egress and compute usually dominate; storage is cheap until it is on the wrong medium.** Money is a design constraint like latency, and it is estimable the same way.
 
@@ -142,7 +142,7 @@ Follow-ups a strong interviewer will ask: "what if that assumption is 10× off?"
 
 ## Solution to the prediction
 
-Average: 10⁷ × 20 / 86,400 ≈ **2,300 events/s** (2k is fine). Peak: **3–10× → 7k–23k/s**; if you gave a single number without a peak factor, that is the thing to fix. Ingest: 2 × 10⁸ × 200 B = **40 GB/day**. Storage at 90 days with 3× replication: 40 × 90 × 3 = **~11 TB before overhead, 16 TB with indexing overhead, possibly 5 TB with compression** — any answer from 5 to 30 TB with a stated reason is right; "10.8 TB" with no range is wrong in the way that matters. The input to be least sure of: events per user per day.
+Average: 10⁷ × 20 / 86,400 ≈ **2,300 events/s** (2k is fine). Peak: **3–10× → 7k–23k/s**; if you gave a single number without a peak factor, that is the thing to fix. Ingest: 2 × 10⁸ × 200 B = **40 GB/day**. Storage at 90 days with 3× replication: 40 × 90 × 3 = **~11 TB before overhead, 16 TB with indexing overhead, possibly 5 TB with compression** — any answer from 2 to 30 TB with a stated reason is right; "10.8 TB" with no range is wrong in the way that matters. The input to be least sure of: events per user per day.
 
 ## Summary
 
@@ -155,5 +155,5 @@ Average: 10⁷ × 20 / 86,400 ≈ **2,300 events/s** (2k is fine). Peak: **3–1
 ## Further reading
 
 - *Programming Pearls*, 2nd ed. — Jon Bentley (book). Column 7, "The Back of the Envelope", is the classic short treatment; the rule of 72 and the "safety factor" discussion are directly applicable.
-- *Systems Performance*, 2nd ed. — Brendan Gregg (book). Chapter 2's sections on capacity planning and "the USE method" connect estimation to measurement; Module 10 uses them.
-- *Google SRE Book*, chapter 18 "Software Engineering in SRE" and the capacity-planning material in *The Site Reliability Workbook* (book, free online). Real capacity-planning practice, including how intent-based planning replaces per-service spreadsheets at scale.
+- [Systems Performance](https://www.brendangregg.com/systems-performance-2nd-edition-book.html), 2nd ed. — Brendan Gregg (book). Chapter 2's sections on capacity planning and "the USE method" connect estimation to measurement; Module 10 uses them.
+- [Google SRE Book](https://sre.google/sre-book/software-engineering-in-sre/), chapter 18 "Software Engineering in SRE" and the capacity-planning material in [The Site Reliability Workbook](https://sre.google/workbook/table-of-contents/) (book, free online). Real capacity-planning practice, including how intent-based planning replaces per-service spreadsheets at scale.

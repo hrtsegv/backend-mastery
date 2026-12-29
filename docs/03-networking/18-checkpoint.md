@@ -13,7 +13,7 @@ Attempt every part in `notes/03-networking/checkpoint.md` before opening a solut
 ## Part 1 — p99 pinned at the timeout
 
 :::warning[Attempt first]
-A Go service calls one internal HTTPS upstream. Under load its p99 sits at **exactly 5.00 s** — the value of `Client.Timeout` — while p50 is 12 ms. The upstream's own dashboards show p99 of 30 ms and no errors. The client code:
+A Go service calls one internal HTTPS upstream, which speaks only HTTP/1.1. Most of the day the calls take 12 ms. In every traffic peak, their p99 sits at **exactly 5.00 s** — the value of `Client.Timeout` — and the errors say `context deadline exceeded (Client.Timeout exceeded while awaiting headers)`. The upstream's own dashboard shows no errors and the same latency as always. The client code:
 
 ```go
 var client = &http.Client{Timeout: 5 * time.Second}   // FLAWED: do not copy
@@ -28,75 +28,100 @@ func fetch(ctx context.Context, id string) (*Item, error) {
 }
 ```
 
-Evidence from the client host:
+Evidence from one instance, which has a CPU limit of 0.5:
+
+| | Quiet | Peak |
+|---|---|---|
+| Calls per second | 250 | 600 |
+| p50 / p99 of a call | 12 / 24 ms | 4.5 / 5.00 s |
+| CPU used | 0.34 | 0.50 |
+| Periods with throttling | 2% | 100% |
+| p99 that the upstream measures | 22 ms | 22 ms |
 
 ```
+# during the peak
 ss -tan state time-wait | wc -l      →  24118
-ss -tan state established | wc -l    →     37
+ss -tan state established | wc -l    →   1985
 nstat -az TcpExtListenOverflows      →      0   (on the upstream)
 ```
 
-(1) Explain the p99. (2) Explain the 24,118 `TIME_WAIT` sockets and what they will cause if traffic grows. (3) Rewrite the client configuration, with values and reasons. (4) Name the single metric that would have made this obvious on a dashboard, and where it comes from.
+(1) Explain the p99: which resource runs out, what uses it up, and why does the value end at exactly 5.00 s? (2) Explain the 24,118 `TIME_WAIT` sockets, turn them into a rate, and say what else will break if traffic grows. (3) Rewrite the client, with values and reasons. (4) A colleague wants to raise the CPU limit to 1. Name the single metric that would have made the cause obvious on a dashboard, and where it comes from.
 :::
 
 <details>
 <summary>Solution</summary>
 
-**(1) The p99.** `http.Client` with only `Timeout` set uses `http.DefaultTransport`, whose `MaxIdleConnsPerHost` is **2** (Chapter 8, Chapter 11). Under concurrency, nearly every request finds no idle connection and dials a fresh one: DNS + TCP handshake + **TLS handshake** (Chapter 7: ~3 ms CPU plus round trips; Chapter 1's trace showed the handshake dominating a fresh request). That is the p50→p99 spread. The p99 lands *exactly* at 5.00 s because `Client.Timeout` is an **aggregate** over DNS + dial + TLS + pool wait + write + response + body read (Chapter 1's table): when several stages are slow under load, the whole thing hits the aggregate bound and is cut off there. The upstream sees 30 ms because the upstream's clock starts when it receives the request — everything before that is invisible to it, which is why the two dashboards disagree.
+**(1) The p99.** `http.Client` with only `Timeout` set uses `http.DefaultTransport`, whose `MaxIdleConnsPerHost` is **2** (Chapters 8 and 11). In the quiet hours about three calls are in flight (250 × 0.012, Little's Law), and two idle connections are almost enough. In the peak they aren't: many calls find no idle connection and dial, with a **TLS handshake** that costs 1 to 2 ms of CPU on the client alone (Chapter 7). At 400 handshakes per second that is the whole limit of 0.5 CPU. From then on, everything in this process waits for CPU, and it gets worse by itself: the slower the calls are, the more of them are in flight, the fewer find an idle connection, and the more handshakes there are.
 
-**(2) `TIME_WAIT`.** 24,118 sockets in `TIME_WAIT` with only 37 established means the *client* is opening and closing connections at a furious rate and closing first (Chapter 3: the closer holds `TIME_WAIT` for 60 s). That is the churn from `MaxIdleConnsPerHost=2` — Chapter 11 measured 630 dials for 2,000 requests in the same shape. The consequence at growth: the ephemeral port range (~28,000 ports, Module 02) divided by 60 s gives a ceiling of **~470 new connections/s to one destination**; at 24k `TIME_WAIT` the service is near that ceiling, and past it `connect` fails with `EADDRNOTAVAIL` ("cannot assign requested address") — an outage with a confusing error.
+The value is exactly 5.00 s because nothing else ends the wait. `Client.Timeout` is an **aggregate** over DNS, dial, TLS, waiting, write, response and body (Chapter 1's table), so it cuts off the call and doesn't say where the time went. The upstream sees 22 ms because its clock starts when it has received the request. Both dashboards are right.
+
+This is not a thought experiment. A test program with this client, a limit of 0.5 CPU and an upstream that needs 10 ms shows it (Go 1.26.6, Linux 6.8, Ryzen 7 5800U on battery power):
+
+| 600 calls per second | CPU | Dials per second | p50 / p99 |
+|---|---|---|---|
+| `MaxIdleConnsPerHost` 2 (default) | 0.50, the limit | 365–536 | collapses within seconds: more than 5 s |
+| `MaxIdleConnsPerHost` 100 | 0.32 | 0–1 | 11 / 23 ms |
+
+**(2) `TIME_WAIT`.** The client closes first, and each closed connection stays in `TIME_WAIT` for 60 s (Chapter 3). So 24,118 / 60 ≈ **400 connections per second** are opened and thrown away. The 1,985 established ones fit as well: 400 per second × 5 s ≈ 2,000 connections whose handshake waits for CPU. What breaks next is the port range: ~28,000 ephemeral ports / 60 s gives a ceiling of **~470 new connections/s to one destination** (Module 02). Past it, `connect` fails with `EADDRNOTAVAIL` ("cannot assign requested address"), an outage with a confusing error.
 
 **(3) The fix.**
 
 ```go
-var transport = &http.Transport{
-    MaxIdleConnsPerHost:   200,              // ≥ peak concurrency to this host (Little's Law + headroom)
-    MaxIdleConns:          400,
+var client = &http.Client{Transport: &http.Transport{
+    MaxIdleConnsPerHost:   50,               // ≥ peak concurrency to this host (see below)
+    MaxIdleConns:          100,
     IdleConnTimeout:       30 * time.Second, // below the upstream/LB idle timeout (Chapter 11)
-    TLSHandshakeTimeout:   3 * time.Second,  // attribute the TLS stage
-    ResponseHeaderTimeout: 2 * time.Second,  // attribute the server stage
-    DialContext: (&net.Dialer{Timeout: 2 * time.Second, KeepAlive: 15 * time.Second}).DialContext,
+    TLSHandshakeTimeout:   2 * time.Second,  // names the TLS stage
+    ResponseHeaderTimeout: 2 * time.Second,  // names the server stage
+    DialContext: (&net.Dialer{Timeout: time.Second}).DialContext,
+    // ForceAttemptHTTP2: true, as soon as the upstream speaks HTTP/2
+}}
+
+func fetch(ctx context.Context, id string) (*Item, error) {
+    ctx, cancel := context.WithTimeout(ctx, 2*time.Second)  // the caller's deadline still counts
+    defer cancel()
+    req, err := http.NewRequestWithContext(ctx, http.MethodGet, base+id, nil)
+    // ... client.Do(req), check the status, decode, and read the body to its end
 }
-var client = &http.Client{Transport: transport}   // no blanket Timeout; use per-request contexts
 ```
 
-Size `MaxIdleConnsPerHost` from Little's Law at the *peak*: rate × latency, plus headroom (Chapter 11). Replace the blanket `Client.Timeout` with a **request context deadline** (so callers can differ) plus the finer transport timeouts, so the next incident says *which stage* was slow instead of "5 s". Keep-alive at 15 s guards the NAT/idle path (Chapter 2).
+Little's Law at the peak: 600/s × 0.012 s ≈ 7 calls in flight. 50 is a large reserve for bursts, and an idle connection costs almost nothing. The old `fetch` also ignored its `ctx`, so a caller that had given up still paid for the call, and it never looked at the status code. And a body that isn't read to the end takes its connection with it (Chapter 11).
 
-**(4) The metric: connection reuse rate** — `httptrace.GotConn{Reused}` (Chapters 1, 11, 14). A reuse rate near zero is this incident, visible immediately; it also catches the idle-timeout mismatch and connection storms. Dials/second and stage-split latency are the natural companions.
+**(4) The metric: connection reuse rate** — `httptrace.GotConn{Reused}` (Chapters 1, 11, 14). It falls in every peak, long before the CPU is full, and it also catches the idle-timeout mismatch and connection storms. A CPU limit of 1 moves the collapse to a higher peak and pays twice the CPU for handshakes that nobody needs.
 
-**What a weak answer misses.** Blaming the upstream (its dashboard is honest — it never saw the time). Adding retries (which multiplies the dials). Raising `Client.Timeout` (which moves the p99 to the new value). Not connecting `TIME_WAIT` to the port ceiling.
+**What a weak answer misses.** Blaming the upstream (its dashboard is honest — it never saw the time). Adding retries (which multiply the dials). Raising `Client.Timeout` (which moves the p99 to the new value). "The pool is too small" without the step from handshakes to CPU: a handshake inside a datacenter takes milliseconds, and milliseconds don't explain five seconds. Only a queue does.
 
 </details>
 
 ## Part 2 — 40 Mbps on a 10 Gbps link
 
 :::warning[Attempt first]
-A nightly job copies 800 GB between two datacenters, 60 ms RTT apart, over a link benchmarked at 10 Gbps. It achieves **~40 Mbps** and takes 44 hours. The network team insists the link is fine and shows an `iperf3` test reaching 8 Gbps between the same hosts — with `iperf3 -P 32` (32 parallel streams).
+A nightly job copies 800 GB between two datacenters, 60 ms RTT apart, over a link benchmarked at 10 Gbps. It achieves **~40 Mbps** and takes 44 hours. The network team insists the link is fine and shows an `iperf3` test reaching 5 Gbps between the same hosts — with `iperf3 -P 128` (128 parallel streams).
 
 From the transfer host while the job runs:
 
 ```
 ss -ti '( dport = :9000 )'
-  cubic rtt:60.2/0.4 cwnd:10 ssthresh:7 bytes_acked:... retrans:0/1843
+  cubic rtt:60.2/0.4 mss:1448 cwnd:198 ssthresh:161 bytes_acked:... retrans:0/1843
   rwnd_limited:0ms(0.0%) sndbuf_limited:0ms(0.0%)
 ```
 
-(1) Compute the throughput this connection can achieve and show it matches 40 Mbps. (2) Explain why `iperf3 -P 32` reached 8 Gbps and why that does not contradict the observation. (3) Identify the mechanism behind `cwnd:10` with `retrans:1843`. (4) Give three fixes on different layers, with the expected effect of each.
+(1) Compute the throughput this connection can achieve and show it matches 40 Mbps. (2) Explain why `iperf3 -P 128` reached 5 Gbps and why that does not contradict the observation. (3) Identify the mechanism that holds `cwnd` near 200. What packet loss rate is enough for it? (4) Give three fixes on different layers, with the expected effect of each.
 :::
 
 <details>
 <summary>Solution</summary>
 
-**(1) The arithmetic.** Throughput = window / RTT (Chapter 4). Work backwards from the observation: 40 Mbps = 5 MB/s; 5 MB/s × 0.060 s RTT = **300 KB in flight on average** ≈ 205 segments at a 1460-byte MSS. The `cwnd:10` in the sample is *lower* than that — which is itself informative: cwnd is oscillating (collapsing on loss and re-climbing), and the sample caught a low point. Either number leads to the same conclusion: the connection is **window-limited at a few hundred KB**, nowhere near the bandwidth-delay product a 10 Gbps × 60 ms link requires (10e9/8 × 0.06 = **75 MB**). And `rwnd_limited:0%` with `sndbuf_limited:0%` says it is **not** the receive window or the send buffer — the limit is **cwnd**, i.e. congestion control.
+**(1) The arithmetic.** Throughput = window / RTT (Chapter 4). `cwnd` counts segments: 198 × 1,448 bytes = 287 KB per round trip of 60.2 ms, so 4.8 MB/s = **38 Mbps**. (And 800 GB at 5 MB/s are 160,000 s, the 44 hours.) The connection is **window-limited at about 300 KB**, nowhere near the bandwidth-delay product a 10 Gbps × 60 ms link requires (10e9/8 × 0.06 = **75 MB**). And `rwnd_limited:0%` with `sndbuf_limited:0%` says it is **not** the receive window or the send buffer — the limit is **cwnd**, i.e. congestion control.
 
-**(2) Why `-P 32` reached 8 Gbps.** Thirty-two parallel TCP streams each get their own cwnd, so the aggregate window is 32× a single stream's. Parallelism multiplies throughput on a high-BDP lossy path without fixing any single stream — which is exactly why a parallel `iperf3` proves the *link* is fine and says nothing about whether *one* connection can use it. The network team's test and the job's experience are both correct; they measure different things. (This is a genuinely common argument, and knowing why both sides are right is the useful skill.)
+**(2) Why `-P 128` reached 5 Gbps.** Each of the parallel TCP streams gets its own cwnd, so the aggregate window is 128× a single stream's: 128 × 38 Mbps = 4.9 Gbps. Per stream, the network team measured the same 40 Mbps as the job. Parallelism multiplies throughput on a high-BDP lossy path without fixing any single stream — which is exactly why a parallel `iperf3` proves the *link* is fine and says nothing about whether *one* connection can use it. The network team's test and the job's experience are both correct; they measure different things. (This is a genuinely common argument, and knowing why both sides are right is the useful skill.)
 
-**(3) The mechanism.** `retrans:0/1843` — 1,843 retransmissions — with CUBIC (loss-based, Chapter 4). Each loss multiplicatively reduces cwnd and `ssthresh` (here `ssthresh:7`, brutally low), and re-growth is roughly one segment per RTT at 60 ms per RTT. So cwnd spends its life collapsing and slowly re-climbing: throughput ≈ `MSS/(RTT·√loss)` (the Mathis relationship). At high RTT even a small random-loss rate destroys throughput — Chapter 4 measured a **collapse of about 100×** at 1% loss and 50 ms RTT. The path has modest loss and the algorithm is treating it all as congestion.
+**(3) The mechanism.** `retrans:0/1843` — 1,843 retransmissions — with CUBIC (loss-based, Chapter 4). Each loss cuts cwnd by 30% (from about 230 to `ssthresh:161`), and then it climbs again slowly, at 60 ms per step. So cwnd saws up and down around 200: throughput ≈ `MSS/(RTT·√loss)` (the Mathis relationship). Solve it for the loss: √loss = 1,448 / (0.0602 × 4.8 MB) = 0.005, so loss ≈ 0.0025%, **one packet in 40,000**. Nobody would call this link lossy, and it still costs 99.6% of the bandwidth. Chapter 4 measured a **collapse of about 100×** at 1% loss and 50 ms RTT. The path has a tiny random loss, and the algorithm treats all of it as congestion.
 
 **(4) Three fixes.**
 - **Transport/algorithm**: switch to **BBR** (`net.ipv4.tcp_congestion_control=bbr`). BBR models bandwidth and RTT rather than treating loss as congestion, so random loss does not collapse the window. On exactly this profile it commonly recovers multiples of throughput — the highest-leverage single change.
-- **Application**: use **parallel streams** (what `iperf3 -P 32` demonstrated) — chunk the transfer across N connections. Multiplies the aggregate window; also the standard trick in bulk-transfer tools. Simple, no kernel changes, but N connections of state.
-- **Path/config**: **find and fix the loss** (the real cure — check for a congested hop, duplex mismatch, or shaper), and ensure window scaling is on with large `tcp_rmem`/`tcp_wmem` maxima so the window *can* reach the 75 MB BDP once loss is addressed.
+- **Application**: use **parallel streams** (what `iperf3 -P 128` demonstrated) — chunk the transfer across N connections. Multiplies the aggregate window; also the standard trick in bulk-transfer tools. Simple, no kernel changes, but N connections of state.
+- **Path/config**: **find and fix the loss** (the real cure — check for a congested hop, a bad optic or cable, or a shaper), and ensure window scaling is on with large `tcp_rmem`/`tcp_wmem` maxima so the window *can* reach the 75 MB BDP once loss is addressed.
 
 **What a weak answer misses.** Concluding "the link is slow" (it is not). Raising socket buffers alone (the socket is cwnd-limited, not rwnd-limited — `ss` says so explicitly). Missing why parallel streams changed the result. Not naming loss-based congestion control as the mechanism.
 
@@ -113,7 +138,7 @@ A payments service calls a partner API through a cloud load balancer. About 0.4%
 <details>
 <summary>Solution</summary>
 
-**(1) The mechanism.** The LB closes idle connections at 60 s; the client keeps them for 90 s (Chapter 11). So the pool holds entries the LB has already closed. Normally Go's transport notices the peer's FIN on an idle pooled connection, discards the entry, and dials — silently, with no error (Chapter 11 measured exactly this: 4 requests, 4 dials, zero errors). The failures come from the **race**: if the request is taken from the pool and written *before* the FIN has been processed, the write succeeds (Chapter 3: a write to a closed peer succeeds), the LB's RST comes back, and the read fails with `EOF`/`connection reset`. Go's transport then **retries automatically — but only requests it deems safely retryable**: idempotent methods, or requests with no body (**[Implementation detail]**, `net/http`'s retry rules). **A POST with a body is not retried**, so it surfaces to the caller. GETs hit the same race and are transparently retried, which is why they "never fail".
+**(1) The mechanism.** The LB closes idle connections at 60 s; the client keeps them for 90 s (Chapter 11). So the pool holds entries the LB has already closed. Normally Go's transport notices the peer's FIN on an idle pooled connection, discards the entry, and dials — silently, with no error (Chapter 11 measured exactly this: 4 requests, 4 dials, zero errors). The failures come from the **race**: if the request is taken from the pool and written *before* the FIN has been processed, the write succeeds (Chapter 3: a write to a closed peer succeeds), the LB's RST comes back, and the read fails with `EOF`/`connection reset`. Go's transport then **retries automatically — but only requests it deems safe**: GET, HEAD, OPTIONS, TRACE, or any request with an `Idempotency-Key` header (**[Implementation detail]**, `isReplayable` in `net/http`, Go 1.26). **A plain POST is not retried**, so it surfaces to the caller. GETs hit the same race and are transparently retried, which is why they "never fail".
 
 **(2) Why only 0.4%.** The race window is small — it requires the request to arrive in the interval between the LB sending its FIN and the client's transport processing it. Most post-idle requests find the entry already reaped (the silent-churn path) and simply re-dial. The failures are the narrow timing overlap, which is why the symptom is a low, maddening, load- and timing-dependent rate rather than a clean failure after every idle period.
 
@@ -123,7 +148,7 @@ A payments service calls a partner API through a cloud load balancer. About 0.4%
 
 Both are needed because configuration shrinks the window but cannot close it: connections can die at any moment for other reasons (LB restart, network event, Chapter 3's half-open), and a payment POST that cannot be retried safely is one packet loss away from a failed payment regardless of timeouts.
 
-**(4) The property: idempotency.** A retried POST must not double-charge — which requires an idempotency key or an equivalent dedupe (Module 01's failure-first chapter, formalized in [Module 11](../11-distributed-foundations/05-delivery-semantics.md)). Note that this is forced by the *ambiguity* of the failure (Chapter 14): `connection reset` after the request was written means you **cannot know** whether the partner processed it. Without idempotency, neither retrying nor not-retrying is safe — you are choosing between a double charge and a lost payment.
+**(4) The property: idempotency.** A retried POST must not double-charge — which requires an idempotency key or an equivalent dedupe (Module 01's failure-first chapter, formalized in [Module 11](../11-distributed-foundations/05-delivery-semantics.md)). Note that this is forced by the *ambiguity* of the failure (Chapter 14): `connection reset` after the request was written means you **cannot know** whether the partner processed it. Without idempotency, neither retrying nor not-retrying is safe — you are choosing between a double charge and a lost payment. Go takes the header at its word: set `Idempotency-Key`, and the transport repeats the POST by itself. So send it only if the partner really honours it.
 
 **What a weak answer misses.** Assuming the error means the request was not processed. "Just retry" without idempotency. Raising `IdleConnTimeout` (backwards). Missing that GETs are retried by the transport, which is the whole reason the symptom is POST-only and the best clue in the report.
 
@@ -181,9 +206,9 @@ A gRPC service is scaled from 3 to 12 replicas during a traffic surge. Over the 
 **(2) Why HTTP/1.1 differs.** HTTP/1.1 cannot multiplex (Chapter 8), so a client under concurrency holds a *pool of many connections* and opens new ones as load rises; each new connection is independently balanced by the L4 Service, and connections churn (idle timeouts, pool limits), so the backend distribution re-randomizes continuously. It balances acceptably **by accident** — a side effect of having many short-ish connections rather than one long one.
 
 **(3) Three fixes.**
-- **Client-side balancing** (gRPC layer): use a resolver that returns all endpoints and `round_robin` — e.g. a **headless Service** (DNS returns pod IPs, Chapter 6) with `grpc.WithDefaultServiceConfig` selecting `round_robin`, so the client connects to *all* backends and distributes calls. Trade-off: the client must handle discovery and rebalancing; it needs re-resolution to notice new pods.
+- **Client-side balancing** (gRPC layer): use a resolver that returns all endpoints and `round_robin` — e.g. a **headless Service** (DNS returns pod IPs, Chapter 6) with `grpc.WithDefaultServiceConfig` selecting `round_robin`, so the client connects to *all* backends and distributes calls. Trade-off: the client must handle discovery and rebalancing. And it notices new pods only when it asks DNS again, which grpc-go does after a broken connection and not on a timer, so this fix needs the third one as well.
 - **L7 / gRPC-aware proxy** (infrastructure layer): a mesh sidecar or gRPC-capable ingress balances *streams*, not connections (Chapter 12). Trade-off: a proxy per pod or a shared L7 hop — operational weight, an extra hop, but language-agnostic and centrally controlled.
-- **Bounded connection lifetime** (blunt but effective): set gRPC's `MAX_CONNECTION_AGE` server-side (or a client max lifetime), forcing periodic reconnection so rebalancing happens within the age bound. Trade-off: reconnection churn and a handshake cost on a schedule; it bounds the imbalance window rather than eliminating it — but it is the one fix that requires no client changes.
+- **Bounded connection lifetime** (blunt but effective): set `MaxConnectionAge` in the gRPC server's keepalive parameters, forcing periodic reconnection so rebalancing happens within the age bound. Trade-off: reconnection churn and a handshake cost on a schedule; it bounds the imbalance window rather than eliminating it — but it is the one fix that needs neither a new client nor a new component.
 
 **(4) Restarting clients.** It works because it forces every client to re-dial, and the L4 Service balances the new connections across all 12 endpoints — the imbalance is a property of *existing* connections, and destroying them destroys it. It is not a fix because it is manual, it must be repeated after *every* scale-out (and after every deploy of the backend), it causes a connection storm (Chapter 11), and it leaves the system in the same state the next time capacity is added — precisely when you are least able to afford a manual intervention.
 
@@ -194,7 +219,7 @@ A gRPC service is scaled from 3 to 12 replicas during a traffic surge. Over the 
 ## Part 6 — read the capture
 
 :::warning[Attempt first]
-A service's calls to an internal API intermittently take exactly ~1.0 s or ~3.0 s longer than normal; the rest are fast. A capture on the client, filtered to one slow call (`tcpdump -i any -nn -ttt`), shows:
+A service's calls to an internal API intermittently take exactly ~1.0 s or ~3.0 s longer than normal; the rest are fast. (Both hosts run Linux 5.15.) A capture on the client, filtered to one slow call (`tcpdump -i any -nn -ttt`), shows:
 
 ```
  00:00:00.000000 IP 10.0.1.5.51234 > 10.0.4.17.8443: Flags [S], seq 1043, win 64240, options [mss 1460,sackOK,TS val ... ,nop,wscale 7]
@@ -221,13 +246,13 @@ LISTEN  4097    4096         0.0.0.0:8443
 <details>
 <summary>Solution</summary>
 
-**(1) The capture.** The client sent a SYN at t=0 and got **no reply**. It retransmitted the SYN **1.024 s later** (Chapter 3's SYN retransmission schedule: ~1 s, then ~2 s more, then ~4 s — so the observed extra latencies of ~1 s and ~3 s are the first and second retransmissions). The *second* SYN was answered in 3 ms, and the handshake completed normally. So the connection eventually succeeded; the latency is entirely the retransmission wait. Note what is **absent**: no RST (which would be `connection refused`, Chapter 14) — the first SYN was **silently dropped**.
+**(1) The capture.** The client sent a SYN at t=0 and got **no reply**. It retransmitted the SYN **1.024 s later** (the SYN retransmission schedule up to Linux 6.4, Module 02, Chapter 5: ~1 s, then ~2 s more, then ~4 s — so the observed extra latencies of ~1 s and ~3 s are the first and second retransmissions). The *second* SYN was answered in 3 ms, and the handshake completed normally. So the connection eventually succeeded; the latency is entirely the retransmission wait. Note what is **absent**: no RST (which would be `connection refused`, Chapter 14) — the first SYN was **silently dropped**.
 
 **(2) The server's evidence.** `ss -tln` shows `Recv-Q 4097 / Send-Q 4096` on the listening socket: for a LISTEN socket these are the **accept queue depth and its limit** (Module 02, Chapter 5) — the queue is **full**. `TcpExtListenOverflows 2841` counts SYNs dropped because of exactly that. The kernel completed handshakes into the accept queue faster than the application called `Accept`, the queue filled, and further SYNs were dropped silently — which is precisely what the client's capture shows from the other side.
 
 **(3) What is wrong.** **Not the network.** The application is not accepting fast enough: its accept loop is starved or blocked. Candidates, in order: the process is CPU-throttled (Module 02's cgroup quota — the 87 ms-per-period stall would do it), a long GC pause (Module 04), descriptor exhaustion making `accept` fail and back off (Module 02's `fdleak`), or an accept loop doing work inline instead of handing off to a goroutine. The queue being *exactly* at its limit with a steadily climbing overflow counter says the application is persistently behind, not momentarily bursty.
 
-**(4) Mitigation and fix.** *Immediate:* raise the backlog (`net.core.somaxconn`, which Go's listener reads — Chapter 5) to absorb bursts, and add capacity/replicas to reduce arrival rate per instance. This buys time; it does **not** fix a persistently-slow accept loop — a bigger queue just means clients wait longer before being dropped ([Module 10](../10-scalability/08-backpressure-and-flow-control.md): a queue absorbs bursts, not sustained excess). *Real fix:* find why accepts are starved — check `cpu.stat` throttling, GC pause times, open descriptors against the limit, and whether the accept loop hands connections to goroutines immediately. *Metric:* **accept-queue overflows** (`TcpExtListenOverflows`, Chapter 14's list) — a counter that should be zero and whose first nonzero reading is this incident, well before the latency became visible to users. Accept-queue *depth* as a gauge is the leading indicator.
+**(4) Mitigation and fix.** *Immediate:* raise the backlog (`net.core.somaxconn`, which Go's listener reads — Module 02, Chapter 5) to absorb bursts, and add capacity/replicas to reduce arrival rate per instance. This buys time; it does **not** fix a persistently-slow accept loop — a bigger queue just means clients wait longer before being dropped ([Module 10](../10-scalability/08-backpressure-and-flow-control.md): a queue absorbs bursts, not sustained excess). *Real fix:* find why accepts are starved — check `cpu.stat` throttling, GC pause times, open descriptors against the limit, and whether the accept loop hands connections to goroutines immediately. *Metric:* **accept-queue overflows** (`TcpExtListenOverflows`, Chapter 14's list) — a counter that should be zero and whose first nonzero reading is this incident, well before the latency became visible to users. Accept-queue *depth* as a gauge is the leading indicator.
 
 **What a weak answer misses.** Reading "no reply then retry" as packet loss in the network rather than a deliberate kernel drop. Missing that `Recv-Q` means something different on a LISTEN socket. Recommending a client-side timeout increase. Treating a bigger backlog as the fix rather than the mitigation.
 
@@ -237,7 +262,7 @@ LISTEN  4097    4096         0.0.0.0:8443
 
 | Capability | Weak | Adequate | Strong |
 |---|---|---|---|
-| The request path and timeouts | "Add a timeout" | Identifies the stage | Names the aggregate-vs-stage distinction, reconfigures with values and reasons, names the reuse metric |
+| The request path and timeouts | "Add a timeout" or "add CPU" | Finds the pool default | Gets from the pool to handshakes to CPU to a queue, explains the exact 5.00 s, reconfigures with values, names the reuse metric |
 | TCP throughput | "The link is slow" | Mentions window/BDP | Computes window/RTT, reads `ss -ti` flags, identifies loss-based control, three layered fixes |
 | Connection pooling | Raises a timeout | Finds the mismatch | Explains churn-vs-race, why only POSTs fail, and requires idempotency for the residual |
 | Proxy timeout stack | Raises the LB timeout | Finds the inversion | Orders timeouts, uses `r.Context()` to kill orphaned work, explains the shared-resource cascade |

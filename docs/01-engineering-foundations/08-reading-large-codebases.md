@@ -277,6 +277,6 @@ The second caller returns **after** `f` has finished — every caller does. The 
 
 ## Further reading
 
-- *Go Code Review Comments* and *Effective Go* — the Go project (docs). What idiomatic Go looks like, so that deviations stand out when you read unfamiliar code.
-- *The Go Memory Model* — go.dev/ref/mem (docs). The section on `sync` and `sync/atomic` states the happens-before rules that both expeditions relied on; read it after this chapter, before Module 04.
+- [Go Code Review Comments](https://go.dev/wiki/CodeReviewComments) and [Effective Go](https://go.dev/doc/effective_go) — the Go project (docs). What idiomatic Go looks like, so that deviations stand out when you read unfamiliar code.
+- [The Go Memory Model](https://go.dev/ref/mem) — go.dev/ref/mem (docs). The section on `sync` and `sync/atomic` states the happens-before rules that both expeditions relied on; read it after this chapter, before Module 04.
 - *Working Effectively with Legacy Code* — Michael Feathers (book). Chapters 16–17 ("I Don't Understand the Code Well Enough to Change It", "My Application Has No Structure") are the long form of this chapter's method.

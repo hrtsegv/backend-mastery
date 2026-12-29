@@ -38,7 +38,7 @@ projects/
   ...
 ```
 
-Each project is its own Go module so that dependencies stay isolated; the workspace makes cross-project reuse (`minikv` inside Raft) work without publishing anything. See `projects/README.md`.
+Each project is its own Go module so that dependencies stay isolated; the workspace makes cross-project reuse (the WAL under `minikv` and under Raft) work without publishing anything. See `projects/README.md`.
 
 ## Catalogue
 
@@ -48,11 +48,11 @@ Small programs that force you to confront what the standard library normally hid
 
 | ID | Project | Module | Teaches | Builds on |
 |---|---|---|---|---|
-| P1.1 | **TCP server** from `net.Conn` | 03 | Connection lifecycle, framing, read/write deadlines, half-close, RST vs. FIN, backlog, connection limits, observing with `ss`/`tcpdump` | — |
-| P1.2 | **HTTP/1.1 server** on top of P1.1 | 03 | Request framing, keep-alive, chunked encoding, pipelining hazards, header limits, why `net/http` makes the choices it makes | P1.1 |
-| P1.3 | **Connection pool** | 03 | Bounded resources, wait queues and fairness, idle reaping, health checking, leak detection, pool sizing from Little's Law | P1.1 |
-| P1.4 | **Worker pool & pipeline** | 05 | Bounded concurrency, cancellation, error propagation, backpressure, ordered vs. unordered results, graceful shutdown | — |
-| P1.5 | **Rate limiter** | 05 | Token bucket, sliding window, leaky bucket; atomics vs. mutex under contention; burst semantics; clock injection for tests | — |
+| P1.1 | [**TCP server**](../03-networking/15-project-tcp-server.md) from `net.Conn` | 03 | Connection lifecycle, framing, read/write deadlines, half-close, RST vs. FIN, backlog, connection limits, observing with `ss`/`tcpdump` | — |
+| P1.2 | [**HTTP/1.1 server**](../03-networking/16-project-http-server.md) on top of P1.1 | 03 | Request framing, keep-alive, chunked encoding, pipelining hazards, header limits, why `net/http` makes the choices it makes | P1.1 |
+| P1.3 | [**Connection pool**](../03-networking/17-project-connection-pool.md) | 03 | Bounded resources, wait queues and fairness, idle reaping, health checking, leak detection, pool sizing from Little's Law | P1.1 |
+| P1.4 | [**Worker pool & pipeline**](../05-go-concurrency/13-project-worker-pool.md) | 05 | Bounded concurrency, cancellation, error propagation, backpressure, ordered vs. unordered results, graceful shutdown | — |
+| P1.5 | [**Rate limiter**](../05-go-concurrency/14-project-rate-limiter.md) | 05 | Token bucket, sliding window, leaky bucket; atomics vs. mutex under contention; burst semantics; clock injection for tests | — |
 | P1.6 | [**In-memory cache**](../09-caching/10-project-in-memory-cache.md) | 09 | Sharded maps, TTL, LRU and TinyLFU, single-flight, deletion during a load, memory bounding, GC pressure of caches | — |
 | Lab | **Go Runtime Lab** (experiments, not a project) | 04 | Escape analysis, GC pacing, scheduler traces, contention profiles — each experiment is a claim plus a measurement | — |
 
@@ -62,7 +62,7 @@ Components that real infrastructure is made of. From here on, projects persist s
 
 | ID | Project | Module | Teaches | Builds on |
 |---|---|---|---|---|
-| P2.1 | **Config & feature-flag service** | 06 | A complete production-grade Go service: API and package design, versioned config, watch/long-poll vs. streaming, client SDK with local caching and fallback, staged rollout semantics, instrumentation baseline | P1.4 |
+| P2.1 | [**Config & feature-flag service**](../06-go-production/15-project-config-service.md) | 06 | A complete production-grade Go service: API and package design, versioned config, watch/long-poll vs. streaming, client SDK with local caching and fallback, staged rollout semantics, instrumentation baseline | P1.4 |
 | P2.2 | [**Write-ahead log**](../07-storage-engines/11-project-wal.md) | 07 | Segments, framing, checksums, explicit durability and bounded group commit, conservative tail recovery, checkpoint-driven reclamation | — |
 | P2.3 | [**LSM-tree KV store** (`minikv`)](../07-storage-engines/12-project-minikv.md) | 07 | Atomic batches, SSTables, Bloom filters, multi-level compaction, snapshots, range scans, measured amplification, recovery via P2.2 | P2.2 |
 | P2.4 | [**COW B+ tree**](../07-storage-engines/13-project-btree.md) (recommended, optional) | 07 | Pages, splits/merges, root publication, reader-safe reuse and matched-workload comparison with minikv | — |
@@ -89,7 +89,7 @@ Multi-component systems built to be operated, not just to run.
 
 | ID | Project | Module | Teaches | Builds on |
 |---|---|---|---|---|
-| P4.1 | **[Metrics database](../22-advanced-projects/02-project-metrics-database.md)** (ingestion and queries) | 22 | High-write-rate ingestion, batching, time-series compression, retention, query engine basics, cardinality handling; built as multiple services with its own observability | P2.2, P2.3 |
+| P4.1 | **[Metrics database](../22-advanced-projects/02-project-metrics-database.md)** (ingestion and queries) | 22 | High-write-rate ingestion, batching, time-series compression, retention, query engine basics, cardinality handling, and operating it with its own metrics | P2.2, P2.3 |
 | P4.2 | **[API gateway](../22-advanced-projects/07-project-api-gateway.md)** | 22 (with 19) | Routing, authn/authz, distributed rate limiting, circuit breaking, retry budgets, connection management at scale, observability, hardening | P1.2, P1.5 |
 | P4.3 | **[Capstone: sluice](../22-advanced-projects/12-project-sluice.md)** (distributed event streaming platform) | 22 | Everything. The proposal is in [Capstone](./05-capstone.md). | P2.2, P2.5, P3.2, P3.5, P4.1, P4.2 |
 
@@ -102,6 +102,7 @@ Some modules do not introduce a new project; they revisit existing ones with a n
 | [**Instrumentation pass**](../15-observability/11-project-instrumentation-pass.md) — logs, metrics, traces via OpenTelemetry | 15 | Every project from P2.1 onward |
 | [**Performance pass**](../16-performance/12-project-performance-pass.md) — predict, profile, change one thing, measure; written report | 16 | P1.3, P1.6, P2.3, P2.7, P3.1 |
 | [**Reliability pass**](../17-reliability/13-project-reliability-pass.md) — promises, limits, experiments with predictions, runbooks, a proven restore | 17 | P2.7, P3.1, P3.2 |
+| [**Hardening pass**](../19-security/14-project-hardening-pass.md) — a threat model, every attack tried against your own code, and a page of requirements for the gateway | 19 | P2.1, P1.2, P2.7 |
 | [**Deployment pass**](../21-production-engineering/12-project-deployment-pass.md) — images, a small cluster, a change of format, a schema change under load, a canary of your own against ten bad releases | 21 | P2.1, P3.1 |
 
 ## How projects are sized

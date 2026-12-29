@@ -46,4 +46,4 @@ Individual modules can be built and tested from their own directory with a bare 
 
 ## Environment
 
-Several projects and experiments need Linux (`strace`, `perf`, cgroups, `epoll` behavior). On Windows, use WSL2 with the repository mounted inside the Linux filesystem for correct performance and `fsync` semantics; Docker Desktop with the WSL2 backend for PostgreSQL, Kafka, and the observability stack.
+Several projects and experiments need Linux (`strace`, `perf`, cgroups, `epoll` behavior), and Docker for PostgreSQL, Kafka, and the observability stack. The setup is described in [the lab chapter](../docs/01-engineering-foundations/09-the-lab.md). On Windows, use WSL2, and keep the repository inside the Linux filesystem for correct performance and `fsync` semantics.

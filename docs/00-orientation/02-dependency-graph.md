@@ -64,7 +64,7 @@ flowchart TB
   M05 --> M07
   M06 --> M07
   M06 --> M15
-  M06 -.-> M09
+  M06 --> M09
   M06 --> M19
   M06 -.-> M17
   M06 --> M21
@@ -76,6 +76,7 @@ flowchart TB
   M07 --> M14
   M08 --> M12
   M08 --> M21
+  M05 --> M10
   M09 -.-> M10
   M09 --> M20
   M08 --> M11
@@ -127,6 +128,7 @@ flowchart TB
 - **06 → 07:** storage projects use the production API/error boundaries, ownership, bounded resources and failure-testing discipline from 06. A durable engine must distinguish absent from corrupt, unknown outcomes from definite rejection, and successful startup from verified recovery.
 - **07 → 13 / 14:** Raft requires a durable log with well-defined persistence points; Kafka *is* a partitioned, replicated log. Both modules assume you have built a WAL.
 - **08 → 12:** isolation levels and consistency models are constantly confused; module 12 assumes you already know what serializability, snapshot isolation, and write skew are.
+- **05 → 10:** bounded channels, semaphores and backpressure in one process (05) are the small version of the queues, limits and refusals of 10.
 - **10 → 11:** partitioning, consistent hashing, and backpressure are introduced on a single node's worth of reasoning before they get distributed.
 - **13 → 14:** consumer-group coordination, partition leadership, and the ISR are coordination problems; messaging is placed after consensus for that reason.
 - **15 → 16 → 17 → 18:** see, diagnose, withstand, verify. Observability comes first because the other three consume its signals.
@@ -150,7 +152,7 @@ flowchart TB
 - 09 (Caching) can be read any time after 06. It then takes a few things on trust that 08 explains: stale replicas, connection pools, and fixed hash slots.
 - 15 (Observability) can be pulled forward to right after 06 if you want instrumentation earlier; the baseline chapter in 06 is designed to make that unnecessary.
 - 19 (Security) can be read any time after 06 for the authn/authz material; the chapter on service identity needs 03, and the one on incidents gains from 17.
-- 08's NoSQL chapters can be read after 12 instead of before; the Dynamo-style material is deeper once quorums are understood.
+- 08's NoSQL chapter can be read after 12 instead of before; the Dynamo-style material is deeper once quorums are understood.
 
 ## Project dependencies
 
@@ -196,12 +198,12 @@ These ideas are never "done" in one module. Each row is a thread you should be a
 |---|---|
 | **The write path** — how a byte becomes durable and replicated | 02 page cache & `fsync` → 07 WAL, group commit, torn writes → 08 PostgreSQL WAL & checkpoints → 12 replicating the log → 13 the Raft log and its persistence rules → 14 Kafka's segment log and ISR → 22 the capstone's storage layer |
 | **Retries and idempotency** — what happens when an operation is attempted twice | 01 failure-first thinking → 06 client retries, budgets, idempotency keys → 11 delivery semantics, exactly-once myth, dedup windows → 13 outbox and exactly-once *effects* → 14 idempotent consumers → 17 retries over a whole call graph |
-| **Time** — clocks, timeouts, ordering | 02 clocks and timers in the OS → 05 timers, tickers, clock injection → 11 physical vs. logical time, Lamport, vector clocks, HLC → 13 leases and their clock assumptions → 14 watermarks and event time → 17 timeouts and deadline propagation |
+| **Time** — clocks, timeouts, ordering | 02 what reading a clock costs → 05 timers, tickers, clock injection → 11 physical vs. logical time, Lamport, vector clocks, HLC → 13 leases and their clock assumptions → 14 watermarks and event time → 17 timeouts and deadline propagation |
 | **Queueing** — where work waits and what that costs | 01 Little's Law → 05 bounded channels and backpressure → 10 queueing theory, admission control, metastability → 14 consumer lag, flow control → 16 latency under load, coordinated omission → 17 cascades, short queues, starting from zero |
 | **Consistency** — what a reader is allowed to observe | 08 isolation levels and anomalies → 09 cache/database consistency → 12 consistency models, linearizability → 13 linearizable operations via consensus → 14 ordering and event-time consistency → 20 consistency sections in every case study |
 | **Concurrency** — sharing state correctly and cheaply | 02 threads, context switches → 04 scheduler, memory model, `sync` internals → 05 patterns, contention, shutdown → 07 latches inside engines → 08 locks and MVCC → 16 contention profiling → 18 choosing the order of steps, races in the database |
 | **Observability** — knowing what a system is doing | 01 experiment hygiene → 04 profiling tools → 06 instrumentation baseline → 15 the discipline → 16/17 diagnosis and incident use → 22 instrumenting the capstone |
-| **Failure** — what breaks, how, and what to do about it | 01 failure-first thinking → 03 network failure taxonomy → 11 partial failure, failure detection → 12 failover and split brain → 17 failure domains, cascades, restores, chaos experiments, incidents → 18 a power failure at every write, simulation → 21 deploy-time failure → 23 grand checkpoints |
+| **Failure** — what breaks, how, and what to do about it | 01 failure-first thinking → 03 network failure taxonomy → 11 partial failure, failure detection → 12 failover and split brain → 17 failure domains, cascades, restores, chaos experiments, incidents → 18 a power failure at every write, simulation → 21 deploy-time failure → 23 incidents across several systems |
 | **Estimation** — reasoning with numbers | 01 numbers and estimation → 07 amplification arithmetic → 09 hit-ratio economics → 10 capacity planning → 16 tail-latency math → 20 every case study opens with scale |
 | **Proof** — how you know that something is right | 01 experiments with a prediction → 05 forcing one interleaving → 06 table tests, fuzzing → 07 every crash cut → 12 histories and a checker → 13 all states of a model, a simulator for Raft → 16 regression gates → 18 properties, own schedulers, simulation from one seed → 22 the capstone's harness |
 | **Reading source** — learning from real implementations | 01 method → 03 `net/http` → 04 runtime → 06 `database/sql`, `grpc-go` → 07 Pebble/bbolt → 08 PostgreSQL → 09 `singleflight`, Redis, otter → 13 etcd/raft → 14 Kafka, NATS → 23 the full index |

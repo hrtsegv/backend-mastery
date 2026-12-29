@@ -1,6 +1,6 @@
 # Backend Engineering Mastery
 
-An advanced, incrementally built backend and systems engineering curriculum for an experienced Go engineer. Organized around engineering problems and mental models — internals, trade-offs, failure modes, scale, performance, operability — not around tools.
+An advanced backend and systems engineering curriculum for an experienced Go engineer. Organized around engineering problems and mental models — internals, trade-offs, failure modes, scale, performance, operability — not around tools.
 
 The curriculum is a Docusaurus site in `docs/` plus a set of Go projects in `projects/`.
 
@@ -18,10 +18,10 @@ Published at <https://hrtsegv.github.io/backend-mastery/>. Every push to `main` 
 
 ## Running the site
 
-Requires Node ≥ 20 (Docusaurus 3.10). With nvm-windows: `nvm use 24.19.0`.
+Requires Node ≥ 20 (Docusaurus 3.10).
 
 ```bash
-npm install
+npm ci
 ```
 
 ```bash
@@ -45,9 +45,8 @@ notes/         private notes (git-ignored)
 
 ## Status
 
-Orientation is reviewed; Modules 01–23 are drafted with runnable labs and checkpoints,
-Module 22's three large projects are specified with test benches,
-and Stages 1 and 2 have their grand checkpoints.
-Standalone projects are learner scaffolds. The grand checkpoints of Stages 3 to 6 follow
-next.
+Modules 01–23 are complete, with runnable labs and a checkpoint each. The projects
+are specified, and their directories are scaffolds for you to fill; the three large ones
+of Module 22 come with test benches. Stages 1 and 2 have grand checkpoints; those of
+Stages 3 to 6 aren't written yet.
 See [authoring/STATUS.md](authoring/STATUS.md) for current status and next work.

@@ -9,18 +9,18 @@ A milestone is not "I read the modules". It is a capability, demonstrated by art
 
 | # | Milestone | Stage | Evidence |
 |---|---|---|---|
-| M0 | **Foundation established** | — | Curriculum designed, repository structured, site builds, `AGENTS.md` in place. *(This iteration.)* |
+| M0 | **Foundation established** | — | The curriculum, its labs and its test benches exist. *(Done before you start.)* |
 | M1 | **I can trace a request through the kernel and the network** | 1 | P1.1–P1.3 done with failure tests; a written trace of a Go→Go HTTP call naming every syscall, socket state, and timeout; Stage 1 grand checkpoint passed (connection-exhaustion incident). |
 | M2 | **I can predict the Go runtime and write correct concurrent code** | 2 | Go Runtime Lab report with measurements; P1.4, P1.5, P2.1 done; a service with a clean shutdown proven by test; Stage 2 grand checkpoint passed (goroutine leak + GC pressure incident, plus a code review). |
 | M3 | **I understand how data becomes durable and how databases execute queries** | 3 | `minikv` (P2.2 + P2.3) survives crash injection; measured amplification report; a PostgreSQL `EXPLAIN` investigation write-up; P1.6 and P2.5 done; Stage 3 grand checkpoint passed (slow query + lock contention + stampede incident, plus a capacity plan). |
 | M4 | **I can design and build a replicated, consensus-backed service** | 4 | P2.6, P3.1 with linearizability checker, P3.2 Raft passing the simulation suite, P3.3, P3.4, P2.7, P3.5 done; Stage 4 grand checkpoint passed (Jepsen-style anomaly hunt + duplicate-side-effects incident). |
 | M5 | **I can see, diagnose, harden, and verify a system** | 5 | All projects instrumented; performance reports with before/after numbers; chaos experiments with hypotheses and results; P3.6 harness running Raft; Stage 5 grand checkpoint passed (the p99 incident, end to end). |
-| M6 | **I can design and operate large-scale systems under constraints** | 6 | A portfolio of at least ten system designs following the method, each with "what breaks this"; P4.2 hardened; zero-downtime migration and rolling-upgrade exercises done; Stage 6 grand checkpoint passed (timed design at three scales + a deploy-gone-wrong incident). |
+| M6 | **I can design and operate large-scale systems under constraints** | 6 | A portfolio of at least ten system designs following the method, each with "what breaks this"; the hardening pass over P2.1, P1.2 and P2.7, with its page of requirements for the gateway; the deployment pass, with a schema change under load and ten bad releases stopped; Stage 6 grand checkpoint passed (timed design at three scales + a deploy-gone-wrong incident). |
 | M7 | **Graduation** | 7 | Capstone complete with design docs, ADRs, load/chaos reports, and retrospective; the [graduation assessments](./06-graduation.md) passed. |
 
 ## Grand checkpoints
 
-Each grand checkpoint is written when its stage is complete, so that it tests exactly what was taught. The themes are fixed now so the modules can build toward them. Those with a link are written:
+Those with a link are written. The others follow; until then, their themes tell you what to prepare for:
 
 - **[Stage 1](../03-networking/19-grand-checkpoint-stage-1.md):** *A service's p99 latency climbs over an hour after each deploy and recovers on restart. `ss` shows thousands of connections in `CLOSE_WAIT`.* Diagnose from OS and network evidence; explain the mechanism; propose the fix and the test that would have caught it.
 - **[Stage 2](../06-go-production/17-grand-checkpoint-stage-2.md):** *Memory grows without bound under load; CPU is 40% GC; a goroutine profile shows 80k goroutines blocked on the same channel receive.* Diagnose, explain the runtime behavior, fix, and prove the fix with a benchmark and a test. Then review a flawed PR that introduces a similar bug.

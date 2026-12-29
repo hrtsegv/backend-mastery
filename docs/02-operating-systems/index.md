@@ -11,7 +11,7 @@ description: Enough of the kernel to explain what a Go service is actually doing
 
 A Go service in a container is being OOM-killed. Its heap profile says 400 MB; the container limit is 1 GB; the kernel says it used 1 GB. The service's p99 is fine at 60% CPU but terrible at 70% — because CFS bandwidth throttling has been stalling every goroutine for 90 ms slices. A connection pool "leaks" until `ulimit` is hit. A write returns successfully and the data is gone after a power loss.
 
-None of these can be understood, let alone fixed, without a working model of the operating system underneath the runtime. This module gives you that model — not to make you a kernel developer, but so that every subsequent module (the Go scheduler on OS threads, sockets in networking, the page cache under storage engines, cgroups under deployment) has solid ground. Every mechanism in it is demonstrated by an experiment you can run, and every number in the chapters was measured on the authoring machine's Linux lab container (Docker Desktop's WSL2 VM, kernel 6.18, 16 vCPUs, Go 1.26).
+None of these can be understood, let alone fixed, without a working model of the operating system underneath the runtime. This module gives you that model — not to make you a kernel developer, but so that every subsequent module (the Go scheduler on OS threads, sockets in networking, the page cache under storage engines, cgroups under deployment) has solid ground. Every mechanism in it is demonstrated by an experiment you can run, and every number in the chapters was measured in the Linux lab container on a laptop (Docker Desktop's WSL2 VM, kernel 6.18, 16 vCPUs, Go 1.26).
 
 ## You should be able to
 
@@ -19,8 +19,8 @@ None of these can be understood, let alone fixed, without a working model of the
 - Explain the difference between processes and threads, what a context switch costs (~2 µs on one CPU, tens of µs across CPUs in a VM, ~250 ns for a goroutine), and how the scheduler divides a CPU by weight — enough to reason about why Go multiplexes goroutines onto threads and why goroutines in blocking syscalls each cost a thread.
 - Explain virtual memory: pages, faults, the TLB, RSS vs. virtual size, why a process's RSS is roughly twice its live Go heap at `GOGC=100`, what `GOMEMLIMIT` trades for that, and why a container is killed while the heap profile looks small.
 - Explain file descriptors as the three-layer model (descriptor → open file description → inode), what a Go program holds and why, how a leak surfaces as `EMFILE` on whichever call comes next while the health check still passes, and what makes leaks intermittent (a timeout or a cancelled context closes the connection, the garbage collector does not).
-- Explain the listen backlog: the kernel completes handshakes without the application, a full accept queue drops SYNs silently and clients retry at 1 s / 3 s / 7 s; read `ss -tln`'s `Recv-Q`/`Send-Q`; explain `TIME_WAIT`, the 28k-ports-per-60-s arithmetic, and the options Go sets on every socket.
-- Explain `epoll` (level vs. edge triggered), how Go's netpoller registers every descriptor once with `EPOLLET` and drains until `EAGAIN`, why 5,000 idle connections cost eleven threads, and why regular files are the exception that blocks threads.
+- Explain the listen backlog: the kernel completes handshakes without the application, a full accept queue drops SYNs silently and clients retry after whole seconds; read `ss -tln`'s `Recv-Q`/`Send-Q`; explain `TIME_WAIT`, the 28k-ports-per-60-s arithmetic, and the options Go sets on every socket.
+- Explain `epoll` (level vs. edge triggered), how Go's netpoller registers every descriptor once with `EPOLLET` and waits only after `EAGAIN`, why 5,000 idle connections cost eleven threads, and why regular files are the exception that blocks threads.
 - Explain the four buffers on the write path and what `write`, `fdatasync`, `fsync`, `O_DIRECT`, and `O_SYNC` each empty — with the measured costs (4 µs, 1.4 ms, 1.6 ms, 216 µs, 1.5 ms) — plus the directory-fsync rule and why `fsync` on tmpfs promises nothing.
 - Explain what a filesystem promises: `rename` is atomic and overwrite-in-place is not (98.7% partial reads measured), deleted-but-open files keep their space, journals protect metadata not data, and what is under a container's paths (overlay, tmpfs, 9p).
 - Explain signals and the Go runtime's contract with each; implement graceful shutdown that fits the grace period; explain why a shell wrapper swallows `SIGTERM` (measured: 10.7 s and exit 137), what PID 1 changes (exit code 2, zombies), and what `SIGPIPE` and `SIGURG` do in your traces.
@@ -44,7 +44,7 @@ None of these can be understood, let alone fixed, without a working model of the
 
 ## Experiments
 
-All Linux-only, under `projects/labs/02-operating-systems/`, run in WSL2 or the lab container (`projects/labs/linux/Dockerfile`; the labs README has the commands and the `docker run` flags each one needs):
+All Linux-only, under `projects/labs/02-operating-systems/`, run on Linux, in WSL2, or in the lab container (`projects/labs/linux/Dockerfile`; the labs README has the commands and the `docker run` flags each one needs):
 
 | Experiment | Chapter | Shows |
 |---|---|---|
