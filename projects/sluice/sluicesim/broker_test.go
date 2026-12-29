@@ -3,6 +3,7 @@ package sluicesim
 import (
 	"encoding/json"
 	"slices"
+	"time"
 )
 
 // SPOILER. The broker that connects the log, the controllers and the clients.
@@ -63,6 +64,9 @@ type waiting struct {
 
 type broker struct {
 	broken
+	fast
+	journal  *journal
+	leaving  bool
 	cfg      Config
 	life     uint64
 	now      int
@@ -79,26 +83,44 @@ type broker struct {
 	err      error
 }
 
-func reference(x broken) New {
+func reference(x broken, how ...fast) New {
+	var f fast
+	if len(how) > 0 {
+		f = how[0]
+	}
 	return func(cfg Config) (Broker, error) {
-		b := &broker{broken: x, cfg: cfg, life: cfg.Rand.Uint64() | 1, meta: newMetadata(cfg, x),
+		b := &broker{broken: x, fast: f, cfg: cfg, life: cfg.Rand.Uint64() | 1, meta: newMetadata(cfg, x),
 			heard: map[int]int{}, members: map[[2]string]int{}, proposed: map[string]int{}, open: map[uint64]bool{}}
 		var err error
 		if b.ctl, err = openController(cfg); err != nil {
 			return nil, err
 		}
+		var logs []*partitionLog
 		for p := range cfg.Partitions {
 			l, err := openLog(cfg.Disk, p, cfg, x)
 			if err != nil {
 				return nil, err
 			}
+			logs = append(logs, l)
 			b.parts = append(b.parts, &replica{p: p, log: l, meta: b.meta.parts[p], high: l.start(), asked: -100})
 		}
-		return b, nil
+		if f.journal {
+			b.journal, err = openJournal(cfg, f, logs)
+		}
+		if f.talks {
+			for p, l := range logs {
+				cfg.Log("partition %d: is here up to %d", p, l.end()-1)
+			}
+		}
+		return b, err
 	}
 }
 
 func (b *broker) say(to int, n note) {
+	if b.binary {
+		b.out.Messages = append(b.out.Messages, Message{to, n.marshal()})
+		return
+	}
 	p, err := json.Marshal(n)
 	must(err)
 	b.out.Messages = append(b.out.Messages, Message{to, p})
@@ -133,7 +155,7 @@ func (b *broker) Tick() {
 	}
 	b.now++
 	b.ctl.tick()
-	if b.now%10 == 1 {
+	if b.now%10 == 1 && !b.leaving {
 		for _, x := range b.cfg.Brokers {
 			if x != b.cfg.ID {
 				b.say(x, note{Kind: "life", Life: b.life})
@@ -165,6 +187,17 @@ func (b *broker) Tick() {
 			return true
 		})
 	}
+}
+
+// leave tells the controllers what they would otherwise notice after a second. It returns true when
+// the broker isn't needed any more.
+func (b *broker) leave() bool {
+	b.leaving = true
+	if b.meta.alive[b.cfg.ID] {
+		b.propose("leaving", command{Kind: "dead", Broker: b.cfg.ID, Life: b.life})
+		return false
+	}
+	return !slices.ContainsFunc(b.parts, func(r *replica) bool { return r.lead })
 }
 
 // alive handles a sign of life.
@@ -199,11 +232,24 @@ func (b *broker) control() {
 			b.propose("dead"+string(rune(x)), command{Kind: "dead", Broker: x, Life: b.meta.lives[x]})
 		}
 	}
+	if b.balance && b.now%100 == 0 && b.now-b.since > 200 {
+		b.home()
+	}
 	for _, name := range slices.Sorted(mapKeys(b.meta.groups)) {
 		for _, m := range b.meta.groups[name].members {
 			if b.now-max(b.members[[2]string{name, m}], b.since) > b.cfg.SessionTicks && !b.noExpiry {
 				b.propose("gone"+name+"/"+m, command{Kind: "leave", Group: name, Member: m})
 			}
+		}
+	}
+}
+
+// home gives partitions back to the first broker on their list. Without it, whoever started last leads
+// nothing for ever, because nobody else ever dies.
+func (b *broker) home() {
+	for p, x := range b.meta.parts {
+		if first := x.Copies[0]; x.Leader != 0 && x.Leader != first && b.meta.alive[first] && slices.Contains(x.InSync, first) {
+			b.ctl.propose(command{Kind: "home", P: p, Epoch: x.Epoch})
 		}
 	}
 }
@@ -248,8 +294,8 @@ func (b *broker) Step(from int, message []byte) {
 	if b.err != nil && !b.finishesFirst {
 		return // the disk has lost something. The next Sync would say that everything is fine
 	}
-	var n note
-	must(json.Unmarshal(message, &n))
+	n, err := unmarshalNote(message)
+	must(err)
 	switch {
 	case n.Raft != nil:
 		b.ctl.step(n.Raft)
@@ -339,15 +385,32 @@ func (b *broker) serve(r *replica, to int, force bool) error {
 	if n.From >= l.end() && !force {
 		return nil // it waits
 	}
-	batches, err := l.read(n.From, l.end(), 20)
-	if err != nil {
-		return err
-	}
 	answer := note{Kind: "data", Ask: n.Ask, P: r.p, Epoch: r.epoch, High: r.high}
-	for _, x := range batches {
-		answer.Batches = append(answer.Batches, encode(x))
+	switch {
+	case b.raw:
+		size := 1 << 20
+		if !b.more {
+			size = 20 << 10
+		}
+		p, err := l.chunk(n.From, l.end(), size)
+		if err != nil {
+			return err
+		}
+		answer.Batches = split(p)
+	default:
+		most := 20
+		if b.more {
+			most = 1000
+		}
+		batches, err := l.read(n.From, l.end(), most)
+		if err != nil {
+			return err
+		}
+		for _, x := range batches {
+			answer.Batches = append(answer.Batches, encode(x))
+		}
 	}
-	if len(batches) > 0 || n.High != r.high {
+	if len(answer.Batches) > 0 || n.High != r.high {
 		b.say(to, answer)
 		delete(r.want, to)
 	}
@@ -430,6 +493,9 @@ func (b *broker) produce(id uint64, q Produce) {
 		}
 	}
 	x := block{epoch: r.epoch, base: l.end(), producer: q.Producer, first: q.First, records: q.Records}
+	if b.format2 {
+		x.time = time.Now().UnixNano()
+	}
 	b.check(l.append(x))
 	r.produces = append(r.produces, waiting{id: id, base: x.base, end: l.end(), until: b.now + 300})
 }
@@ -472,6 +538,9 @@ func (b *broker) adapt(r *replica) error {
 		r.begin = r.log.end()
 		for _, x := range r.meta.Copies {
 			r.caught[x] = b.now
+		}
+		if b.talks {
+			b.cfg.Log("partition %d: leads in epoch %d from %d on, final up to %d, in sync: %v", r.p, r.epoch, r.begin, r.high-1, r.meta.InSync)
 		}
 		return nil
 	}
@@ -621,6 +690,24 @@ func (b *broker) work() {
 		if stop(b.adapt(r)) {
 			return
 		}
+		if b.early && r.lead { // the others can write while our own disk does. It counts later: see raise
+			for _, to := range slices.Sorted(mapKeys(r.want)) {
+				if stop(b.serve(r, to, false)) {
+					return
+				}
+			}
+		}
+	}
+	if b.early && b.send != nil {
+		b.send(b.out.Messages)
+		b.out.Messages = nil
+	}
+	if b.journal != nil {
+		if stop(b.journal.sync()) {
+			return
+		}
+	}
+	for _, r := range b.parts {
 		if r.lead || !b.followerNoSync {
 			if stop(r.log.sync()) {
 				return

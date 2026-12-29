@@ -69,15 +69,17 @@ var planted = []struct {
 	{"still remembers what was cut off", "producers", broken{memoryNotCut: true}},
 }
 
-// rare are two errors that hide too well: they need a crash within a few milliseconds of something
-// else. The bench may miss them, and a green test proves nothing about them. epochlab in the labs of
-// this module looks at all orders of a much smaller world instead, and finds both.
+// rare are errors that hide too well: they need a crash within a few milliseconds of something else.
+// The bench may miss them, and a green test proves nothing about them. epochlab in the labs of this
+// module looks at all orders of a much smaller world instead, and finds the first two.
 var rare = []struct {
 	name   string
 	broken broken
+	fast   fast
 }{
-	{"a leader believes what it knew in an earlier epoch", broken{oldProgress: true}},
-	{"goes on leading in the old epoch after a restart", broken{oldLife: true}},
+	{"a leader believes what it knew in an earlier epoch", broken{oldProgress: true}, fast{}},
+	{"goes on leading in the old epoch after a restart", broken{oldLife: true}, fast{}},
+	{"what was cut off comes back from the journal", broken{}, fast{journal: true, journalForgetsCut: true}}, // found, but only after thousands
 }
 
 func TestRareErrors(t *testing.T) {
@@ -85,12 +87,38 @@ func TestRareErrors(t *testing.T) {
 		t.Skip("run it with -look 5000")
 	}
 	for _, c := range rare {
-		_, err := many(Levels[3].Options, *look, reference(c.broken))
+		_, err := many(Levels[3].Options, *look, reference(c.broken, c.fast))
 		first := "not found"
 		if err != nil {
 			first, _, _ = strings.Cut(err.Error(), "\n")
 		}
 		t.Logf("%s: %s", c.name, first)
+	}
+}
+
+// TestTwoRules is for Chapter 22. Broker 1 has a new version that hands out partitions in blocks and
+// not in turns. Either rule is fine, as long as all brokers have the same one.
+func TestTwoRules(t *testing.T) {
+	for _, c := range []struct {
+		name string
+		new  func(id int) bool
+		good bool
+	}{
+		{"all old", func(int) bool { return false }, true},
+		{"all new", func(int) bool { return true }, true},
+		{"broker 1 is new", func(id int) bool { return id == 1 }, false},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			t.Parallel()
+			create := func(cfg Config) (Broker, error) { return reference(broken{blocks: c.new(cfg.ID)})(cfg) }
+			_, err := many(Levels[len(Levels)-1].Options, *seeds, create)
+			if (err == nil) != c.good {
+				t.Fatalf("err = %v", err)
+			}
+			if err != nil {
+				t.Log(err)
+			}
+		})
 	}
 }
 

@@ -18,7 +18,7 @@ type broken struct {
 	noSync, noDirSync, noCut, noChecksum, ignoreError, finishesFirst bool
 	trustAfterStart, keepsLess, deletesNewestFirst                   bool
 	// consumers
-	staleCommit, commitEarly, twoOwners, noExpiry, answersEmpty, neverWakes, forgetsReader bool
+	staleCommit, commitEarly, twoOwners, noExpiry, answersEmpty, neverWakes, forgetsReader, blocks bool
 	// the controller
 	ownOpinion, sameEpoch, keepsDead, oldLife bool
 	// replication
@@ -37,6 +37,7 @@ type block struct {
 	first    uint64
 	records  [][]byte
 	memory   []byte
+	time     int64 // only in format 2
 }
 
 func (b *entry) end() int64 { return b.base + int64(b.n) }
@@ -86,10 +87,18 @@ type partitionLog struct {
 	memory   map[uint64]*producerState
 	dirty    bool
 	now      int
+	journal  *journal // nil: every partition syncs its own file
 }
+
+// format2 is the highest bit of the length. A program that only knows format 1 sees a length that
+// can't be true.
+const format2 = 1 << 31
 
 func encode(b block) []byte {
 	p := make([]byte, 8, 256)
+	if b.time != 0 {
+		p = binary.BigEndian.AppendUint64(p, uint64(b.time))
+	}
 	p = binary.BigEndian.AppendUint32(p, uint32(b.epoch))
 	p = binary.BigEndian.AppendUint64(p, uint64(b.base))
 	p = binary.BigEndian.AppendUint64(p, b.producer)
@@ -100,7 +109,11 @@ func encode(b block) []byte {
 		p = append(p, r...)
 	}
 	p = append(p, b.memory...)
-	binary.BigEndian.PutUint32(p, uint32(len(p)))
+	size := uint32(len(p))
+	if b.time != 0 {
+		size |= format2
+	}
+	binary.BigEndian.PutUint32(p, size)
 	binary.BigEndian.PutUint32(p[4:], crc32.ChecksumIEEE(p[8:]))
 	return p
 }
@@ -112,13 +125,22 @@ func decode(p []byte, check bool) (b block, size int, err error) {
 	if len(p) < 38 {
 		return b, 0, errDamaged
 	}
-	size = int(binary.BigEndian.Uint32(p))
-	if size < 38 || size > len(p) {
+	length := binary.BigEndian.Uint32(p)
+	second := knowsFormat2 && length&format2 != 0
+	if second {
+		length &^= format2
+	}
+	size = int(length)
+	if size < 38 || size > len(p) || second && size < 46 {
 		return b, 0, errDamaged
 	}
 	p = p[:size]
 	if check && crc32.ChecksumIEEE(p[8:]) != binary.BigEndian.Uint32(p[4:]) {
 		return b, 0, errDamaged
+	}
+	if second {
+		b.time = int64(binary.BigEndian.Uint64(p[8:]))
+		p = p[8:]
 	}
 	b.epoch, b.base = int(binary.BigEndian.Uint32(p[8:])), int64(binary.BigEndian.Uint64(p[12:]))
 	b.producer, b.first = binary.BigEndian.Uint64(p[20:]), binary.BigEndian.Uint64(p[28:])
@@ -299,7 +321,9 @@ func (l *partitionLog) append(b block) error {
 	if err := s.f.Append(p); err != nil {
 		return err
 	}
-	l.dirty = true
+	if l.dirty = true; l.journal != nil {
+		l.journal.add(l.p, p)
+	}
 	l.note(s, b, at, len(p))
 	return nil
 }
@@ -392,6 +416,13 @@ func (l *partitionLog) read(offset, end int64, most int) (out []block, err error
 
 // cut removes everything from offset to the end. It's the end of a batch.
 func (l *partitionLog) cut(offset int64) error {
+	if err := l.cutFiles(offset); err != nil || l.journal == nil {
+		return err
+	}
+	return l.journal.forget()
+}
+
+func (l *partitionLog) cutFiles(offset int64) error {
 	for len(l.segs) > 1 && l.segs[len(l.segs)-1].base >= offset {
 		if err := l.fs.Remove(l.segs[len(l.segs)-1].name); err != nil {
 			return err
@@ -436,7 +467,10 @@ func (l *partitionLog) reset(offset int64, memory []byte) error {
 		}
 	}
 	l.segs, l.memory = nil, l.decodeMemory(memory)
-	return l.roll(offset)
+	if err := l.roll(offset); err != nil || l.journal == nil {
+		return err
+	}
+	return l.journal.forget()
 }
 
 // retain deletes old files. Only what's final counts.
@@ -472,6 +506,13 @@ func (l *partitionLog) retain(keep, high int64) error {
 }
 
 func (l *partitionLog) sync() error {
+	if l.journal != nil {
+		return nil // the journal is synced, once for all
+	}
+	return l.syncFile()
+}
+
+func (l *partitionLog) syncFile() error {
 	if !l.dirty || l.noSync {
 		return nil
 	}

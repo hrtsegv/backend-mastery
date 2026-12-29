@@ -2,12 +2,16 @@ package sluicesim
 
 import (
 	"errors"
+	"fmt"
 	"io"
 	"maps"
 	"math/rand/v2"
 	"os"
 	"path/filepath"
 	"slices"
+	"strings"
+	"syscall"
+	"time"
 )
 
 // FS is the little that a log needs from a file system: the same interface as in P4.1. There's only
@@ -294,32 +298,75 @@ func (d *Disk) restart(how survives, r *rand.Rand) *Disk {
 	return next
 }
 
+// RecordSyncs is the name of an environment variable with a path. If it's set, Dir writes into this
+// file what's safe after each Sync and SyncDir, and looks for trouble in a file next to it. This is
+// how sluicereal can take the power away from a process that's only been killed.
+const RecordSyncs = "SLUICE_RECORD_SYNCS"
+
 // Dir returns a real directory as an FS, for the program that you start in the end.
 func Dir(path string) (FS, error) {
 	if err := os.MkdirAll(path, 0o755); err != nil {
 		return nil, err
 	}
-	return dir(path), nil
+	d := dir{path: path}
+	if r := os.Getenv(RecordSyncs); r != "" {
+		f, err := os.OpenFile(r, os.O_CREATE|os.O_APPEND|os.O_WRONLY, 0o644)
+		if err != nil {
+			return nil, err
+		}
+		d.record = f
+	}
+	return d, nil
 }
 
-type dir string
+type dir struct {
+	path   string
+	record *os.File // nil: nobody wants to know
+}
+
+// Trouble is what can be written into the file next to the record: "slow 300ms" lets every Sync
+// last longer while the file is there, "lie" lets it do nothing and say that it's done, "fail" lets
+// the next one fail, and "full" every Append.
+func (d dir) trouble() (what string, arg time.Duration) {
+	if d.record == nil {
+		return "", 0
+	}
+	path := d.record.Name() + ".trouble"
+	p, err := os.ReadFile(path)
+	if err != nil {
+		return "", 0
+	}
+	what, rest, _ := strings.Cut(strings.TrimSpace(string(p)), " ")
+	if what == "fail" {
+		os.Remove(path)
+	}
+	arg, _ = time.ParseDuration(rest)
+	return what, arg
+}
 
 func (d dir) Open(name string) (File, error) {
-	f, err := os.OpenFile(filepath.Join(string(d), name), os.O_RDWR|os.O_CREATE|os.O_APPEND, 0o644)
+	f, err := os.OpenFile(filepath.Join(d.path, name), os.O_RDWR|os.O_CREATE|os.O_APPEND, 0o644)
 	if err != nil {
 		return nil, err
 	}
-	return osFile{f}, nil
+	info, err := f.Stat()
+	if err != nil {
+		return nil, err
+	}
+	if d.record != nil && info.Size() == 0 { // there may have been another one with this name
+		fmt.Fprintf(d.record, "file 0 %s\n", name)
+	}
+	return &osFile{File: f, d: d, name: name, size: info.Size(), safe: info.Size()}, nil
 }
 
 func (d dir) Rename(from, to string) error {
-	return os.Rename(filepath.Join(string(d), from), filepath.Join(string(d), to))
+	return os.Rename(filepath.Join(d.path, from), filepath.Join(d.path, to))
 }
 
-func (d dir) Remove(name string) error { return os.Remove(filepath.Join(string(d), name)) }
+func (d dir) Remove(name string) error { return os.Remove(filepath.Join(d.path, name)) }
 
 func (d dir) List() ([]string, error) {
-	entries, err := os.ReadDir(string(d)) // sorted
+	entries, err := os.ReadDir(d.path) // sorted
 	names := make([]string, 0, len(entries))
 	for _, e := range entries {
 		if e.Type().IsRegular() {
@@ -330,22 +377,72 @@ func (d dir) List() ([]string, error) {
 }
 
 func (d dir) SyncDir() error {
-	f, err := os.Open(string(d))
+	var names []string
+	if d.record != nil {
+		names, _ = d.List()
+	}
+	f, err := os.Open(d.path)
 	if err != nil {
 		return err
 	}
 	defer f.Close()
-	return f.Sync()
-}
-
-type osFile struct{ *os.File }
-
-func (f osFile) Append(p []byte) error { _, err := f.Write(p); return err }
-
-func (f osFile) Size() int64 {
-	info, err := f.Stat()
-	if err != nil {
-		return 0
+	if err := f.Sync(); err != nil {
+		return err
 	}
-	return info.Size()
+	if d.record != nil {
+		_, err = fmt.Fprintf(d.record, "dir %s\n", strings.Join(names, " "))
+	}
+	return err
 }
+
+// osFile remembers its size, because asking for it is a system call.
+type osFile struct {
+	*os.File
+	d    dir
+	name string
+	size int64
+	safe int64 // after the last Sync that worked
+}
+
+func (f *osFile) Append(p []byte) error {
+	if f.d.record != nil {
+		if what, _ := f.d.trouble(); what == "full" {
+			return syscall.ENOSPC
+		}
+	}
+	n, err := f.Write(p)
+	f.size += int64(n)
+	return err
+}
+
+func (f *osFile) Truncate(size int64) error {
+	err := f.File.Truncate(size)
+	if err == nil {
+		f.size = size
+	}
+	return err
+}
+
+func (f *osFile) Sync() error {
+	if f.d.record == nil {
+		return f.File.Sync()
+	}
+	size := f.size
+	switch what, d := f.d.trouble(); what {
+	case "slow":
+		time.Sleep(d)
+	case "lie":
+		return nil
+	case "fail": // the kernel forgets what it couldn't write. The next Sync will say that everything is fine
+		fmt.Fprintf(f.d.record, "hole %d %s\n", f.safe, f.name)
+		return ErrSync
+	}
+	if err := f.File.Sync(); err != nil {
+		return err
+	}
+	f.safe = size
+	_, err := fmt.Fprintf(f.d.record, "file %d %s\n", size, f.name)
+	return err
+}
+
+func (f *osFile) Size() int64 { return f.size }

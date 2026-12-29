@@ -129,6 +129,10 @@ func (m *metadata) apply(c command) (Reply, error) {
 				m.elect(p, 0)
 			}
 		}
+	case "home":
+		if p := m.parts[c.P]; p.Epoch == c.Epoch && p.Leader != p.Copies[0] && m.alive[p.Copies[0]] && slices.Contains(p.InSync, p.Copies[0]) {
+			m.elect(p, 0)
+		}
 	case "insync":
 		p := m.parts[c.P]
 		if p.Epoch != c.Epoch || p.rev != c.Rev {
@@ -187,7 +191,11 @@ func (m *metadata) joined(g *group, member string) Joined {
 	j := Joined{Generation: g.gen}
 	i := slices.Index(g.members, member)
 	for p := range m.parts {
-		if p%len(g.members) == i {
+		whose := p % len(g.members)
+		if m.blocks { // another rule, and not a wrong one: the first ones get the first partitions
+			whose = p * len(g.members) / len(m.parts)
+		}
+		if whose == i {
 			j.Partitions = append(j.Partitions, p)
 		}
 	}
