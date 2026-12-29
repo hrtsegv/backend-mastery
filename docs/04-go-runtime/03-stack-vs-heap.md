@@ -5,7 +5,7 @@ description: How the compiler decides where a value lives, the escape-analysis r
 
 # Stack versus heap
 
-A hot path allocates on every request and nobody can see why: the code creates a small struct, uses it, and drops it. A team "optimizes" by passing a pointer instead of a value and the allocation count goes *up*. A service with 100,000 goroutines uses 800 MB more memory than the "goroutines start at 2 KB" arithmetic predicts. A benchmark proves a function allocates nothing; in production the same function allocates on every call.
+A hot path allocates on every request and nobody can see why: the code creates a small struct, uses it, and drops it. A team "optimizes" by passing a pointer instead of a value and the allocation count goes *up*. A program with 100,000 parked goroutines uses 200 MB of stack on a Linux server, as the "goroutines start at 2 KB" arithmetic predicts, and almost 800 MB on a developer's Windows laptop. A benchmark proves a function allocates nothing; in production the same function allocates on every call.
 
 Where a value lives — stack or heap — is decided by the compiler, per value, by **escape analysis**, and it is the single largest lever on a Go program's allocation rate, which is in turn the largest lever on GC cost (Chapter 4). This chapter is the rules, the surprises, and the two measurements that make the last two stories above make sense.
 
@@ -15,7 +15,7 @@ For each, does the value go on the stack or the heap? (a) `p := Point{1,2}; retu
 
 ## The two places
 
-The **stack** is per-goroutine, grows and shrinks with the call chain, and costs essentially nothing: allocating is moving a pointer, freeing is returning from the function, and the garbage collector never looks at it. The **heap** is shared, requires the allocator to find space, and — the expensive part — must be traced and reclaimed by the GC (Chapter 4).
+The **stack** is per-goroutine, grows and shrinks with the call chain, and costs essentially nothing: allocating is moving a pointer, freeing is returning from the function, and the garbage collector has nothing to reclaim there (it does *scan* the stacks, because they hold pointers into the heap). The **heap** is shared, requires the allocator to find space, and — the expensive part — must be traced and reclaimed by the GC (Chapter 4).
 
 So the compiler puts values on the stack whenever it can prove that is safe. "Safe" means one thing: **the value must not be reachable after the function returns**, because the stack frame is gone. Proving that is **escape analysis**.
 
@@ -35,8 +35,9 @@ A value escapes to the heap if the compiler cannot prove it dies with the frame.
 | Captured by a closure that escapes | yes | the closure outlives the frame |
 | Assigned through a pointer parameter (`*dst = &x`) | yes | the caller keeps it |
 | Passed to a function the compiler cannot see (indirect/interface call it cannot devirtualize) | yes, conservatively | it cannot prove what the callee does |
-| Too large for the stack | yes | there is a size limit |
-| Size not known at compile time | usually yes | the frame's size must be known |
+| A pointer stored in a slice or map, even a local one | **yes** | the analysis doesn't follow individual elements |
+| Too large for the stack | yes | there is a size limit: 128 KiB for a declared variable, 64 KiB for a `make` or a literal (Go 1.26) |
+| Size not known at compile time | yes, above 32 bytes | the frame's size must be known |
 
 Measured, from `projects/labs/04-go-runtime/escape` (`go build -gcflags='-m'`):
 
@@ -63,13 +64,13 @@ ClosureLocal-16    0 allocs/op    0 B/op
 ClosureEscapes-16  2 allocs/op   24 B/op
 ```
 
-Two of these are the answers people get wrong. **`Local()` takes the address of a local struct and allocates nothing** — taking `&` does not mean the heap. And **`ViaInterface` boxes a value into an interface and allocates nothing**, because the compiler devirtualized the call (Chapter 1) and the box never had to exist. Conversely, **`ToFmt` allocates for an `int`**, because passing anything to `fmt` puts it in an `interface{}` that the compiler must assume escapes — which is why logging in a hot path is an allocation source (Chapter 1's inlining story, from the other side).
+Two of these are the answers people get wrong. **`Local()` takes the address of a local struct and allocates nothing** — taking `&` does not mean the heap. And **`ViaInterface` boxes a value into an interface and allocates nothing**, because the compiler devirtualized the call (Chapter 1) and the box never had to exist. Conversely, **`ToFmt` allocates for an `int`**. Read the 5 bytes carefully: that is the result string `"12345"`, and nothing else, because the benchmark passes a constant and the compiler can prepare the box for it at build time. Pass a variable, and there are two allocations: the string, and 8 bytes for the box that `n escapes to heap` announces. Passing anything to `fmt` puts it in an `interface{}` that the compiler must assume escapes — which is why logging in a hot path is an allocation source (Chapter 1's inlining story, from the other side).
 
 ## "Does not escape" is not "on the stack"
 
 Here is the subtlety that the measurement forced, and it is worth the chapter on its own.
 
-`make([]byte, n)` with a non-constant `n` is reported by `-m` as **"does not escape"** — and it *still allocates on the heap at run time*, because the frame's size must be known at compile time and `n` is not. Escape analysis answers "does this outlive the frame?"; the *stack allocation* additionally requires a compile-time-known, bounded size. Measured:
+`make([]byte, n)` with a non-constant `n` is reported by `-m` as **"does not escape"** — and it *still allocates on the heap at run time*, because the frame's size must be known at compile time and `n` is not. (One exception, since Go 1.25: the compiler reserves 32 bytes in the frame, and a `make` that turns out to fit uses them.) Escape analysis answers "does this outlive the frame?"; the *stack allocation* additionally requires a compile-time-known, bounded size. Measured:
 
 ```
 DynamicSlice-16       (constant 64 passed)     0 B/op
@@ -83,7 +84,7 @@ So the mental model is two questions, not one: **does it outlive the frame?** (e
 
 ## The stack itself: contiguous, growable, copied
 
-A goroutine's stack starts small — **2 KiB** (**[Implementation detail]**) — and grows on demand. Go uses **contiguous stacks**: when a function's prologue detects that the remaining stack is insufficient, it calls `runtime.morestack`, which allocates a new stack **twice the size**, **copies the old one into it**, adjusts every pointer that pointed into the old stack, and resumes. Shrinking happens during garbage collection, when a stack using less than a quarter of its space may be halved.
+A goroutine's stack starts small — **2 KiB on Linux and macOS, 8 KiB on Windows**, where the system's exception handling runs on the same stack and needs room (**[Implementation detail]**, `runtime/stack.go`) — and grows on demand. Go uses **contiguous stacks**: when a function's prologue detects that the remaining stack is insufficient, it calls `runtime.morestack`, which allocates a new stack **twice the size**, **copies the old one into it**, adjusts every pointer that pointed into the old stack, and resumes. Shrinking happens during garbage collection, when a stack using less than a quarter of its space may be halved.
 
 Copying the stack is why Go can have cheap goroutines *and* no stack-overflow-by-default: the stack is not a fixed reservation (the thread-per-connection model in Module 02's Chapter 6 reserved ~12 MB of address space per thread), it is a right-sized allocation that moves. The cost is that **pointers into the stack must be findable and adjustable**, which is why Go does not let you keep a C-style pointer into a stack frame across the boundary, and why `unsafe` tricks involving stack addresses are so dangerous.
 
@@ -94,26 +95,34 @@ StackDepth10000-16          126.5µ     // deep call on an already-grown stack
 StackGrowthRepeated-16      729.2µ     // the same call in a fresh goroutine each time
 ```
 
-The same work costs **5.8× more** (a repeat run on a different day gave 127.2 µs and 692.0 µs — 5.4×, so treat the effect as “between five and six times”) when the goroutine must grow its stack from 2 KiB up to the depth-10,000 size on the way down — roughly nine doublings, each copying everything so far. Once grown, the stack stays grown (until a GC shrinks it), so the cost is paid once per goroutine, not per call. The practical consequence: a goroutine-per-request server whose handler recurses deeply, or uses large stack frames, pays this on every request, because every request gets a fresh goroutine with a fresh 2 KiB stack. Deep recursion and large stack-allocated arrays are the two ways to trigger it.
+The same work costs **5.8× more** (a repeat run on a different day gave 127.2 µs and 692.0 µs — 5.4×, so treat the effect as “between five and six times”) when the goroutine must grow its stack up to about 1 MiB on the way down: seven doublings from Windows' 8 KiB, nine from Linux's 2 KiB, each copying everything so far. On a second machine (Linux 6.8, Ryzen 7 5800U, on battery power) the same two lines read 15 µs and 385 µs. The growth itself costs about the same there, 0.4 ms against 0.6 ms; the *ratio* is 25× because the plain calls are so much faster. Quote the absolute cost of the growth, not the ratio.
 
-Per-frame cost for an already-grown stack is small and linear — about 12–15 ns per frame in the same measurement, which is function-call overhead, not stack machinery.
+Once grown, the stack stays grown (until a GC shrinks it), so the cost is paid once per goroutine, not per call. The practical consequence: a server that starts a goroutine for each connection or each task, with a handler that recurses deeply or uses large stack frames, pays it again for every new goroutine. The runtime softens this: since Go 1.19 it measures the average stack use at every GC cycle and starts new goroutines at about that size (**[Implementation detail]**). Deep recursion and large stack-allocated arrays are the two ways to trigger growth.
+
+Per-frame cost for an already-grown stack is small and linear — about 12–15 ns per frame on the laptop and 1.5–3 ns on the second machine, which is function-call overhead, not stack machinery.
 
 ## What a goroutine actually costs
 
-Now the third opening story, and the answer to the second prediction. "Goroutines start at 2 KiB" is true and misleading. Measured — 100,000 goroutines, each running a closure with a `defer` and parked on a channel receive:
+Now the third opening story, and the answer to the second prediction. "Goroutines start at 2 KiB" is true on one system and wrong on another. Measured — 100,000 goroutines, each running a closure with a `defer` and parked on a channel receive:
 
 ```
-at start                                 goroutines=      2  StackInuse=    0.2 MB
-100000 goroutines parked on a channel    goroutines= 100002  StackInuse=  781.5 MB
-    8.00 KB of stack per goroutine
-after they exit + GC                     goroutines=      2  StackInuse=    9.2 MB
+Windows 11, i7-11850H
+  100000 goroutines parked   StackInuse= 781.5 MB   8.00 KB each
+  after they exit + GC       StackInuse=   9.2 MB
+Linux 6.8, Ryzen 7 5800U
+  100000 goroutines parked   StackInuse= 196.3 MB   2.01 KB each
+  after they exit + GC       StackInuse=   4.4 MB
 ```
 
-**8 KiB each, not 2** — because these goroutines *ran* before parking, and running grew their stacks past the initial 2 KiB (the closure, the `defer`, the channel receive). 100,000 goroutines is **781 MB of stack**, and that memory appears in `StackInuse`, not `HeapAlloc` — so a service with many goroutines shows the cost in a runtime metric most dashboards do not plot, and its heap profile (Chapter 11) will not show it at all. That is the reconciliation with Module 02's virtual-memory chapter: goroutine stacks are part of the process's RSS but not part of the Go heap.
+**The same program, the same Go version, four times the stack.** Neither goroutine grew: a closure, a `defer` and a channel receive fit into the first 2 KiB. What you see is the starting size of each system. (An earlier version of this chapter had only the Windows number and explained it as growth. The second machine disproved that, which is a good reason to repeat a measurement somewhere else before you explain it.)
 
-Note also the last line: after all 100,000 exited and a GC ran, `StackInuse` settled at 9.2 MB rather than 0.2 — the runtime keeps freed stacks in per-P and global pools for reuse rather than returning them immediately.
+A goroutine that does more than park *does* grow, in powers of two. The [checkpoint of Module 05](../05-go-concurrency/15-checkpoint.md) has a measured case: goroutines waiting inside `database/sql` for a connection hold 4 KiB each on Linux. And the stack isn't the whole cost: on Linux the same 100,000 goroutines also added about 60 MB of *heap*, some 0.6 KB each, for the runtime's record of the goroutine, its closure, and its place in the channel's queue. For planning, count **about 3 KB per parked goroutine on Linux, plus whatever its call chain needs, plus whatever it holds**.
 
-And creation itself: **~900 ns** for a create-park-finish cycle in isolation (`BenchmarkGoroutineCreate`), rising to ~5 µs each when creating 100,000 at once under scheduler contention. Cheap — three orders of magnitude cheaper than a thread (Module 02's Chapter 1) — but not free, and "just spawn a goroutine per item" over millions of items is a real cost.
+The stack memory appears in `StackInuse`, not `HeapAlloc` — so a service with many goroutines shows the cost in a runtime metric most dashboards do not plot, and its heap profile (Chapter 11) will not show it at all. That is the reconciliation with Module 02's virtual-memory chapter: goroutine stacks are part of the process's RSS but not part of the Go heap.
+
+Note also the lines after the exit: `StackInuse` settles at 4 to 9 MB rather than at zero — the runtime keeps freed stacks in per-P and global pools for reuse rather than returning them immediately.
+
+And creation itself: **~900 ns** for a create-park-finish cycle in isolation on the laptop and ~380 ns on the Linux machine (`BenchmarkGoroutineCreate`), rising to 3–5 µs each when creating 100,000 at once under scheduler contention. For comparison, creating and joining an operating-system thread from C took 59 µs on that Linux machine, about 150 times as long. Cheap, but not free, and "just spawn a goroutine per item" over millions of items is a real cost.
 
 ## Reducing allocations, in order of leverage
 
@@ -129,7 +138,7 @@ And the anti-pattern, because it is common: **passing pointers "to avoid copying
 
 ## Experiment
 
-The claim under test: *taking an address does not mean the heap; "does not escape" does not mean stack; stack growth costs 5.8×; a goroutine costs 8 KB in practice.*
+The claim under test: *taking an address does not mean the heap; "does not escape" does not mean stack; growing a stack costs a fraction of a millisecond; a parked goroutine costs its system's starting size.*
 
 ```bash
 cd projects/labs
@@ -144,7 +153,7 @@ Predict, then look:
 1. Write ten small functions and predict each one's escape behaviour before running `-m`. Score yourself. The ones you get wrong are the rules worth re-reading.
 2. Change `Sum(p *Point)` to store `p` in a package-level variable. Re-run `-m` — what changed, and did the *caller's* allocation count change too?
 3. In `stacks`, change `recurse`'s frame padding from `[64]byte` to `[8]byte` and re-run `StackGrowthRepeated`. Does the growth cost fall? Why?
-4. Run `TestGoroutineCost` with the goroutine body changed to a bare `<-stop` (no closure variables, no defer). Does the per-goroutine stack drop toward 2 KiB?
+4. In `TestGoroutineCost`, let each goroutine call `recurse(100)`, and then `recurse(1000)`, before it parks. Predict the stack per goroutine for both. It stays high after the call has returned; why, and what brings it down again?
 
 ## Exercises
 
@@ -157,7 +166,7 @@ Predict, then look:
 
 - **"Taking a pointer allocates."** Only if the pointer outlives the frame. Measured: `&Point{}` used locally allocates nothing.
 - **"`-m` saying 'does not escape' means stack."** It means it does not outlive the frame; a size not known at compile time still goes to the heap. Measured: `make([]byte, n)` with a variable `n` allocates 64 B while `-m` says "does not escape".
-- **"Goroutines cost 2 KB."** 2 KiB is the *initial* stack; goroutines that run grow. Measured at 8 KiB each for 100,000 realistic goroutines — 781 MB.
+- **"Goroutines cost 2 KB."** That is the *initial* stack on Linux; on Windows it is 8 KiB, and a deep call chain grows it anywhere. Add about 0.6 KB of heap for the runtime's own records, and everything the goroutine holds.
 - **"Goroutine stacks show up in the heap profile."** They are in `StackInuse`, not `HeapAlloc`; a heap profile will not show them.
 - **"Passing pointers is faster than copying."** For small structs it is usually slower: it forces a heap allocation, adds GC work, and adds an indirection.
 
@@ -167,18 +176,18 @@ Escape analysis is a favourite because it separates people who have measured fro
 
 ## Solution to the prediction
 
-(a) **Stack** — used locally. (b) **Stack** — taking the address does not force the heap; the pointer dies with the frame (measured: 0 allocs). (c) **Heap** — the pointer outlives the frame (`moved to heap: p`, 1 alloc). (d) **Stack** — constant size, local use (0 allocs). (e) **Heap** — escape analysis says "does not escape", but the size is not known at compile time, so it is heap-allocated anyway (measured: 64 B/op). 100,000 goroutines parked on a channel: **~781 MB**, about 8 KiB each — not 200 MB — because goroutines that have run have grown past the 2 KiB initial stack, and the memory appears in `StackInuse`, not the heap.
+(a) **Stack** — used locally. (b) **Stack** — taking the address does not force the heap; the pointer dies with the frame (measured: 0 allocs). (c) **Heap** — the pointer outlives the frame (`moved to heap: p`, 1 alloc). (d) **Stack** — constant size, local use (0 allocs). (e) **Heap** — escape analysis says "does not escape", but the size is not known at compile time, so it is heap-allocated anyway (measured: 64 B/op). 100,000 goroutines parked on a channel: **about 196 MB of stack on Linux** (2 KiB each) and **781 MB on Windows** (8 KiB each), because the starting size differs. That memory appears in `StackInuse`; the heap holds about 60 MB more for the goroutines' records.
 
 ## Summary
 
 - The compiler puts a value on the stack unless it can escape the frame; `&` does not force the heap, `new` does not, and the type does not — only lifetime does.
 - "Does not escape" and "stack-allocated" are different: a size unknown at compile time goes to the heap regardless (measured 0 B/op with a constant, 64 B/op with a variable — and the constant-argument benchmark was measuring a different program).
-- Stacks start at 2 KiB, grow by doubling and *copying* (adjusting pointers), and shrink during GC; paying growth in a fresh goroutine cost 5.8× the same work on a grown stack.
-- 100,000 realistic goroutines cost ~8 KiB each — 781 MB of `StackInuse`, invisible to heap profiles; creation is ~900 ns in isolation.
+- Stacks start at 2 KiB (8 KiB on Windows), grow by doubling and *copying* (adjusting pointers), and shrink during GC; growing one to 1 MiB in a fresh goroutine cost 0.4–0.6 ms.
+- 100,000 parked goroutines cost 196 MB of `StackInuse` on Linux and 781 MB on Windows, invisible to heap profiles, plus ~0.6 KB of heap each; creation is 0.4–0.9 µs in isolation.
 - Highest-leverage allocation fixes: pre-size, return values not pointers for small structs, keep `any`/`fmt` out of hot paths, reuse buffers, reduce pointer density — and do not pass pointers to "avoid copying" small structs.
 
 ## Further reading
 
 - [Go escape analysis flags and the compiler's `escape.go`](https://github.com/golang/go/blob/go1.26.6/src/cmd/compile/internal/escape/escape.go) — the Go source (source). `-m -m` output plus the analysis code; the rules in this chapter are its behaviour, and reading the source is how you settle an argument about a specific case.
-- [Contiguous stacks design document](https://go.dev/s/contigstacks) — Go design docs (docs, 2013). Why Go moved from segmented ("hot split") stacks to copying ones, and what pointer adjustment requires; the reasoning behind the 5.8× measurement.
+- [Contiguous stacks design document](https://go.dev/s/contigstacks) — Go design docs (docs, 2013). Why Go moved from segmented ("hot split") stacks to copying ones, and what pointer adjustment requires; the reasoning behind the growth measurement.
 - [A Guide to the Go Garbage Collector](https://go.dev/doc/gc-guide) — go.dev/doc/gc-guide (docs). The section on allocation and the heap goal connects this chapter's allocation rate to Chapter 4's GC frequency directly.

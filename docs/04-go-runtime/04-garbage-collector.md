@@ -5,7 +5,7 @@ description: Tri-colour concurrent marking, write barriers, and the pacer — wh
 
 # The garbage collector
 
-A service spends 35% of its CPU in the garbage collector and the team's first move is to raise `GOGC`, which works until the container is OOM-killed. Another service has a stable 200 MB live heap and runs 130 garbage collections per second; the team hunts for a memory leak that does not exist. A third sets `GOMEMLIMIT` to its container limit to "prevent OOM kills" and the service becomes 40% slower under load with no kills and no explanation.
+A service spends 35% of its CPU in the garbage collector and the team's first move is to raise `GOGC`, which works until the container is OOM-killed. Another service has a stable 5 MB live heap and runs 130 garbage collections per second; the team hunts for a memory leak that does not exist. A third sets `GOMEMLIMIT` to its container limit to "prevent OOM kills" and the service becomes 40% slower under load with no kills and no explanation.
 
 Module 02's Chapter 2 measured the GC from outside — what the kernel sees, why RSS is roughly twice the live heap at `GOGC=100`. This chapter is the inside: how the collector works, what the pacer is actually solving for, and the distinction that resolves all three stories — **GC frequency is driven by allocation *rate*, not by live heap size**, and the two knobs trade different things.
 
@@ -33,17 +33,19 @@ GC cycles:        641  (128.2 per second)
 pause total:      57.286ms  (mean 89µs per cycle)
 ```
 
-**89 µs mean pause.** Go's GC has not had multi-millisecond stop-the-world pauses since 1.8; if your latency problem is attributed to "GC pauses", measure before believing it — the more likely mechanisms are *assist* (below), scheduler latency (Chapter 5), or simply allocation cost.
+**89 µs per cycle, for both pauses together.** Go's GC has not had multi-millisecond stop-the-world pauses since 1.8; if your latency problem is attributed to "GC pauses", measure before believing it — the more likely mechanisms are *assist* (below), scheduler latency (Chapter 5), or simply allocation cost.
 
 ## The pacer: what triggers a cycle
 
-A collection starts when the heap reaches a **goal**. With `GOGC=100` (the default), the goal is set so the heap grows to **twice the live heap** measured at the end of the previous cycle: `goal = live × (1 + GOGC/100)`. `GOGC=400` means five times; `GOGC=50` means one and a half.
+A collection starts when the heap reaches a **goal**. With `GOGC=100` (the default), the goal is set so the heap grows to **twice the live heap** measured at the end of the previous cycle: `goal = live × (1 + GOGC/100)`. `GOGC=400` means five times; `GOGC=50` means one and a half. Since Go 1.18 the formula also counts the other things a cycle has to scan, goroutine stacks and global variables: `goal = live + (live + stacks + globals) × GOGC/100`. With 100 MiB of live heap the difference is nothing. With a 10 MiB heap and 100,000 goroutines holding 400 MiB of stacks it's everything: the goal is 420 MiB, not 20.
 
 Confirmed in the trace — 100 MiB live, `GOGC=100`:
 
 ```
 heap: live≈133 MiB  goal=205 MiB
 ```
+
+(`live` reads 133 and not 100 because it's what the last cycle *marked*, and that includes everything allocated while marking was running. The goal was set one cycle earlier, from about 102 MiB.)
 
 Now the consequence that resolves the second opening story. The *goal* depends on live heap. But **how often you reach the goal depends on how fast you allocate.** With a fixed 100 MiB live heap and a fixed goal of ~200 MiB, the program must allocate ~100 MiB of garbage to trigger each cycle — so the cycles per second is (allocation rate) ÷ (goal − live). Measured, same 100 MiB live heap, three allocation rates:
 
@@ -68,9 +70,9 @@ Measured across settings, same workload (100 MiB live, steady garbage), and the 
 
 **`GOGC` trades memory for CPU.** Raising it to 400 cut collections 4.4× (129 → 29/s) and GC CPU 3× — for roughly double the memory (380 → 746 MiB). That is the correct knob when you have memory to spare and the GC is costing CPU, and it is the answer to the first opening story *only if* the container has the headroom — which it did not, hence the OOM kill.
 
-**`GOMEMLIMIT` trades CPU for memory.** It is a *soft limit on the runtime's total memory*: as the heap approaches it, the pacer sets goals more aggressively, collecting more often to stay under. At 150 MiB against a 100 MiB live heap it held `Sys` to 228 MiB — the smallest footprint in the table — by running **309 collections a second** and spending nearly twice the GC CPU. That is the third opening story exactly: the limit was doing its job, and its job costs CPU.
+**`GOMEMLIMIT` trades CPU for memory.** It is a *soft limit on the runtime's total memory*: as the heap approaches it, the pacer sets goals more aggressively, collecting more often to stay under. At 150 MiB against a 100 MiB live heap it kept `Sys` at 228 MiB — the smallest footprint in the table — by running **309 collections a second** and spending nearly twice the GC CPU. That is the third opening story exactly: the limit was doing its job, and its job costs CPU. (228 is more than 150, and still the limit wasn't broken. `Sys` counts every byte the runtime ever took from the OS, including memory it has given back; the limit applies to what it still holds, `Sys − HeapReleased`.)
 
-Set too close to the live heap, this becomes a **death spiral**: the collector runs continuously and never recovers space, because there is no garbage to collect — only live data. Go protects against total collapse with a **GC CPU limiter** that caps the collector at roughly 50% of CPU (**[Implementation detail]**), so the program keeps running at half speed rather than stopping — which is a different and sometimes worse outage than the OOM kill it prevented.
+Set too close to the live heap, this becomes a **death spiral**: the collector runs continuously and never recovers space, because there is no garbage to collect — only live data. Go protects against total collapse with a **GC CPU limiter** that caps the collector at roughly 50% of CPU (**[Implementation detail]**), so the program keeps running at half speed rather than stopping. The price is that the limit is *soft*: once the CPU limiter is active, the heap may grow past `GOMEMLIMIT`, and the OOM kill you wanted to prevent can still happen, after a long stretch at half speed. That can be the worse outage of the two.
 
 The operational guidance, which Module 02 stated from outside and this chapter can now justify:
 
@@ -85,7 +87,8 @@ One caveat the measurements make visible: all the GC CPU fractions above are low
 `GODEBUG=gctrace=1` prints one line per cycle, and being able to read it is the fastest GC diagnosis there is:
 
 ```
-gc 235 @2.021s 0%: 0+2.2+0 ms clock, 0+0/0/0+0 ms cpu, 200->225->125 MB, 204 MB goal, 0 MB stacks, 0 MB globals, 16 P
+gc 235 @2.021s 0%: 0+2.2+0 ms clock, 0+0/0/0+0 ms cpu,
+    200->225->125 MB, 204 MB goal, 0 MB stacks, 0 MB globals, 16 P
 ```
 
 Field by field:
@@ -107,9 +110,11 @@ In the trace above, the cycle started at 200 MB, the heap reached 225 MB while m
 
 ## Assist: when your goroutines do the GC's work
 
-The one mechanism that turns GC pressure into *latency* rather than throughput cost. If a program allocates faster than the background collector can mark, the runtime makes the *allocating goroutine* do proportional marking work before its allocation is granted — **mark assist**. Your request handler stops handling and marks the heap for a while.
+The first mechanism that turns GC pressure into *latency* rather than throughput cost. If a program allocates faster than the background collector can mark, the runtime makes the *allocating goroutine* do proportional marking work before its allocation is granted — **mark assist**. Your request handler stops handling and marks the heap for a while.
 
 This is why a service with a high allocation rate sees p99 latency spikes that do not correspond to the (89 µs) pauses: the time is assist, charged to whichever goroutine happened to allocate. It appears in the `gctrace` CPU field as the first number in the `0/0/0` group, in the execution trace (Chapter 5) as `MARK ASSIST` spans on your goroutines, and in a CPU profile as `runtime.gcAssistAlloc`. The fix is always the same: allocate less (Chapter 3), or give the collector more headroom (`GOGC`) so it is not perpetually behind.
+
+The second mechanism is plainer and gets less attention. While a cycle marks, a quarter of the Ps belong to the collector. Marking 100 MiB of byte slices takes 2 ms and nobody notices; marking 600 MiB of small linked objects takes several hundred. If the service needs more than three quarters of its CPU in that time, requests queue for the whole phase and the queue drains only after it. So the p99 depends on three things: how long one mark phase is (live heap and pointer density), how much spare CPU there is, and how often it happens (allocation rate). Raising `GOGC` changes only the third. You'll work through a measured case in this module's [checkpoint](12-checkpoint.md).
 
 ## When the GC is actually your problem
 
@@ -118,7 +123,7 @@ Given all of the above, a short decision procedure — because "it's the GC" is 
 1. **Is GC CPU actually high?** Read `/cpu/classes/gc/total:cpu-seconds` or `gctrace`'s cumulative percentage. Under ~5% it is not your problem; above ~20% it certainly is.
 2. **Frequent cycles with a flat live heap** → allocation rate. Fix with Chapter 3's list; a heap *profile* (`-alloc_objects`, Chapter 11) names the call site.
 3. **Live heap growing cycle over cycle** → a real leak (or a cache without a bound). Use `-inuse_objects` to find what is retained.
-4. **Latency spikes rather than throughput loss** → assist, or scheduler latency (Chapter 5). The execution trace distinguishes them.
+4. **Latency spikes rather than throughput loss** → assist, a long mark phase without spare CPU, or scheduler latency (Chapter 5). The execution trace distinguishes them.
 5. **Big live heap, high scan cost** → pointer density. A `[]Item` of 10 million items is one object to scan; a `[]*Item` is 10 million. Chapter 2's point, and the reason large caches sometimes restructure to index-based storage.
 
 ## Experiment
@@ -145,7 +150,7 @@ Predict, then look:
 
 ## Exercises
 
-1. **Debugging.** A service does 200 GC cycles per second with a live heap that has been flat at 300 MB for a week. Is this a leak? Name the metric that settles it, the likely cause, and three fixes in order of leverage.
+1. **Debugging.** A service does 200 GC cycles per second with a live heap that has been flat at 5 MB for a week. Is this a leak? Name the metric that settles it, the likely cause, and three fixes in order of leverage.
 2. **Estimation.** A service has a 2 GB live heap, `GOGC=100`, and a 6 GB container limit. Compute the heap goal and the expected peak. Choose `GOMEMLIMIT` and justify it. What would you alert on to catch the limit being too tight?
 3. **Reasoning.** Explain why raising `GOGC` reduces GC CPU but does not reduce the *cost per cycle*, and why a program with a very high allocation rate and a tiny live heap can still be GC-bound.
 4. **Reading.** In `runtime/mgcpacer.go`, find where the heap goal is computed from `GOGC` and the live heap, and where `GOMEMLIMIT` enters. Write a paragraph on what the pacer is solving for.
@@ -153,7 +158,7 @@ Predict, then look:
 ## Common misconceptions
 
 - **"Frequent GCs mean a memory leak."** They mean a high allocation rate. A leak shows as the *live* heap growing cycle over cycle.
-- **"GC pauses cause our latency spikes."** Pauses are ~89 µs (measured). Latency spikes from GC are usually *assist* — your goroutine doing mark work — or scheduler latency.
+- **"GC pauses cause our latency spikes."** Both pauses of a cycle together took ~89 µs (measured). Latency spikes from GC are usually *assist* — your goroutine doing mark work — or requests queueing for a P while the collector uses a quarter of them.
 - **"Raise `GOGC` to fix GC CPU."** It works, and it costs memory proportionally — which is an OOM kill if the container cannot afford it.
 - **"`GOMEMLIMIT` prevents OOM kills for free."** It prevents them by spending CPU; set too tight it makes the service GC-bound at up to ~50% of CPU.
 - **"GC cost measured on my laptop transfers to production."** GC CPU is a share of available CPU; the same workload cost 0.4% at `GOMAXPROCS=16` and 0.8% at 2.
@@ -168,10 +173,10 @@ GC questions separate the folklore from the measured: "how does Go's GC work?" (
 
 ## Summary
 
-- Concurrent tri-colour mark-and-sweep, non-moving, non-generational; write barriers maintain the invariant during marking; two short stop-the-world pauses per cycle, measured at 89 µs mean.
+- Concurrent tri-colour mark-and-sweep, non-moving, non-generational; write barriers maintain the invariant during marking; two short stop-the-world pauses per cycle, 89 µs together on average here.
 - A cycle triggers when the heap reaches `goal = live × (1 + GOGC/100)`; therefore **allocation rate determines frequency** (measured 71.8 → 152.3 cycles/s across rates at a constant live heap) while **live heap determines footprint**.
 - `GOGC` trades memory for CPU (400 → 4.4× fewer cycles for ~2× memory); `GOMEMLIMIT` trades CPU for memory (150 MiB → smallest footprint, 309 cycles/s, 2.3% GC CPU) and is capped by a ~50% GC CPU limiter rather than being allowed to spiral.
-- Read `gctrace`: cumulative GC%, the `start->end->live` triple (live is the leak signal), the goal, and the assist figure; assist — your goroutines doing mark work — is the usual cause of GC-attributed latency spikes.
+- Read `gctrace`: cumulative GC%, the `start->end->live` triple (live is the leak signal), the goal, and the assist figure; assist — your goroutines doing mark work — is a usual cause of GC-attributed latency spikes; a long mark phase without spare CPU is the other.
 - GC cost is a share of available CPU: the same workload cost 0.4% at `GOMAXPROCS=16` and 0.8% at 2. Measure where it runs.
 
 ## Further reading

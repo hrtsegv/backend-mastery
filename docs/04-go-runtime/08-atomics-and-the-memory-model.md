@@ -32,12 +32,12 @@ So: a racy read of a word-sized value in Go yields *some* value that was really 
 Now the part people skip. **This is not permission to race.** Three things remain true:
 
 1. Anything larger than a machine word can **tear**. A `struct`, a slice header (24 bytes, Chapter 2), an interface value (16 bytes), a `string` header (16 bytes) — none of these are written atomically. A racy read of a slice header can produce a pointer from one write and a length from another, and then you are indexing memory you do not own.
-2. The compiler is still allowed to reorder, fold, and cache non-atomic accesses across a racy region, because it may assume there is no race.
+2. The compiler is still allowed to reorder, fold, and cache ordinary reads and writes, as long as the goroutine itself can't tell the difference. It doesn't have to think of what other goroutines see. (Go does forbid it some tricks that C compilers use, such as inventing a write that the program doesn't have.)
 3. "Observe some written value" says nothing about **which** one, or **when**. The next section is what happens when that bites.
 
 ## Lost updates: the race that always reproduces
 
-`x++` is three operations: load, add, store. Two goroutines interleaving them lose one of the increments. Measured, from `projects/labs/04-go-runtime/memlab` (8 goroutines × 200,000 increments on 16 cores):
+`x++` is three operations: load, add, store. Two goroutines interleaving them lose one of the increments. Measured, from `projects/labs/04-go-runtime/memlab` (8 goroutines × 200,000 increments):
 
 ```
 want            1600000
@@ -74,7 +74,7 @@ JEQ   <back to the CMPB>
 
 The compiler kept the load. So the folklore demo fails, and a reader who stops here concludes the race is benign. That conclusion is wrong, and understanding why is the point of the chapter:
 
-- Keeping the load is an **[Implementation detail]** of this compiler on this architecture. Nothing in the specification requires it, and the optimizer's ability to hoist improves over releases.
+- Keeping the load is an **[Implementation detail]** of this compiler on this architecture. Nothing in the specification requires it. The memory model has nearly this program as an example and says about its loop: *"there is no guarantee that the write to `done` will ever be observed by `main`, since there are no synchronization events between the two threads. The loop in `main` is not guaranteed to finish."*
 - On amd64 the hardware is strongly ordered (TSO), so the *other* writes around the flag are visible in program order anyway. On arm64 they are not. The same code on Graviton or Apple silicon can observe `stop == true` while the data the writer prepared beforehand is still invisible. This is the "worked for six months, then failed on a new instance type" story, and it is not hypothetical.
 - The test suite cannot find it. `TestRacyFlagRead` in the lab produces the correct answer every time on amd64.
 
@@ -138,7 +138,7 @@ The specification is unambiguous:
 
 > All the atomic operations executed in a program behave as though executed in some sequentially consistent order. The preceding definition has the same semantics as C++'s sequentially consistent atomics and Java's `volatile` variables.
 
-This is a significant language design decision and worth classifying properly: it is a **trade-off**, chosen deliberately. C, C++, and Rust let you request `relaxed`, `acquire`, `release`, or `seq_cst` ordering per operation; Go gives you only the strongest. You lose some performance on weakly-ordered hardware (arm64 must emit stronger barriers than an acquire-load would need). You gain that **every** `atomic` operation in Go is a full barrier, so the publication pattern below is correct without any annotation, and so the class of bug where someone picks `relaxed` because it benchmarked faster cannot exist.
+This is a significant language design decision and worth classifying properly: it is a **trade-off**, chosen deliberately. C, C++, and Rust let you request `relaxed`, `acquire`, `release`, or `seq_cst` ordering per operation; Go gives you only the strongest. You lose some performance on weakly-ordered hardware (arm64 must emit stronger barriers than an acquire-load would need). You gain that **every** `atomic` operation in Go publishes what was written before it and takes part in one global order, so the publication pattern below is correct without any annotation, and so the class of bug where someone picks `relaxed` because it benchmarked faster cannot exist.
 
 The practical consequence: `atomic.Pointer[T].Store(p)` publishes everything the writer wrote to `*p` beforehand. A reader that observes the new pointer is guaranteed to observe those writes. That single property is the foundation of every lock-free read-mostly structure in Go.
 
@@ -157,18 +157,19 @@ func (s *Server) SetConfig(c *Config) { s.cfg.Store(c) }
 
 The rule that makes it correct: **replace the whole value, never mutate the pointed-to one.** The moment anything writes `s.Config().Retries = 5`, the race is back, and now it is a race the detector will find but reviewers will not.
 
-Measured (`memlab`, 16 cores, `RunParallel`, `-benchtime 3s -count 10`):
+Measured (`memlab`, Ryzen 7 5800U with 8 cores and 16 threads, Linux, Go 1.26.6, on battery, `RunParallel`, median of 5):
 
 ```
-ConfigAtomicPointer-16    2.288n ± 4%
-ConfigLocalCopy-16        2.201n ± 1%     // no sharing at all — the ceiling
-ConfigRWMutex-16          41.62n ± 8%
-ConfigMutex-16            59.80n ± 2%
+ConfigAtomicPointer-16     0.14 ns
+ConfigLocalCopy-16         0.13 ns     // no sharing at all — the ceiling
+ConfigRWMutex-16             48 ns
+ConfigMutex-16               72 ns
+ConfigSharedSink-16         6.7 ns     // a broken benchmark, see below
 ```
 
-The atomic-pointer read is **statistically indistinguishable from not sharing the data at all** (2.29 ns vs 2.20 ns), and **18× faster than `RWMutex`, 26× faster than `Mutex`**. The reason is Chapter 2's cache coherence read in the positive direction: a cache line that every core only *reads* stays in the Shared state on all of them and never bounces. Reading shared data is free; *writing* it is what costs — and `RLock` writes (Chapter 7).
+These are nanoseconds for all 16 goroutines together, so 0.14 means about 2 ns per read on each of them. The atomic-pointer read costs **almost the same as not sharing the data at all**, and it's about **340× faster than `RWMutex` and 500× faster than `Mutex`** under this load. The reason is Chapter 2's cache coherence read in the positive direction: a cache line that every core only *reads* stays in the Shared state on all of them and never bounces. Reading shared data is free; *writing* it is what costs — and `RLock` writes (Chapter 7).
 
-One honest caveat about the measurement itself: an earlier run of `ConfigAtomicPointer` at `-benchtime 2s -count 6` reported 3.3 ns ± 60%. The conclusion was the same, but the number was not trustworthy. At single-digit nanoseconds, run longer and more often before quoting a figure — Chapter 11.
+One honest caveat about the measurement itself: the first version of this lab reported 2.29 ns for the atomic pointer and 2.20 ns for the local copy, and this chapter said "18 to 26× faster than a lock". Both numbers were wrong in the same way. Each goroutine assigned what it had read to one package-level variable, so that the compiler couldn't remove the read. Now all 16 goroutines *wrote* to one cache line in every iteration, and the benchmark measured that write. `ConfigSharedSink` keeps the mistake: the same load, 50 times the cost. It is this chapter's lesson inside its own benchmark: reading shared data is free, writing it is not. Chapter 11 has it in the list.
 
 ## What breaks this design
 
@@ -196,7 +197,7 @@ Predict, then measure:
 
 1. In the `lost` case, reduce the goroutine count from 8 to 2. Does the lost fraction fall proportionally, or faster? Explain using cache-line transfer time versus the load-add-store window.
 2. Replace `atomic.Pointer[Config]` in the `config` case with a plain `*Config`. Does the program behave differently on this machine? Does `-race` agree? What does the gap between those two answers tell you?
-3. Add a `ConfigAtomicValue` benchmark using `atomic.Value` instead of `atomic.Pointer[Config]` and compare. Why might the typed version be faster?
+3. Add a `ConfigAtomicValue` benchmark using `atomic.Value` instead of `atomic.Pointer[Config]` and compare. Why might the typed version be faster? (Sum into a local variable, as the others do.)
 4. Write a benchmark where 15 goroutines read an `atomic.Int64` and one writes it in a loop. Compare with 16 readers and no writer. This is the difference between a Shared cache line and one being invalidated — predict the factor first.
 
 ## Exercises
@@ -221,7 +222,7 @@ Predict, then measure:
 - **"Racy programs in Go are undefined behaviour."** Not in the C++ sense. Word-sized reads observe a real written value and out-of-thin-air values are disallowed — *but* the implementation is also permitted to report the race and terminate, and anything wider than a word can tear.
 - **"`-race` in production would be safer."** 8–27× on synchronization-heavy code, plus several times the memory. It is a test, canary, and load-test tool.
 - **"`-race` proves my code is race-free."** It proves the paths you executed are race-free. No false positives, plenty of false negatives.
-- **"Atomics are faster than mutexes."** An *uncontended* mutex is ~20 ns and an atomic is ~11 ns — the same order. Atomics win when they let you avoid blocking entirely, as in the pointer swap above (18–26×), not because the instruction is cheap.
+- **"Atomics are faster than mutexes."** An *uncontended* mutex is ~20 ns and an atomic is ~11 ns — the same order. Atomics win when readers don't write to shared memory at all, as in the pointer swap above (hundreds of times under load), not because the instruction is cheap.
 - **"I should use relaxed atomics for speed."** Go does not have them. Every `sync/atomic` operation is sequentially consistent, by design.
 - **"`atomic.Pointer` makes the pointed-to value safe."** It makes the *pointer* safe. Mutating the pointed-to value reintroduces the race immediately.
 
@@ -240,7 +241,7 @@ Eight goroutines × 200,000 plain increments returned **631,324 of 1,600,000 —
 - `-race` has no false positives and many false negatives, and costs 8–27× CPU on synchronization-heavy code: CI, load tests, and canaries — never production.
 - Happens-before edges come from mutexes, channel operations (including the k/k+C buffered rule and `close`), `Once`, `WaitGroup`, and atomics. Everything else is a race.
 - Go's atomics are sequentially consistent by specification — no relaxed/acquire/release choice, deliberately.
-- `atomic.Pointer[T]` swap is the read-mostly pattern: measured 2.29 ns, indistinguishable from unshared data and 18–26× faster than `RWMutex`/`Mutex` — valid only if you replace the whole value instead of mutating it.
+- `atomic.Pointer[T]` swap is the read-mostly pattern: measured within a tenth of unshared data and hundreds of times faster than `RWMutex`/`Mutex` with 16 readers — valid only if you replace the whole value instead of mutating it.
 
 ## Further reading
 

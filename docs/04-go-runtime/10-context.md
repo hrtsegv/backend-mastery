@@ -46,7 +46,7 @@ Four things worth taking away:
 - **`WithTimeout` is 3× `WithCancel`** — a `time.Timer` has to be created, registered in a per-P timer heap (Chapter 5), and removed on cancel. This is the one to notice: a middleware chain that adds a timeout at four layers pays this four times per request.
 - **`WithValue` is cheap** — one 48-byte node. The cost is not in creating it.
 
-At one request per context these numbers are noise against a 2 ms handler. They stop being noise when a context is derived per *item* rather than per request — a per-message `WithTimeout` in a consumer loop at 50,000 messages per second is 75 ms of CPU per second, 4% of a core, plus 13 MB/s of allocation feeding the GC (Chapter 4).
+At one request per context these numbers are noise against a 2 ms handler. They stop being noise when a context is derived per *item* rather than per request — a per-message `WithTimeout` in a consumer loop at 50,000 messages per second is 75 ms of CPU per second, 7.5% of a core, plus 13 MB/s of allocation feeding the GC (Chapter 4).
 
 ## `Value` is a linked list, and you walk it
 
@@ -60,7 +60,7 @@ ValueDepth50-16        708.8n ± 10%
 ValueMissDepth20-16    341.4n ±  2%
 ```
 
-Cleanly linear at **~14 ns per level**, and zero allocations. A *miss* is worse than the deepest hit, because it walks the entire chain and finds nothing — 341 ns against 281 ns at depth 20.
+Cleanly linear at **~14 ns per level**, and zero allocations. A *miss* is the worst case: it walks the entire chain and then through the root as well — 341 ns against 281 ns for the deepest hit at depth 20.
 
 Practical consequences, in order of how often they bite:
 
@@ -90,13 +90,14 @@ This is the result that changes designs.
 `cancelCtx.cancel` takes the mutex, closes its own `done` channel, and then **walks its `children` map calling `cancel` on each child, synchronously**, before returning. Nothing in the documentation promises this — **[Implementation detail]** — but it has been true for every release of the package, and the numbers below are what it costs. Measured — cancelling a root with N derived contexts, each with a goroutine waiting on `Done()`:
 
 ```
-    100 derived contexts: cancel() returned in         0s, all observed in         0s
-   1000 derived contexts: cancel() returned in      380µs, all observed in      380µs   (379ns each)
-  10000 derived contexts: cancel() returned in   11.196ms, all observed in   11.196ms   (1.119µs each)
- 100000 derived contexts: cancel() returned in  169.295ms, all observed in  169.295ms   (1.692µs each)
+contexts   cancel() returned in   all observed in   per context
+     100              0s                  0s
+    1000            380µs               380µs           379ns
+   10000         11.196ms            11.196ms         1.119µs
+  100000        169.295ms           169.295ms         1.692µs
 ```
 
-Read the first column again: **`cancel()` itself does not return for 169 ms** at 100,000 children. It is not "signal and let them find out" — the calling goroutine does all the work. And the per-child cost *rises* with N (379 ns → 1.69 µs) as the map walk and the channel closes spill out of cache.
+Read the second column again: **`cancel()` itself does not return for 169 ms** at 100,000 children. It is not "signal and let them find out" — the calling goroutine does all the work. And the per-child cost *rises* with N (379 ns → 1.69 µs). The likely reason is memory: 100,000 contexts, channels and waiting goroutines don't fit into the caches any more. A cache-miss profile would show it; I haven't taken one.
 
 Where this bites in production:
 
@@ -104,13 +105,13 @@ Where this bites in production:
 - A worker pool deriving a child context per job from one root and **never calling the child's `cancel`**: the children map grows without bound. This is the classic `context` leak — `go vet`'s `lostcancel` check exists for it, and the `children` map is what leaks. (A derived context whose `cancel` *is* called removes itself from the parent, which is why `defer cancel()` is not optional even when the work finished successfully.)
 - Deeply nested derivation turns one `cancel()` into a recursive walk of the whole subtree, all on the caller's stack.
 
-The design guidance: **keep cancellation trees shallow and wide rather than deep, bound the number of children on any one context, and call `cancel` always.** If you need to cancel 100,000 things, cancel a few dozen group contexts instead of one root with 100,000 direct children.
+The design guidance: **bound the number of contexts below any one `cancel`, keep the tree shallow, and always call `cancel`.** Groups under one root don't help the one who cancels the root: the walk still visits every descendant. They help when you can cancel group by group, from several goroutines or with pauses, and because each group has a lock of its own for the derives. If 100,000 things only need to learn that the server is stopping, let them share one context: closing one channel wakes them all.
 
 ## The wrapping mistake, precisely
 
 Folklore says "wrapping `Context` in your own type makes `context` spawn goroutines". That is true of exactly one kind of wrapping, and the lab pins down which.
 
-When you derive a child, `propagateCancel` needs the nearest ancestor `*cancelCtx` so it can register in its `children` map. It finds it by asking the parent for an **internal key** via `Value()`. If that lookup succeeds, the child is registered — cheap, no goroutine. If it fails, `context` has no way to be notified, so it falls back to:
+When you derive a child, `propagateCancel` needs the nearest ancestor `*cancelCtx` so it can register in its `children` map. It finds it by asking the parent for an **internal key** via `Value()`. If that lookup succeeds, the child is registered — cheap, no goroutine. If it fails, there is one more chance: a parent with its own `AfterFunc(func()) func() bool` method is asked to call back. If it has none either, `context` has no way to be notified, so it falls back to:
 
 ```go
 goroutines.Add(1)
@@ -139,6 +140,8 @@ type myCtx struct {
     RequestID string
 }
 ```
+
+The goroutine ends when either of the two contexts is done. So in a request handler these goroutines pile up while the request runs and disappear with it; under a parent that lives as long as the process, and with a forgotten `cancel`, they stay.
 
 **Embedding `context.Context` is fine.** What breaks is implementing `Value` yourself and returning `nil` for keys you do not recognize instead of delegating to the parent. If you write a `Value` method, its last line must be `return c.parent.Value(key)`.
 
@@ -181,14 +184,14 @@ go test -run 'TestPropagate|TestCustomContext' -v ./04-go-runtime/ctxlab/
 Predict, then measure:
 
 1. Add `ValueDepth100`. Is the per-level cost still ~14 ns, or does it get worse? If it gets worse, why — what is the chain's memory layout (Chapter 2)?
-2. In `TestPropagate`, restructure 100,000 contexts as 100 groups of 1,000 (a two-level tree) instead of one root with 100,000 children. How does `cancel()` on the root change? Explain both the total and the shape.
+2. In `TestPropagate`, restructure 100,000 contexts as 100 groups of 1,000 (a two-level tree) instead of one root with 100,000 children. How does `cancel()` on the root change? Explain why the total hardly changes, and what does get better.
 3. Make `opaqueCtx.Value` delegate to its parent on the last line and re-run `TestCustomContextSpawnsGoroutines`. Confirm the goroutines disappear.
 4. Benchmark `WithTimeout` at timeouts of 1 ns, 1 ms, and 1 hour. Does the timeout *value* affect the cost of creating it? Should it?
 5. Write a benchmark for `AfterFunc` versus `go func() { <-ctx.Done(); … }()` for 10,000 contexts, comparing both time and goroutine count.
 
 ## Exercises
 
-1. **Diagnose.** A service handling 200 concurrent requests reports 9,000 goroutines. Goroutine profiles show most of them parked in `context.propagateCancel.func1`. Name the bug, the code shape that causes it, and the one-line fix.
+1. **Diagnose.** A service handling 200 concurrent requests reports 9,000 goroutines. Goroutine profiles show most of them parked in `context.(*cancelCtx).propagateCancel.func2`. Name the bug, the code shape that causes it, and the one-line fix.
 2. **Reasoning.** Explain why `ctx.Done()` allocates on first call but `context.WithCancel` does not allocate a channel, and what that implies for a context that is created and cancelled with no waiters.
 3. **Design.** A message consumer processes 50,000 messages per second and wants a 100 ms deadline per message. Using this chapter's numbers, estimate the CPU and allocation cost of `WithTimeout` per message, then propose a design that gets per-message deadlines for less.
 4. **Review.** What is wrong here, and what is the production symptom?
@@ -230,7 +233,7 @@ Predict, then measure:
 - Four implementations: `emptyCtx`, `valueCtx` (a linked-list node), `cancelCtx` (mutex + lazily created channel + children map), `timerCtx` (that plus a timer).
 - Deriving costs 129 ns (`WithValue`), 536 ns (`WithCancel`), 1.50 µs (`WithTimeout`); the `Done()` channel is another 112 bytes, paid only if someone waits.
 - `Value` is a linear walk at ~14 ns per level, and a miss is the worst case. Hoist lookups out of loops; use unexported key types; put arguments in parameters.
-- `cancel()` is synchronous and O(children): 169 ms to return with 100,000 direct children. Keep cancellation trees shallow and wide, bound the fan-out, and always `defer cancel()` — it is what removes the child from the parent's map.
+- `cancel()` is synchronous and O(children): 169 ms to return with 100,000 direct children. Bound the number of contexts below one `cancel`, and always `defer cancel()` — it is what removes the child from the parent's map.
 - Wrapping a `Context` is safe when you embed the interface; implementing `Value` without delegating to the parent costs one goroutine per derived context — measured at +1,000 for 1,000.
 - Use `WithCancelCause`/`Cause` for diagnosable cancellation, `WithoutCancel` for post-cancellation cleanup that needs the values, and `AfterFunc` instead of a goroutine that only waits.
 

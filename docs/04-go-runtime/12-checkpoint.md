@@ -8,46 +8,76 @@ description: Six incidents that test the GC pacer, escape analysis, scheduler la
 
 This checkpoint tests the module's capabilities: reading a GC trace and knowing which knob moves which number, predicting allocation from code, distinguishing scheduler latency from CPU cost, diagnosing contention from a profile and quantifying the fix, spotting an ordering bug that your test machine will never reproduce, and reasoning about `context`'s real costs.
 
-Attempt every part in `notes/04-go-runtime/checkpoint.md` before opening a solution. Budget about three hours. Every part asks for a **prediction with a magnitude**, not just a direction — "GC CPU will fall" is not an answer, "GC CPU will fall from 31% to roughly 8% because the allocation rate drops by 4×" is. Where the evidence is ambiguous, say what you would collect next and what each outcome would rule out.
+Attempt every part in `notes/04-go-runtime/checkpoint.md` before opening a solution. Budget about three hours. Every part asks for a **prediction with a magnitude**, not just a direction — "GC CPU will fall" is not an answer, "GC CPU will fall from 30% to roughly 8% because the allocation rate drops by 4×" is. Where the evidence is ambiguous, say what you would collect next and what each outcome would rule out.
 
-## Part 1 — p99 spikes every two minutes, GC CPU climbing
+## Part 1 — the live data didn't change, and p99 is eight times higher
 
 :::warning[Attempt first]
-A JSON API serves 8,000 requests/second. p50 is 4 ms and stable; p99 is 9 ms most of the time but spikes to **180 ms** roughly every two minutes. GC CPU share has risen from 8% to 31% over three months while request rate grew 40% and the live data set barely changed.
+A JSON API keeps a large index of small linked objects in memory. It runs in a container with 4 CPUs and 8 GB, with `GOMAXPROCS=4`, `GOGC=100` and no `GOMEMLIMIT`. In three months the traffic grew by 40%, and the request bodies doubled. The index is as big as before.
 
-`GODEBUG=gctrace=1`, one line from a spike:
+| | three months ago | today |
+|---|---|---|
+| requests per second | 8,000 | 11,000 |
+| JSON body | 3 KB | 6.5 KB |
+| p50 | 3.1 ms | 3.4 ms |
+| p99 | 21 ms | **160 ms** |
+| CPU in use | 37% | 80% |
+| GC share of the CPU | 8.5% | 16% |
+| allocated | 222 MB/s | 649 MB/s |
+| memory from the OS | 1.1 GB | 1.6 GB |
+
+One line of `GODEBUG=gctrace=1` from today:
 
 ```
-gc 1482 @891.204s 31%: 0.21+412+0.18 ms clock, 3.4+1840/411/0+2.9 ms cpu,
-    4021->4198->2010 MB, 4020 MB goal, 0 MB stacks, 0 MB globals, 16 P
+gc 16 @8.762s 13%: 0.10+392+0.036 ms clock, 0.43+267/392/0+0.14 ms cpu,
+    1191->1398->700 MB, 1399 MB goal, 0 MB stacks, 0 MB globals, 4 P
 ```
 
-The service runs with `GOGC=100`, no `GOMEMLIMIT`, on a 4-CPU / 8 GB container with `GOMAXPROCS=4`.
+A request decodes its body into a `map[string]any` and then waits 2 ms for the database. The team says: "The live heap didn't change and the GC takes 16%, that's normal. It must be the database."
 
-(1) Read the trace line: what is the live heap, what triggered this cycle, and what is the 1840 number? (2) Explain the two-minute periodicity and the 180 ms spikes — name the mechanism that makes a *request* slow, not just the GC. (3) The team proposes `GOGC=400`. Predict the effect on GC CPU, on RSS, and on the p99 spikes, with numbers. (4) Give the fix you would actually ship, in priority order, with the measurement that justifies each.
+(1) Read the trace line: what is the live heap, what triggered the cycle, what are 267, 392 and 0, and for how long was the program really stopped? (2) How often does a cycle run, and for which share of the time is the collector marking? Use it to explain a p99 of 160 ms next to a p50 of 3.4 ms. (3) The team proposes `GOGC=400`. Predict GC CPU, memory and p99, with numbers. (4) Four more candidates: decode into structs, 6 CPUs, both together, and an index with a tenth of the live heap. Rank them by p99, and say what you would ship first.
 :::
 
 <details>
 <summary>Solution</summary>
 
-**(1) Reading the line.** Format (Chapter 4): `4021->4198->2010 MB` is heap-at-start → heap-at-end → **live heap after the cycle: 2,010 MB**. `4020 MB goal` is the pacer's target, and it matches `2 × live` at `GOGC=100` — so the previous cycle's live heap was also ~2 GB and the trigger was simply *reaching the goal*. The clock phases are `0.21+412+0.18 ms`: two sub-millisecond stop-the-world pauses around a **412 ms concurrent mark phase**. The CPU line `3.4+1840/411/0+2.9 ms` splits mark CPU into **assist/background/idle**: **1,840 ms of mark-assist CPU** against 411 ms of dedicated background marking. Assist exceeding background marking by 4× is the diagnostic — the pacer could not keep up and started charging allocating goroutines for the shortfall.
+The evidence is real: `projects/labs/04-go-runtime/loadlab` on a Ryzen 7 5800U, Linux, Go 1.26.6, with the load generator in the same process. You can repeat every row below.
 
-**(2) The periodicity and the spikes.** Live heap ~2 GB, goal ~4 GB, so each cycle needs ~2 GB of *new* allocation to trigger. At the observed cadence that is one cycle every ~120 s, which gives an allocation rate of roughly **17 MB/s**. The two minutes is not a timer; it is `2 GB ÷ allocation rate`. **GC frequency is driven by allocation rate, not by live heap** (Chapter 4) — which is exactly why request growth raised GC CPU while the data set did not change.
+**(1) Reading the line.** `1191->1398->700 MB` is heap at start, heap at end, and **live heap: 700 MB**. The goal of 1,399 MB is twice the 700 MB that the previous cycle found, so the trigger was simply the pacer. It started at 1,191 already, so that marking would be finished about when the goal is reached. The clock group has two pauses, 0.10 and 0.036 ms, around **392 ms of concurrent marking**. The program was stopped for 0.14 ms. In the CPU group, 267 ms is **assist**, 392 ms is background marking (one P of four for the whole phase, the 25% target), and idle Ps gave nothing, because there were none.
 
-The 180 ms *request* spike is **mark assist**. A goroutine that allocates during marking is charged proportional debt and must do marking work before its allocation returns (Chapter 4). It is not a pause — the STW pauses here are 0.21 ms and 0.18 ms, three orders of magnitude too small to explain it — it is the allocating request doing the collector's work inline. That is why the spike hits the *allocation-heavy* requests specifically and why it is invisible in a CPU profile as anything but "more CPU".
+**(2) The arithmetic.** A cycle needs the heap to grow from 700 to about 1,400 MB. At 649 MB/s that takes 1.1 s, so there are 0.9 cycles per second (measured: 0.87). Of those 1.1 s, 0.39 s are marking: **about 35% of the time**.
 
-**(3) `GOGC=400` — predicted effects.** The goal becomes `live × 5` ≈ 10 GB against a live heap of 2 GB. Cycles need 8 GB of new allocation instead of 2 GB, so they run **4× less often**: GC CPU should fall from ~31% toward **~8%**, and assist pressure with it, so the spikes should largely disappear.
+What happens in that time? The requests need 80% − 16% = 64% of four CPUs, about 2.6 Ps. During marking the collector has one P, and assist takes another 267 ÷ 392 = 0.7. That leaves 2.3 Ps. **For 390 ms more work arrives than can be done**, a queue grows, and it drains only after the phase. The runtime's own metric agrees: `/sched/latencies` says that goroutines waited up to 100 ms for a P at p99. On top of that come the requests that are made to assist.
 
-And the service will be **OOM-killed**. The container has 8 GB; a 10 GB heap goal is not reachable. Worse, `GOGC` has no idea the limit exists — the pacer will happily target past it, and the kernel OOM killer arrives before the collector does (Module 02). This is the failure mode `GOMEMLIMIT` was introduced to prevent.
+Half of the requests never meet a mark phase, so p50 is fine. The worst 1% of all requests are the worst 3% of those that arrive during one.
 
-**(4) What I would ship, in order.**
+And three months ago? The same 700 MB, and a phase of about the same length. But the requests needed 1.1 Ps then, and three were free. **The collector didn't get slower. The spare CPU that used to hide it is gone.**
 
-1. **Set `GOMEMLIMIT` first**, today, regardless of anything else: about **6 GiB** on an 8 GB container — leaving headroom for stacks, the runtime's own memory, and non-Go RSS. It is a *soft* limit: the GC runs more aggressively as the total approaches it, converting an OOM kill into degraded latency, which is the trade you want. Measure: RSS ceiling, and GC CPU share as a guard against death-spiralling.
-2. **Reduce the allocation rate** — this is the actual fix, because every other change trades one resource for another while this removes the work. Take an **`alloc_space`** profile (Chapter 11: *not* `inuse_space`; the question is rate, not live size). In a JSON API the usual top entries are decoding into fresh maps and `[]any`, `[]byte`↔`string` conversions, and `...any` boxing in log calls (Chapter 9). Expected wins: decode into typed structs rather than `map[string]any`, `sync.Pool` the response buffers (Chapter 7 measured 22 ns versus 1.5 µs for a 4 KiB heap buffer), and make hot-path logging conditional. Measure: allocation bytes/second before and after, then GC cycles per minute.
-3. **Only then raise `GOGC`**, modestly — 200, with `GOMEMLIMIT` as the backstop — and re-measure. With `GOMEMLIMIT` set, `GOGC=off` plus the limit is also a legitimate configuration for a service whose live heap is stable, and it is worth benchmarking.
-4. **Add the metrics that would have caught this**: `/gc/heap/allocs:bytes` rate, `/cpu/classes/gc/total:cpu-seconds` as a share, and GC cycles per minute, from `runtime/metrics` (Chapter 11).
+**(3) `GOGC=400`.** The goal becomes 5 × 700 MB = 3.5 GB, so a cycle needs 2.8 GB of new garbage instead of 0.7: four times fewer cycles. GC CPU falls from 16% to about 4%, and memory rises to about 3.5 GB. Measured: 4.8% and 3.4 GB.
 
-**What a weak answer misses.** Blaming stop-the-world pauses (0.21 ms — read the numbers). Reaching for `GOGC` without checking the container limit. Taking an `inuse_space` profile to diagnose a rate problem. Concluding "the heap is too big" when the live heap never changed.
+The p99 doesn't move: **158 to 180 ms**. Each phase still marks 700 MB and still has too little CPU. It now comes every 4.3 seconds instead of every 1.1, but that is still 9% of the time, and p99 looks at the worst 1%. If you predicted an improvement of the p99 in proportion to the GC share, you made the mistake this part is about.
+
+**(4) Measured:**
+
+| Change | GC CPU | p99 | memory | CPU in use |
+|---|---|---|---|---|
+| nothing | 16% | 160 ms | 1.6 GB | 80% |
+| `GOGC=400` | 4.8% | 160–180 ms | 3.4 GB | 74% |
+| decode into structs | 4.2% | 100–110 ms | 1.2 GB | 74% |
+| 6 CPUs | 12.5% | 40 ms | 1.4 GB | 59% |
+| 6 CPUs and structs | 2.9% | **9.9 ms** | 1.1 GB | 54% |
+| a tenth of the live heap | 16.2% | **20 ms** | 0.17 GB | 78% |
+
+The last row is the one to remember. The GC takes the same 16% as today, there are ten times as many cycles, and the p99 is eight times lower, because one phase lasts 39 ms instead of 392. **The GC share tells you what the collector costs. The p99 follows the length of one mark phase and the CPU that is missing during it.**
+
+In which order would I ship?
+
+1. **Decode into structs.** A few lines, and it cuts the allocation from 649 to 132 MB/s. An `alloc_space` profile (Chapter 11) shows the place; `inuse_space` would show the index, which isn't the problem.
+2. **More CPU**, as a decision about headroom: a service with a big live heap must be able to live on less than three quarters of its CPUs, because it regularly has to.
+3. **Shorter mark phases**, if the p99 has to be good at high load: an index with fewer pointers (offsets into one large byte slice, slices of structs instead of linked nodes). That's the biggest change to the code, so it comes third.
+4. **`GOMEMLIMIT` of about 6 to 7 GB** as a backstop in any case. `GOGC` only after that, and only to save CPU.
+
+**What a weak answer misses.** Blaming the pauses (0.14 ms — read the numbers). Taking the GC share as the verdict on latency. Promising a better p99 from `GOGC`. "The live heap didn't change, so the heap isn't it."
 
 </details>
 
@@ -78,92 +108,143 @@ func (s *Store) Summarize(rows []Row) map[string]int {
 }
 ```
 
-`go build -gcflags='-m'` reports, among other lines:
+The reviewer points at `make([]byte, 0, 64)` in the loop: "one allocation per row, move it out." `go build -gcflags='-m'` (Go 1.26.6) says:
 
 ```
-./store.go:12:14: make([]byte, 0, 64) escapes to heap
-./store.go:17:37: r.ID escapes to heap
-./store.go:17:50: r.Name escapes to heap
+./store.go:17:16: make(map[string]int) escapes to heap
+./store.go:19:14: make([]byte, 0, 64) does not escape
+./store.go:23:17: string(buf) escapes to heap
+./store.go:24:14: ... argument does not escape
+./store.go:24:29: "id" escapes to heap
+./store.go:24:36: r.ID escapes to heap
+./store.go:24:41: "name" escapes to heap
+./store.go:24:50: r.Name escapes to heap
 ```
 
-(1) For each of the three reported escapes, say *why* it escapes. (2) One of the three is not what it appears — identify the allocation in this loop that `-m` does **not** report, and say what it costs. (3) Rewrite the function. Predict the allocation count per row before and after. (4) `s.log.Debug` is disabled in production. Does that remove its cost? Justify with a mechanism.
+(1) Is the reviewer right? (2) Five of these lines are inside the loop and say "escapes to heap". Which of them cost an allocation per row at run time, which cost nothing, and why? (3) Which allocations does `-m` not show at all? (4) `Debug` is switched off in production. Does that remove the cost of the log line? (5) Predict the allocations for 1,000 rows, rewrite the function, and predict again. Do you need the string key at all?
 :::
 
 <details>
 <summary>Solution</summary>
 
-**(1) The three escapes.**
+**(1) No.** `does not escape`, and 64 is a constant, so the buffer is on the stack (Chapter 3). Moving it out of the loop saves nothing. The compiler answered that question for free, before anybody wrote a benchmark.
 
-- `make([]byte, 0, 64)` escapes because `string(buf)` in a map-index expression does not always get the compiler's no-copy optimization, and because the slice's backing array is captured by the conversion's analysis; once the compiler cannot prove the bytes die in the frame, the 64-byte array goes to the heap (Chapter 3). One heap allocation per row.
-- `r.ID` and `r.Name` escape because they are passed as `...any` to `Debug`. Boxing puts the value behind a pointer (Chapter 9), and a variadic `...any` parameter's contents are assumed to outlive the call. `r.ID` is an `int64` outside 0..255, so it allocates 8 bytes via `convT64`; `r.Name` is a string header, so `convTstring` allocates 16.
+**(2) Three cost something.**
 
-**(2) The unreported one.** `counts[string(buf)]++` — the **map growth** and, more importantly, the **string allocation for the key when the entry is new**. `-m` reports escapes, not every allocation; `runtime.mapassign_faststr` and `growslice`/`mapgrow` do not appear in escape analysis at all. The `string(buf)` conversion in a map *lookup* position is optimized to avoid the copy, but in an *assignment* position (`counts[string(buf)]++` creates the entry) the key must be a real, owned string, so it is copied to the heap. Cost: one allocation of `len(Name)+1+digits` bytes per **new** key, plus map growth reallocations. The fix for the growth half is `make(map[string]int, len(rows))`.
+- `string(buf)` — **one allocation per row.** The compiler can skip the copy when a converted string is only used to *look something up* (`v := counts[string(buf)]`). `counts[string(buf)]++` may also insert, so the runtime needs a real string that it can keep. It is made in every iteration, also when the key is already there.
+- `r.ID` — one allocation of 8 bytes. `Debug` takes `...any`, so the number is boxed (Chapter 9), and it's above 255.
+- `r.Name` — one allocation of 16 bytes, for the string header behind the interface.
+- `"id"` and `"name"` cost **nothing**. They are constants, and the compiler put the boxed values into the binary. "Escapes to heap" is what the analysis decided; it isn't a promise that memory is allocated.
 
-**(3) The rewrite.**
+**(3) The growth of the map.** `-m` shows allocations that *your* expressions make. What the runtime allocates later, when a map or a slice grows, doesn't appear.
+
+**(4) No.** The arguments are boxed at the call, before `Debug` looks at the level and returns. Two allocations per row for a line that nobody sees. `slog`'s `Enabled` exists for that, or `LogAttrs` with typed attributes.
+
+**(5) About 3 per row.** Measured with 1,000 rows (Ryzen 7 5800U, Go 1.26.6):
+
+| | allocations, 1,000 different keys | the same with 100 different keys | time (1,000 keys) |
+|---|---|---|---|
+| as written | 3,022 | 3,011 | 310 µs |
+| no boxing, look up before inserting | 1,007 | 107 | 215 µs |
+| **struct key** | **5** | **5** | **76 µs** |
+
+The middle row checks `Enabled` once before the loop. It keeps `at map[string]int` with positions in a slice of counters, and looks up first:
 
 ```go
-func (s *Store) Summarize(rows []Row) map[string]int {
-    counts := make(map[string]int, len(rows))   // pre-size: no growth reallocation
-    buf := make([]byte, 0, 64)                  // hoisted: one allocation for the whole call
-    for _, r := range rows {
-        buf = buf[:0]
-        buf = append(buf, r.Name...)
-        buf = append(buf, ':')
-        buf = strconv.AppendInt(buf, r.ID, 10)
-        counts[string(buf)]++                   // still allocates for a NEW key; unavoidable
-        if s.log.Enabled(context.Background(), slog.LevelDebug) {
-            s.log.Debug("summarized", "id", r.ID, "name", r.Name)
-        }
+if n, ok := at[string(buf)]; ok {   // a lookup: no copy
+    counts[n]++
+} else {
+    at[string(buf)] = len(counts)   // a copy, once per new key
+    counts = append(counts, 1)
+}
+```
+
+It works, and it's more code than the problem deserves. The last row asks why there is a string at all:
+
+```go
+type key struct {
+    name string
+    id   int64
+}
+
+func (s *Store) Summarize(rows []Row) map[key]int {
+    counts := make(map[key]int, len(rows))
+    for i := range rows {
+        counts[key{rows[i].Name, rows[i].ID}]++
     }
     return counts
 }
 ```
 
-Per row, before: 1 (buffer) + 1 (`r.ID` box) + 1 (`r.Name` box) + 1 (key, when new) + amortized map growth ≈ **4**. After: **1 when the key is new, 0 when it is not**, plus one buffer and one map for the whole call. On a repeated-key workload this is close to a 4× reduction in allocation count and more in bytes.
+A struct whose fields can be compared is a fine map key. Nothing is formatted and nothing is copied. If a caller needs the text, build it there.
 
-**(4) Disabled logging is not free.** The arguments are evaluated and **boxed at the call site**, before `Debug` decides to discard them. That is 2 allocations per row regardless of level — which is why `-m` flagged them. The guard above prevents the boxing by preventing the call; `slog`'s `Enabled` check exists for exactly this. The general rule (Chapter 9): a variadic `...any` API boxes at the caller, so level checks must happen before the call, not inside it.
-
-**What a weak answer misses.** Treating `-m` output as a complete allocation list. Assuming `string(buf)` is always free. Believing a disabled log line costs nothing.
+**What a weak answer misses.** Repeating the reviewer's guess although the output contradicts it. Counting every "escapes" as an allocation. Believing a disabled log line costs nothing. Making the string cheaper instead of asking whether it's needed.
 
 </details>
 
-## Part 3 — p99 doubled, CPU barely moved
+## Part 3 — p99 is 30 times higher, CPU rose by 3 points
 
 :::warning[Attempt first]
-A latency-sensitive service (`GOMAXPROCS=16`) deploys a change that adds a background goroutine recomputing an in-memory index in a tight numeric loop with no function calls. After the deploy, p50 is unchanged at 1.9 ms, p99 goes from 6 ms to 41 ms, and host CPU utilization rises from 62% to 71%.
+A service with `GOMAXPROCS=4` answers 11,000 requests per second. A request needs 200 µs of CPU and nothing else. A deploy adds a background job: every two seconds it recomputes a table in a tight numeric loop, without any function calls. "We made it parallel, so it's done quickly": four goroutines, 100 ms of CPU each.
 
-A CPU profile shows the new function at 8% and nothing else changed. An execution trace shows request goroutines spending a mean of 19 ms in the **runnable** state.
+| | before | after |
+|---|---|---|
+| p50 | 300 µs | 300 µs |
+| p99 | 1.8 ms | **52 ms** |
+| p99.9 | 2.3 ms | 76 ms |
+| CPU in use | 63% | 66% |
+| goroutines waited for a P, p99 | 1.3 ms | 50 ms |
 
-(1) Explain the mechanism. Why is the CPU profile nearly useless here? (2) The background loop has no function calls — what stops it running forever, and what does that mechanism guarantee and not guarantee? (3) Predict what happens to p99 if the team sets `GOMAXPROCS=15` and pins the background work to the spare core. (4) Give three fixes ordered by how much they change the system, and the number you would use to choose between them.
+A CPU profile shows the job with a few percent of the samples, and nothing else changed.
+
+(1) Explain the mechanism. Why is the CPU profile nearly useless here? (2) The loop calls no functions. What stops it from running forever, and what does that mechanism promise and not promise? (3) Two proposals: call `runtime.Gosched()` every 100 µs in the loop, or do the same work on *one* goroutine, 400 ms instead of 4 × 100. Predict the p99 for both. (4) To save money, somebody then sets `GOMAXPROCS=3`. Predict the p99 for the better of the two. (5) Which single number decides whether a background job may live in this process?
 :::
 
 <details>
 <summary>Solution</summary>
 
-**(1) The mechanism: oversubscription.** The background goroutine is CPU-bound and never blocks, so it occupies a P continuously. Request goroutines now compete for the remaining Ps, and time spent *waiting for a P* is scheduler latency — exactly the 19 ms "runnable" in the trace (Chapter 5). The CPU profile is nearly useless because **waiting produces no CPU samples**: the profile can only show where CPU went, and the problem is time spent not running. This is the throughput-instrument-for-a-latency-question mistake from Chapter 11.
+The evidence is from the same lab: `loadlab -case hog`.
 
-CPU utilization rose only 9 points because one goroutine can consume at most one core out of sixteen (~6%) — the damage is wildly out of proportion to the CPU it uses, which is the counterintuitive part and the reason this class of regression survives review.
+**(1) The mechanism: for a moment, there aren't enough Ps.** The requests need 11,000 × 200 µs = 2.2 Ps, and with the runtime's own work and the load generator 2.5 (63% of 4). While the job runs, its four goroutines want four more. That's 6.5 Ps of demand for 4, a queue grows, and it drains only after the job. The queue is what the requests see: 50 ms in the state *runnable*, ready but without a P (Chapter 5).
 
-**(2) Asynchronous preemption.** A loop with no function calls cannot be preempted cooperatively (there is no function prologue to check the flag). `sysmon` notices the goroutine has run for more than `forcePreemptNS = 10 ms` and sends `SIGURG` to its thread; the handler suspends it at a safe point (Chapter 5). What that **guarantees** is no starvation: every runnable goroutine eventually gets a turn. What it does **not** guarantee is a *prompt* turn — Chapter 5 measured a heartbeat goroutine's p50 going from 1.5 ms to 34 ms at 4× oversubscription. Preemption is a liveness property, not a latency property.
+The profile is nearly useless because **waiting produces no samples**. It shows who used the CPU, and the job really uses little: 400 ms every two seconds is a fifth of one CPU. On average there is plenty of room. The averages are what the dashboard shows, and the damage happens in less than a tenth of the time.
 
-**(3) `GOMAXPROCS=15` plus pinning: this does not work and makes things worse.** Go has no goroutine-to-core pinning; `runtime.LockOSThread` pins a goroutine to a *thread*, not to a core, and that thread still needs a P from the same pool of 15. Reducing `GOMAXPROCS` to 15 removes a P from the request path while the background goroutine still takes one of the remaining 15 — strictly worse. Getting real isolation requires OS-level CPU affinity on a dedicated thread, or a separate process, or a separate host; the honest answer is that in-process isolation of CPU-bound background work is not something the Go runtime offers.
+**(2) Asynchronous preemption.** `sysmon` sees a goroutine that has run for more than 10 ms and sends its thread a `SIGURG`; the handler stops the goroutine at a safe point (Chapter 5). It gives everybody else *a* turn. It doesn't give them a *prompt* turn, and it can't make a fifth CPU.
 
-**(4) Three fixes, ordered.**
+**(3) `Gosched` hardly helps. One goroutine solves it.**
 
-1. **Make the background loop yield and bound its rate** — the smallest change. Add work in chunks with a `time.Sleep` or a ticker between them, so it consumes a fraction of a P instead of all of one. Choose the fraction from the measured p99 budget.
-2. **Move it off the request path entirely** — a separate process or a batch job that publishes the index, which the service picks up with an `atomic.Pointer` swap (Chapter 8: 2.3 ns reads, no lock). This is the design I would ship if the index is recomputed on a schedule.
-3. **Give it its own capacity** — a sidecar or a dedicated instance class, with the request service's `GOMAXPROCS` matched to its own quota (Chapter 5, Module 02).
+| Setup | p99 |
+|---|---|
+| no job | 1.8 ms |
+| four goroutines, 100 ms each | 52 ms |
+| the same with `Gosched` every 100 µs | 38 ms |
+| **one goroutine, 400 ms** | **1.8 ms** |
+| one goroutine, `GOMAXPROCS=3` | 43 ms |
 
-**The number that chooses between them:** the fraction of a core the background work actually needs, measured as CPU-seconds per recomputation × recomputations per second. Under ~10% of one P, fix 1 is enough. Above that, the work deserves its own capacity and fix 2 or 3 is honest. The verification metric in every case is the **scheduler-latency distribution from the execution trace**, not CPU utilization.
+Yielding makes the job polite, and politeness isn't the problem. The four goroutines go to the back of the queue, get their next turn a little later, and still want 400 ms of CPU *now*. The demand is the same 6.5 Ps.
 
-**What a weak answer misses.** Trusting the CPU profile. Proposing `GOMAXPROCS` tuning as isolation. Treating "preemption exists" as "latency is fine".
+One goroutine can never use more than one P. Demand: 2.5 + 1 = 3.5 of 4. No queue. The job takes four times as long, and nobody waits for it.
+
+**(4) With `GOMAXPROCS=3` it's back: 43 ms.** 2.5 + 1 = 3.5, and there are 3. Without the job, three Ps would be enough for the requests, so a load test without the job will say that the change is safe.
+
+**(5) The number is the CPU the requests need, in Ps, at peak: here 2.5.** The rule: `GOMAXPROCS` − goroutines of the job must be larger than that, with some room. If it isn't, there are three ways, from small to large:
+
+1. **Fewer goroutines for the job.** One constant. If even one is too many, let it *sleep* between small pieces, not yield: a job that works 2 ms and sleeps 8 uses a fifth of a P.
+2. **Its own process with its own CPU quota**, which publishes the finished table. The service loads it and swaps it in with an `atomic.Pointer` (Chapter 8).
+3. **More CPU for the service.** It works, and you pay for four Ps that are needed for 100 ms.
+
+What doesn't work is reserving a core inside the process. Go can't tie a goroutine to a core; `runtime.LockOSThread` ties it to a *thread*, and that thread needs a P from the same pool.
+
+Whatever you choose, check it with `/sched/latencies:seconds` or an execution trace, and not with CPU utilization: that moved by 3 points in the bad case.
+
+**What a weak answer misses.** Trusting the CPU profile. "There are 34% idle, so CPU can't be it." Treating "preemption exists" as "latency is fine". Parallelism as a value of its own: here it was the bug.
 
 </details>
 
 ## Part 4 — a profile, and a number to beat
 
 :::warning[Attempt first]
-An in-memory cache guarded by one `sync.Mutex` is read and written by all 16 cores. Throughput plateaus as cores are added, and p99.9 shows a distinct shelf just above **1 ms**. A CPU profile of the hot benchmark:
+An in-memory cache guarded by one `sync.Mutex` is read and written by 16 goroutines on 16 Ps. Throughput plateaus as cores are added, and p99.9 shows a distinct shelf just above **1 ms**. A CPU profile of the hot benchmark:
 
 ```
 Duration: 3.73s, Total samples = 13720ms (368.25%)
@@ -193,14 +274,14 @@ The accompanying mutex profile reports **47.94 s of delay** over the 3.73-second
 
 | Fix | Expected effect |
 |---|---|
-| `RWMutex` | ~**4.3×** on read throughput (Chapter 7: 188.6 ns → 43.8 ns contended) — *only if* read critical sections are long enough to overlap. For "read one field" it does nothing, because `RLock` is itself two atomic writes to one shared word. |
+| `RWMutex` | ~**4.3×** on read throughput at 16 Ps (Chapter 7: 188.6 ns → 43.8 ns contended), and still slower than one core alone, because `RLock` and `RUnlock` are two atomic writes to one shared word. At 2 to 4 Ps it was *slower* than the plain mutex. Good only for long read sections. |
 | **Shard the lock** (N stripes, cache-line padded) | ~**175×** in Chapter 7's measurement (188.6 ns → 1.08 ns aggregate). Removes the shared cache line; scales with cores. |
-| `atomic.Pointer` swap over an immutable snapshot | **2.3 ns** reads, indistinguishable from unshared data (Chapter 8), 26× better than the mutex — but writers must replace the whole structure. |
+| `atomic.Pointer` swap over an immutable snapshot | Reads cost about as much as unshared data, **hundreds of times** less than either lock with 16 readers (Chapter 8) — but writers must replace the whole structure. |
 | Remove the sharing (per-P or per-worker state, merged periodically) | Best possible; the ceiling the sharded number is approaching. |
 
 **Read-mostly cache:** ship the **`atomic.Pointer` snapshot swap** — readers become free, and the replace-don't-mutate rule is easy to enforce in review. If the value set is too large to copy per write, shard and use `RWMutex` per shard.
 
-**Write-heavy cache:** ship **sharding**, with the shard count ≥ the number of cores, keys hashed to shards, and each shard's lock on its own cache line (Chapter 2's 56-byte padding — Chapter 7's experiment 5 shows what removing it costs). `atomic.Pointer` is wrong here because every write would copy the structure.
+**Write-heavy cache:** ship **sharding**, with the shard count ≥ the number of cores, keys hashed to shards, and each shard's lock on its own cache line (Chapter 2; in Chapter 7's experiment 5 you remove the padding and see what it was worth). `atomic.Pointer` is wrong here because every write would copy the structure.
 
 **The general lesson**, and the most useful sentence in Chapter 7: when a lock is hot, the fix is usually to **stop sharing the data**, not to pick a better lock.
 
@@ -260,7 +341,7 @@ func (s *Server) Reload(c *Config) { s.cfg.Store(c) }
 func (s *Server) Get() *Config     { return s.cfg.Load() }   // nil until first Reload
 ```
 
-The `ready` flag disappears — a `nil` result *is* "not ready", and callers handle it explicitly rather than spinning. Go's atomics are **sequentially consistent** (Chapter 8), so `Store` publishes everything written to `*c` beforehand, on every architecture. The rule that keeps it correct: **replace the whole `Config`, never mutate the pointed-to one.** Measured cost of the read: 2.3 ns, indistinguishable from unshared data, and 26× cheaper than the `Mutex` alternative.
+The `ready` flag disappears — a `nil` result *is* "not ready", and callers handle it explicitly rather than spinning. Go's atomics are **sequentially consistent** (Chapter 8), so `Store` publishes everything written to `*c` beforehand, on every architecture. The rule that keeps it correct: **replace the whole `Config`, never mutate the pointed-to one.** The read costs about as much as reading unshared data; a `Mutex` in its place was hundreds of times slower with 16 readers.
 
 **(4) Why an arm64 load test is the wrong investment.** It buys probabilistic detection of a bug class that is *definitionally* rare — you would be hoping the window opens during the test. The race detector finds races **by construction**, from the absence of a happens-before edge, whether or not the bad interleaving ever occurs: Chapter 8's lab confirmed it flags even the case that produces the correct answer on every single run.
 
@@ -273,7 +354,17 @@ So: **`go test -race` in CI**, and a `-race` build on one canary instance or in 
 ## Part 6 — 9,000 goroutines for 200 requests
 
 :::warning[Attempt first]
-A service handling ~200 concurrent requests reports a steady **9,000 goroutines**, growing slowly over days. A goroutine profile (`/debug/pprof/goroutine?debug=2`) shows most of them in `context.propagateCancel.func1`. Memory grows with the goroutine count.
+A service handles about 200 requests at the same time and reports about **9,000 goroutines**. At night, with little traffic, it's a few hundred. A goroutine profile (`/debug/pprof/goroutine?debug=2`) shows nearly 8,000 of them in `context.(*cancelCtx).propagateCancel.func2`.
+
+A request makes 80 calls to other services, one after the other, each with its own timeout:
+
+```go
+for _, item := range items {               // 80 of them
+    ctx, cancel := context.WithTimeout(r.Context(), time.Second)
+    defer cancel()
+    s.fetch(ctx, item)
+}
+```
 
 The service's middleware:
 
@@ -302,7 +393,7 @@ func Middleware(next http.Handler) http.Handler {
 }
 ```
 
-(1) Explain the goroutines precisely — what creates them, and why. (2) Give the one-line fix, and a second, structurally different fix. (3) A colleague says "this is why you should never wrap `context.Context`". Is that right? Justify with a measurement. (4) Separately, the team wants a 100 ms deadline per message in a consumer doing 50,000 messages/second. Estimate the cost of `context.WithTimeout` per message and decide whether it is acceptable.
+(1) Explain the goroutines precisely — what creates them, why, when they end, and why there are 8,000. (2) Give the one-line fix, and a second, structurally different fix. What is wrong in the loop, also with a correct middleware? (3) A colleague says "this is why you should never wrap `context.Context`". Is that right? Justify with a measurement. (4) Separately, the team wants a 100 ms deadline per message in a consumer doing 50,000 messages/second. Estimate the cost of `context.WithTimeout` per message and decide whether it is acceptable.
 :::
 
 <details>
@@ -320,7 +411,9 @@ go func() {
 }()
 ```
 
-Every handler or client call that derives from the request context spawns one. At 200 concurrent requests × several derivations each, plus any that outlive their request, 9,000 is entirely consistent. The slow growth over days points at derived contexts whose `cancel` is never called, so the watcher goroutine never exits.
+The goroutine ends when the child is cancelled or the parent is done. In the loop, `defer` runs at the end of the *function*, not of the iteration, so nothing is cancelled before the handler returns. A request collects one goroutine per call, from 0 to 80, on average 40. 200 × 40 = **8,000**. When the request ends, its context is cancelled and they all go, which is why the nights are quiet. (I rebuilt it: 8,895 goroutines under load, 7,933 of them watchers, none after the load stopped.)
+
+Under a parent that lives as long as the process, say the base context of a queue consumer, the same middleware plus a forgotten `cancel` would be a real leak: those goroutines never end.
 
 **(2) The fixes.**
 
@@ -345,6 +438,8 @@ func Middleware(next http.Handler) http.Handler {
     })
 }
 ```
+
+The loop is a second bug, and it stays with a correct middleware: 80 contexts with 80 timers live until the handler returns. Put the body of the loop into a function of its own, so that `defer cancel()` runs after every call. With that change alone, the 7,933 watchers in my rebuild became 200.
 
 `context.WithValue` costs 129 ns and 48 bytes (Chapter 10) and cannot get this wrong. Prefer it; a custom `Context` type should be a considered decision, not a convenience.
 
@@ -373,9 +468,9 @@ Acceptable on a multi-core consumer, but not free, and worth removing if the con
 
 If you worked through all six, you can:
 
-- Read a `gctrace` line and separate live heap from allocation rate, and name mark assist as the thing that makes a *request* slow.
-- Predict allocations from code, know the limits of `-m`, and know that a disabled log line still boxes.
-- Distinguish scheduler latency from CPU cost, and reach for a trace rather than a profile when the question is "why did this wait".
+- Read a `gctrace` line, separate live heap from allocation rate, and explain a p99 by the length of a mark phase and the CPU that's missing during it.
+- Predict allocations from code, know what `-m` says and what it doesn't, and know that a disabled log line still boxes.
+- Distinguish scheduler latency from CPU cost, and count in Ps whether a background job fits next to the requests.
 - Read a CPU and a mutex profile, explain percentages over 100%, and quantify a contention fix before making it.
 - Spot a publication race that your test machine cannot reproduce, and justify the race detector's cost.
 - Explain what `context` costs and the exact condition under which wrapping it leaks goroutines.

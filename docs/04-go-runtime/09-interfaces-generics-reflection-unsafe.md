@@ -10,12 +10,12 @@ Four ways to write code that works on more than one type, in increasing order of
 Chapter 2 gave you the data layout: an interface value is two words, `{itab, data}`. Chapter 1 showed the compiler removing interface dispatch entirely when it can prove the type. This chapter picks up from both.
 
 :::tip[Predict first]
-Which of these allocate, and how much: `any(42)`, `any(1 << 20)`, `any(someStruct)` where the struct is 8 bytes, `any(ptr)` where `ptr` is a `*Counter`? Then: a generic function `F[T any](x T)` called with `*Counter` and with `*Doubler` — how many copies of `F` does the compiler emit? And called with `int` and `float64`?
+`n` is an `int` variable. Which of these allocate, and how much: `any(n)` when `n` is 42, `any(n)` when `n` is `1 << 20`, `any(s)` where `s` is a struct of 8 bytes, `any(ptr)` where `ptr` is a `*Counter`? And the constant, `any(1 << 20)`? Then: a generic function `F[T any](x T)` called with `*Counter` and with `*Doubler` — how many copies of `F` does the compiler emit? And called with `int` and `float64`?
 :::
 
 ## Boxing: where the allocation comes from
 
-Putting a value into an interface means making the two-word `{itab, data}` pair. The `data` word is a *pointer*. So a value that is not already a pointer has to be put somewhere that a pointer can point at — and that is the allocation.
+Putting a value into an interface means making the two-word `{itab, data}` pair. The `data` word is a *pointer*. So a value that is not already a pointer has to be put somewhere that a pointer can point at — and if the interface value outlives the function, that somewhere is the heap (Chapter 3's rules; a box that doesn't escape sits on the stack and costs no allocation).
 
 Measured (`projects/labs/04-go-runtime/dispatch`, boxing a value that varies every iteration):
 
@@ -27,15 +27,16 @@ BoxStruct-16      19.26n ±  8%      8 B/op    1 allocs/op   // struct{ n int }
 BoxBigStruct-16   29.34n ±  8%     32 B/op    1 allocs/op   // struct{ A,B,C,D int }
 ```
 
-Three rules explain every row:
+Four rules explain every row:
 
 - **A pointer boxes for free.** It already is a pointer; it goes straight into the `data` word. This is why `any(&x)` never allocates and `any(x)` might.
-- **Small integers box for free**, because the runtime keeps a `staticuint64s [256]uint64` table and `convT64` hands back `&staticuint64s[val]` when the value fits (**[Implementation detail]**, Go 1.26, `runtime/iface.go`). This is why boxing an HTTP status code or a small loop counter shows zero allocations and boxing a timestamp shows one — and why a microbenchmark using small constants will tell you boxing is free when it is not.
+- **Constants box for free.** The compiler puts a read-only copy of the value into the binary and points at it. `any(1 << 20)` and `any("id")` allocate nothing, however often they run.
+- **Small values box for free**, because the runtime keeps a `staticuint64s [256]uint64` table and `convT64` hands back `&staticuint64s[val]` when the value fits (**[Implementation detail]**, Go 1.26, `runtime/iface.go`). This is why boxing an HTTP status code or a small loop counter shows zero allocations and boxing a timestamp shows one — and why a microbenchmark using small numbers will tell you boxing is free when it is not. An 8-byte struct without pointers goes the same way, so `any(struct{ n int }{42})` is free too.
 - **Everything else allocates**, sized to the value: 8 bytes for a one-word struct, 32 for a four-word one. `runtime.convT64`, `convTstring`, `convTslice`, and friends are the functions to look for in assembly and in a CPU profile.
 
 The practical shape of this: a logging call `log.Info("x", val)` with a variadic `...any` boxes every argument. In a hot loop that is one allocation per argument per call, which is Chapter 4's allocation *rate* and therefore GC pressure. The fix is usually not to remove the logging but to make it conditional, or to use an API that takes typed arguments.
 
-One more trap, worth its own sentence because it costs people hours: **a benchmark that boxes a loop-invariant value measures nothing.** The compiler hoists the conversion out of the loop and you see 0 allocs/op regardless of the type. The lab's benchmarks vary the value every iteration for exactly this reason, and the comment saying so is in the source.
+One more trap, worth its own sentence because it costs people hours: **a benchmark that boxes a constant measures nothing.** `sink = any(1 << 20)` in a loop shows 0 allocs/op, because the value was boxed at compile time. Put the same number into a variable the compiler can't see through and it's 8 bytes per iteration again, also when the variable never changes. The lab's benchmarks compute the value in every iteration for exactly this reason, and the comment saying so is in the source.
 
 ## Interface dispatch, separated from memory layout
 
@@ -112,9 +113,9 @@ The one idiom worth knowing by name is the zero-copy `[]byte`↔`string` convers
 func unsafeString(b []byte) string { return unsafe.String(unsafe.SliceData(b), len(b)) }
 ```
 
-It avoids a copy of the bytes. It is also **only correct if nothing ever mutates `b` afterwards**, because Go strings are immutable and the entire language assumes it — a mutated "string" can corrupt map lookups and produce two strings that compare equal but hash differently. Use it for a read-only conversion at a measured hot spot (a parser, a cache key on a buffer you own) and nowhere else.
+It avoids a copy of the bytes. It is also **only correct if nothing ever mutates `b` afterwards**, because Go strings are immutable and the entire language assumes it — if you use such a string as a map key and then change the bytes, the entry sits in the place that belongs to the old hash, and neither the old nor the new text finds it. Use it for a read-only conversion at a measured hot spot (a parser, a cache key on a buffer you own) and nowhere else.
 
-When to reach for `unsafe`, in one sentence: when a profile shows a copy or a conversion dominating, you have exhausted the safe options, the invariant you need is one you can state precisely, and you can write a test that runs under `-race`. Otherwise, don't. The compiler's `checkptr` instrumentation catches most pointer-arithmetic mistakes, including a stored `uintptr` used after a possible move, and `-race` turns it on for you — the compiler's flag handling says so directly: *“-race, -msan and -asan imply -d=checkptr”*. Running `unsafe` code under the race detector in CI is not optional.
+When to reach for `unsafe`, in one sentence: when a profile shows a copy or a conversion dominating, you have exhausted the safe options, the invariant you need is one you can state precisely, and you can write a test that runs under `-race`. Otherwise, don't. The compiler's `checkptr` instrumentation catches many pointer-arithmetic mistakes at run time (a pointer that leaves its object, a wrong alignment), and `-race` turns it on for you — the compiler's flag handling says so directly: *“-race, -msan and -asan imply -d=checkptr”*. It can't see a `uintptr` that you stored and converted back later; `go vet`'s `unsafeptr` check looks for that one in the source. Running `unsafe` code under both in CI is not optional.
 
 ## Choosing between the four
 
@@ -136,7 +137,8 @@ go test -run '^$' -bench . -benchmem -benchtime 2s -count 8 ./04-go-runtime/disp
 benchstat /tmp/d.txt
 
 # see the shapes for yourself
-go test -run '^$' -bench XXX -gcflags=-S ./04-go-runtime/dispatch/ 2>&1 | grep -oE 'dispatch\.(AddOnce|SumG)\[[^]]*\]' | sort -u
+go test -run '^$' -bench XXX -gcflags=-S ./04-go-runtime/dispatch/ 2>&1 |
+  grep -oE 'dispatch\.(AddOnce|SumG)\[[^]]*\]' | sort -u
 
 # and the devirtualization
 go test -run '^$' -bench XXX -gcflags=-m ./04-go-runtime/dispatch/ 2>&1 | grep devirtual
@@ -147,7 +149,7 @@ Predict, then measure:
 1. Change `BoxSmallInt` to box `i & 0x1FF` (0..511) instead of `i & 0xFF`. Predict the allocation count before running. What does the result tell you about the shape of the `staticuint64s` optimization?
 2. Add `AddOnce` instantiated with a *second* pointer type and re-list the symbols. Did a new `go.shape` body appear? Now add an instantiation with a non-pointer struct type.
 3. Write a `SumG` benchmark instantiated with `float64` and compare per-element cost with the `int` one. Are they separate bodies? Should they be?
-4. Replace `reflect.Value.Call` with a cached `func(int) int` obtained once via a type assertion, and measure. How much of the 433 ns was `Call` and how much was the lookup?
+4. The lab looks the method up once and times only `Call`. Move the `MethodByName` lookup into the loop and measure how much it adds. Then get a plain `func(int) int` out of the method value once, with `v.Interface().(func(int) int)`, and call that. What is left of the 433 ns?
 5. Box a `string` and a `[]byte` and compare the allocation sizes with the header sizes from Chapter 2. Explain any difference.
 
 ## Exercises
@@ -171,7 +173,7 @@ Predict, then measure:
 
 ## Common misconceptions
 
-- **"Interfaces always allocate."** Only when the value is not already pointer-shaped and not a small integer. `any(&x)` and `any(42)` are free; `any(time.Now())` is not.
+- **"Interfaces always allocate."** Only when the value escapes, is not already pointer-shaped, not a constant and not a small number. `any(&x)` and `any(42)` are free; `any(time.Now())` is not.
 - **"Interfaces are slow."** ~6 ns per call in a tight loop, isolated from layout. Irrelevant at request granularity, significant at element granularity.
 - **"Generics are compiled per type, like C++ templates."** Per *GC shape*. Every pointer type shares one body plus a dictionary.
 - **"Generics are always faster than interfaces."** True for value types, roughly a wash for pointer types with methods, because the dictionary reintroduces the indirect call.
@@ -185,11 +187,11 @@ Predict, then measure:
 
 ## Solution to the prediction
 
-`any(42)` — **no allocation**; 42 is in 0..255 and the runtime hands back a pointer into its `staticuint64s` table. `any(1 << 20)` — **8 bytes, one allocation**; outside the table. `any(someStruct)` at 8 bytes — **8 bytes, one allocation**; a struct is not pointer-shaped. `any(ptr)` — **no allocation**; it is already a pointer and goes straight into the interface's data word. For the generic function: `F[T any]` called with `*Counter` and `*Doubler` emits **one** shared body, `F[go.shape.*uint8]`, plus a thin shim per instantiation that supplies a dictionary — every pointer has the same GC shape. Called with `int` and `float64` it emits **two** bodies, `F[go.shape.int]` and `F[go.shape.float64]`, because those are distinct shapes; those are compiled as if you had written them by hand.
+All of this for an interface value that escapes. `any(n)` with 42 — **no allocation**; 42 is in 0..255 and the runtime hands back a pointer into its `staticuint64s` table. `any(n)` with `1 << 20` — **8 bytes, one allocation**; outside the table. `any(s)` with an 8-byte struct — **8 bytes, one allocation**, unless its value happens to be below 256; a struct is not pointer-shaped. The constant `any(1 << 20)` — **no allocation**; the compiler stored the boxed value in the binary. `any(ptr)` — **no allocation**; it is already a pointer and goes straight into the interface's data word. For the generic function: `F[T any]` called with `*Counter` and `*Doubler` emits **one** shared body, `F[go.shape.*uint8]`, plus a thin shim per instantiation that supplies a dictionary — every pointer has the same GC shape. Called with `int` and `float64` it emits **two** bodies, `F[go.shape.int]` and `F[go.shape.float64]`, because those are distinct shapes; those are compiled as if you had written them by hand.
 
 ## Summary
 
-- Boxing allocates unless the value is already pointer-shaped or a small integer from the runtime's 256-entry static table; a benchmark boxing a loop-invariant value measures nothing.
+- Boxing a value that escapes allocates, unless it is pointer-shaped, a constant, or a small number from the runtime's 256-entry static table; a benchmark that boxes a constant measures nothing.
 - Interface dispatch costs 4.5× a direct call over identical heap objects (~6 ns/element here) — from the lost inlining, not from branch misprediction, which measured as no cost at all.
 - Generics stencil per GC shape: all pointer types share one body plus a dictionary (so method calls stay indirect), while distinct value shapes get their own body and are free.
 - Reflection costs hundreds of nanoseconds and several allocations per call; cache the type lookups, and reach for code generation when a profile blames it.

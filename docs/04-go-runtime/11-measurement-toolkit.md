@@ -1,11 +1,11 @@
 ---
 title: "The measurement toolkit"
-description: Benchmarks that do not lie, every profile type and what it answers, the execution trace, GODEBUG knobs, and the five ways this module's own measurements went wrong before they were caught.
+description: Benchmarks that do not lie, every profile type and what it answers, the execution trace, GODEBUG knobs, and the six ways this module's own measurements went wrong before they were caught.
 ---
 
 # The measurement toolkit
 
-Every previous chapter in this module made claims with numbers attached. This chapter is how those numbers were produced, and — more usefully — the five occasions during the writing of this module when a measurement was **wrong** and had to be caught before it became a claim. Every one of them is a mistake you will make.
+Every previous chapter in this module made claims with numbers attached. This chapter is how those numbers were produced, and — more usefully — the six occasions when a measurement for this module was **wrong**. Five were caught before they became a claim. The sixth stood in Chapter 8 for a while. Every one of them is a mistake you will make.
 
 The discipline this chapter teaches is not "use `pprof`". It is: *know what question you are asking, choose the instrument that answers that question, and distrust your first result.*
 
@@ -30,7 +30,7 @@ func BenchmarkThing(b *testing.B) {
 
 not `for i := 0; i < b.N; i++`. `b.Loop` does three things the old form does not, and the documentation is explicit about them: it resets the timer on first call (so setup is free) and stops it when it returns false (so cleanup is free), and **it keeps arguments, results, and assigned variables inside the loop alive**, implemented as a compiler transformation wrapping them in `runtime.KeepAlive`. That last one removes an entire class of benchmark that measured nothing because the compiler deleted the work. Note the constraint: it applies only to statements syntactically inside the braces, and the condition must be written exactly `b.Loop()`.
 
-You still need a `sink` for values that escape the loop's analysis, and you still need `b.ReportAllocs()` (or `-benchmem`) to see allocations.
+You still need `b.ReportAllocs()` (or `-benchmem`) to see allocations. And `b.RunParallel` has no such protection: there you keep the results alive yourself. Add them up in a local variable of each goroutine and publish the sum once, after the loop. Don't assign them to a shared package variable in the loop (the last row of the table below shows why).
 
 ### Never trust one run: `benchstat`
 
@@ -70,19 +70,20 @@ On a server, the equivalent checks are CPU frequency scaling governor, whether y
 
 `testing.B` measures many iterations and divides, so benchmarks are immune to this. Hand-rolled timing is not. On this module's Windows machine, `time.Now()` advances in steps of **~0.5 ms** — measured by spinning on `time.Now()` until it changes (smallest step 506 µs, typical 550–610 µs). Any interval shorter than that reads as **`0s`**, and anything a little longer reads as one step. That is why `ctxlab`'s propagation test printed `0s` for 100 contexts in Chapter 10, and why Module 05's cancellation-latency lab is run in the Linux container, where the same measurement resolves tens of microseconds. Before trusting a hand-timed duration under a few milliseconds, measure the clock's step on that machine; if the result is zero or a round multiple of it, you measured the clock, not the code.
 
-### The five ways this module's own measurements lied
+### The six ways this module's own measurements lied
 
-Each of these produced a plausible, wrong number that would have become a published claim:
+Each of these produced a plausible, wrong number. The last one became a published claim:
 
 | Symptom | Cause | Fix |
 |---|---|---|
-| Boxing benchmarks showed **0 allocs/op** for every type | The boxed value was loop-invariant, so the conversion was hoisted out of the loop | Vary the value every iteration |
+| Boxing benchmarks showed **0 allocs/op** for every type | The boxed value was a constant, so the compiler had boxed it at build time | Box a variable that is computed in the loop |
 | `sync.Pool` looked only **2×** better than allocating | The "allocation" baseline was a 4 KiB buffer that never escaped, so it was stack-allocated (Chapter 3) | Force the baseline to escape — the real factor was **67×** |
 | `BoxStruct` reported **7 B/op and 0 allocs/op** | `testing` truncates to integers; the real values were just under 8 and just under 1 | Add a larger case (32-byte struct) where the numbers are unambiguous |
 | `ContendedRWMutexRead` at **±142%** | Too-short run for a contended, bimodal workload | `-benchtime 2s -count 8` → ±2% |
 | `benchstat` reported "missing iteration count" | `go test … \| tee f \| head` killed the test with SIGPIPE mid-run (Module 02, Chapter 9) | Write to a file, read it separately |
+| Reading through an `atomic.Pointer` cost **2.29 ns**, a private copy 2.20 ns, and locks looked only 18–26× worse | All 16 goroutines stored each result in one package-level variable; the benchmark measured that shared write | Sum locally, publish once — **0.14 ns**, and locks are 340–500× worse |
 
-The common thread: **every one of them produced a believable number.** None crashed, none warned. The only defence is to ask, of every surprising result, "what would this look like if the benchmark were measuring the wrong thing?" and then check that specific hypothesis.
+The common thread: **every one of them produced a believable number.** None crashed, none warned. In the last one two numbers were nearly equal, which looked like a nice confirmation ("sharing costs nothing") and was a warning: both rows measured the same wrong thing. The only defence is to ask, of every surprising result, "what would this look like if the benchmark were measuring the wrong thing?" and then check that specific hypothesis.
 
 ## The profiles, and what each one answers
 
@@ -175,7 +176,7 @@ Zero-instrumentation observability, all **[Implementation detail]** in format bu
 |---|---|
 | `GODEBUG=gctrace=1` | one line per GC: phases, heap before/after, goal, CPU share (Chapter 4) |
 | `GODEBUG=schedtrace=1000` | scheduler state each second: idle Ps, threads, run-queue depths (Chapter 5) |
-| `GODEBUG=scheddetail=1` | the same, per-P and per-M — verbose, occasionally essential |
+| `GODEBUG=schedtrace=1000,scheddetail=1` | the same, per-P and per-M — verbose, occasionally essential |
 | `GODEBUG=inittrace=1` | package init times, for slow startup |
 | `GODEBUG=madvdontneed=1` | changes how memory is returned to the OS (Module 02) |
 | `GOGC`, `GOMEMLIMIT` | the two GC knobs (Chapter 4) |
@@ -206,7 +207,7 @@ The order matters, and most wasted effort comes from starting in the middle:
 3. **Measure in production or a faithful load test.** Microbenchmarks answer "is A faster than B", never "is this my bottleneck".
 4. **Profile, and read `cum` before `flat`** to find the responsible subsystem, then `flat` to find the code.
 5. **Form a mechanism hypothesis** — from Chapters 1–10 — and predict what a fix will change *and by how much*. Writing the prediction down first is what turns a change into an experiment.
-6. **Change one thing.** Re-measure with `benchstat -base` or the profile diff.
+6. **Change one thing.** Re-measure with `benchstat old.txt new.txt` or the profile diff (`pprof -base`).
 7. **Keep the number.** A `REPORT.md` with before/after and the machine, so the next person does not redo it.
 
 Step 5 is what this whole module has been for. An engineer who can say "this is mutex contention, sharding will cut it by roughly 100× because the cache line stops bouncing" and is then right is doing something categorically different from one who tries things.
@@ -231,7 +232,7 @@ Predict, then measure:
 
 1. Profile `BenchmarkContendedSharded` and compare its CPU profile with `ContendedMutex`'s. Where did `procyieldAsm` go? Does the profile explain the 175× from Chapter 7?
 2. Take a heap profile (`inuse_space`) and an allocs profile (`alloc_space`) of the same run of `gclab`. Why do they disagree, and which one would you use to explain a high GC CPU share?
-3. Deliberately break a benchmark: box a loop-invariant value and confirm you get 0 allocs/op. Now make it vary. This is the trap from the table above; produce it on purpose so you recognize it.
+3. Deliberately break a benchmark: box a constant and confirm you get 0 allocs/op. Now box a variable. This is the trap from the table above; produce it on purpose so you recognize it.
 4. Run the same benchmark at `-benchtime 100ms`, `1s`, and `5s` with `-count 10`. Plot the ± band against benchtime. Where is the knee?
 5. Capture a trace of `schedlab`'s 64-spinner phase and find the heartbeat goroutine's "runnable" time in the goroutine analysis view. Compare with the p50 the program printed.
 
@@ -257,7 +258,7 @@ Predict, then measure:
 ## Common misconceptions
 
 - **"The benchmark says it's faster, so it's faster."** Check ±, check that the compiler did not delete the work, check that the baseline is doing what you think.
-- **"`-benchmem` shows 0 allocs, so there are none."** Or the value was loop-invariant, or it was stack-allocated, or the numbers truncated. Two of this module's five measurement failures were exactly this.
+- **"`-benchmem` shows 0 allocs, so there are none."** Or the value was a constant, or it was stack-allocated, or the numbers truncated. Three of this module's six measurement failures were exactly this.
 - **"A CPU profile will find my latency problem."** Only if the latency is CPU. Waiting produces no samples; use a trace.
 - **"The heap profile shows what's allocating."** It shows what is *live*. `alloc_space` shows what allocated.
 - **"Mutex contention shows up under `Lock`."** It is attributed to `Unlock`.
@@ -277,7 +278,7 @@ Predict, then measure:
 - Use `b.Loop()`: it times only the loop and keeps the loop body's values alive, killing an entire class of benchmark that measured nothing.
 - One run is an anecdote. `-count 6` plus `benchstat`, read the ± before the value, and fix a wide band with `-benchtime` before `-count`.
 - Below ~10 ns you are measuring the loop; batch the work. And know which machine state you are in — this module's laptop varies 2.5–3× between clock regimes, which is why every claim here is a ratio.
-- Five real measurement failures in this module: hoisted loop-invariants, a stack-allocated baseline, integer truncation, too-short contended runs, and SIGPIPE truncating a benchmark. All produced believable numbers.
+- Six real measurement failures in this module: a boxed constant, a stack-allocated baseline, integer truncation, too-short contended runs, SIGPIPE truncating a benchmark, and a shared sink. All produced believable numbers.
 - CPU for "where is time spent", allocs for "why is the GC busy", heap for "why is RSS large", mutex (attributed to `Unlock`) and block for waiting, goroutine for leaks — and a trace for anything about time spent *not* running.
 - `GODEBUG` gives zero-instrumentation views of GC and scheduler; `runtime/metrics` is the supported programmatic interface; `-gcflags=-m` answers escape and inlining questions in two seconds.
 - The workflow: number and target → throughput or latency → right instrument → mechanism hypothesis with a predicted magnitude → one change → re-measure → write it down.

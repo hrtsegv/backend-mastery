@@ -24,11 +24,11 @@ Bad:    size=40  align=8  offsets A=0 B=8 C=16 D=24 E=32
 Good:   size=24  align=8  offsets B=0 D=8 A=16 C=17 E=18
 ```
 
-`Bad` is `bool, int64, bool, int64, bool`. Field `A` (a 1-byte bool) sits at offset 0; `B` (an int64) must be 8-aligned, so **7 bytes of padding** follow `A`; `C` at 16, then 7 more padding bytes before `D` at 24; `E` at 32, then 7 bytes of tail padding to round the total to 40. Three bools and two int64s — 18 bytes of data — occupy **40 bytes**.
+`Bad` is `bool, int64, bool, int64, bool`. Field `A` (a 1-byte bool) sits at offset 0; `B` (an int64) must be 8-aligned, so **7 bytes of padding** follow `A`; `C` at 16, then 7 more padding bytes before `D` at 24; `E` at 32, then 7 bytes of tail padding to round the total to 40. Three bools and two int64s — 19 bytes of data — occupy **40 bytes**.
 
 `Good` is the same five fields, largest first: the two int64s at 0 and 8, then the three bools packed into 16, 17, 18, and 5 bytes of tail padding. **24 bytes** — a 40% reduction, for a reordering that changes nothing about the program's behaviour.
 
-The rule: **order struct fields from largest alignment to smallest**. It costs nothing, and at scale it is free memory — 40 million of `Bad` is 1.6 GB; of `Good`, 960 MB. (Go deliberately does *not* reorder fields for you: the layout is part of the type's contract, which `unsafe` and cgo depend on.) `unsafe.Sizeof`, `unsafe.Alignof`, and `unsafe.Offsetof` report all of it, and `go vet`'s `fieldalignment` analyzer (in `golang.org/x/tools`) finds the offenders automatically.
+The rule: **order struct fields from largest alignment to smallest**. It costs nothing, and at scale it is free memory — 40 million of `Bad` is 1.6 GB; of `Good`, 960 MB. (Go deliberately does *not* reorder fields for you: the layout is part of the type's contract, which `unsafe` and cgo depend on.) `unsafe.Sizeof`, `unsafe.Alignof`, and `unsafe.Offsetof` report all of it, and the `fieldalignment` analyzer in `golang.org/x/tools` finds the offenders automatically (it isn't part of the standard `go vet`).
 
 Do not do this everywhere. It matters when a struct is allocated in large numbers; for a config struct instantiated once, readability wins. That is the trade-off, and "order fields by size" applied blindly to every struct in a codebase is cargo-culting (Module 01's taxonomy).
 
@@ -42,7 +42,7 @@ slice header=24  string header=16  interface=16  map(ptr)=8
 
 - **A slice is 24 bytes**: a pointer to the backing array, a length, and a capacity. Passing a slice by value copies those 24 bytes — *not* the elements. That is why a function can modify `s[i]` and the caller sees it (same backing array), but `append` inside the function may or may not be visible (if it grew, the callee's header points at a new array and the caller's does not). That is the fourth opening puzzle, and it is a header question, not a semantics question.
 - **A string is 16 bytes**: a pointer and a length. Strings are immutable, so they can share backing arrays freely — `s[2:5]` allocates nothing.
-- **An interface is 16 bytes**: a pointer to the *itab* (the type descriptor plus the method table) and a pointer to the data. This is why boxing a value into an interface must put it somewhere the data word can point to — Chapter 9's allocation.
+- **An interface is 16 bytes**: a pointer to the *itab* (the type descriptor plus the method table; for `any`, which has no methods, directly the type descriptor) and a pointer to the data. This is why boxing a value into an interface must put it somewhere the data word can point to — Chapter 9's allocation.
 - **A map is 8 bytes** — it is a pointer to the runtime's map structure. So is a channel, and a function value.
 
 The arithmetic consequence: `[]string` of n elements costs 24 (header) + n × 16 bytes of headers, *plus* the bytes of the strings themselves. Ten million short strings is 160 MB of headers before a single character. A `map[string][]byte` is worse still: map overhead, plus 16 bytes per key header, plus 24 per value header, plus the data, plus the map's own load-factor slack — which is the third opening story and why "the map is bigger than the data" is normal, not a bug.
@@ -51,8 +51,8 @@ The arithmetic consequence: `[]string` of n elements costs 24 (header) + n × 16
 
 Go's map is a hash table. Since Go 1.24 the implementation is a **Swiss table** (**[Implementation detail]** — before that it was a bucket-chain design; the observable semantics are identical and neither is in the spec). What is worth knowing as a user:
 
-- **Iteration order is randomized deliberately**, so that programs cannot depend on it — **[Guaranteed]**, and one of the few places Go makes a guarantee *against* a behaviour.
-- **Maps do not shrink.** Deleting every entry from a large map leaves the allocated buckets in place; the memory is reclaimed only when the map itself becomes garbage. A long-lived map used as a cache with high churn is a memory leak in slow motion — the fix is to periodically rebuild it into a fresh map, which is a real production pattern.
+- **Iteration order is unspecified**, and the specification says it isn't guaranteed to be the same from one iteration to the next — **[Guaranteed]**. The runtime goes further and starts every iteration at a random place, so that no program comes to depend on an order by accident (**[Implementation detail]**).
+- **Maps do not shrink** (**[Implementation detail]**). Deleting every entry from a large map leaves the allocated tables in place; the memory is reclaimed only when the map itself becomes garbage. A long-lived map used as a cache with high churn is a memory leak in slow motion — the fix is to periodically rebuild it into a fresh map, which is a real production pattern.
 - **Map values are not addressable**: you cannot take `&m[k]`, and you cannot assign to a field of a struct value in a map (`m[k].field = x` does not compile). Store pointers, or read-modify-write the whole value.
 - **Pre-size with `make(map[K]V, n)`** when you know n: it avoids repeated growth and rehashing, which for a large map is a real cost.
 
@@ -117,7 +117,7 @@ Predict, then look:
 
 1. **Estimation.** A service holds 20 million records of `struct{ ID int64; Name string; Active bool; Score float64; Tag string }`. Compute the size per record as written, and reordered optimally. What is the fleet-wide difference at 20 million, and what else (beyond the struct) does the `string` field cost?
 2. **Debugging.** A worker pool's throughput *decreases* from 4 to 8 workers. There are no locks and no shared state except a per-worker `stats` struct in a slice indexed by worker ID. Name the mechanism, the confirming measurement, and the fix.
-3. **Reasoning.** A function takes a `[]int`, appends to it, and the caller sometimes sees the appended element and sometimes does not. Explain with the slice header, and give the two-character change that makes the behaviour deterministic.
+3. **Reasoning.** A function takes a `[]int`, appends to it, and the caller sometimes sees the appended element and sometimes does not. Explain with the slice header, and give the small change at the call site that makes the behaviour deterministic.
 4. **Reading.** Use `unsafe.Sizeof` on five structs from a codebase you work on. Run `fieldalignment` over the package. Report the total bytes that field reordering would save and whether any of those structs is allocated in bulk.
 
 ## Common misconceptions
@@ -140,7 +140,7 @@ Layout questions probe whether you can reason about memory rather than recite sy
 
 - Fields are aligned and padded; ordering largest-first shrank a five-field struct from 40 to 24 bytes. `unsafe.Sizeof`/`Offsetof` and the `fieldalignment` analyzer show it.
 - Slices are 24-byte headers (pointer, len, cap), strings 16, interfaces 16 (itab + data), maps/channels/funcs 8 (a pointer) — so collections of them cost far more than their data.
-- Maps are Swiss tables since Go 1.24 (**[Implementation detail]**), iterate in randomized order (**[Guaranteed]**), never shrink, and have non-addressable values; pre-size them.
+- Maps are Swiss tables since Go 1.24 (**[Implementation detail]**), iterate in an unspecified order (**[Guaranteed]**), never shrink, and have non-addressable values; pre-size them.
 - `append` grows by ~2× tapering to ~1.25×; pre-sizing turns log-many allocations into one; slice aliasing is a header consequence, fixed with a three-index slice.
 - Two variables sharing a 64-byte cache line invalidate each other on every write — 3.7× measured; pad values written concurrently by different cores, and only those.
 - The GC scans only pointer-containing words, so pointer-free layouts are cheaper to collect (Chapter 4).

@@ -5,7 +5,7 @@ description: GMP, run queues and work stealing, the fairness mechanisms that sto
 
 # The scheduler
 
-A latency-sensitive goroutine that wants to run every millisecond is starved for 32 milliseconds at a time, because the process has more CPU-bound goroutines than it has cores. A service's p99 doubles after a deploy that added a background worker doing tight-loop work. A goroutine that does a blocking file read takes a thread with it, and a service that does many of them finds itself with a thousand threads (Module 02's Chapter 1).
+A latency-sensitive goroutine that wants to run every millisecond is starved for 34 milliseconds at a time, because the process has more CPU-bound goroutines than it has cores. A service's p99 doubles after a deploy that added a background worker doing tight-loop work. A goroutine that does a blocking file read takes a thread with it, and a service that does many of them finds itself with a thousand threads (Module 02's Chapter 1).
 
 Module 02 covered the kernel's scheduler and what it does to threads. This chapter is the *Go* scheduler that sits on top: what it schedules, how it distributes work, what it does to be fair, and where its fairness runs out. Chapters 3 and 4 explained where your data lives; this one explains when your code runs.
 
@@ -43,10 +43,15 @@ Work stealing is why you do not have to think about load balancing: an idle P ta
 `GODEBUG=schedtrace=500` prints this state twice a second:
 
 ```
-SCHED 500ms: gomaxprocs=16 idleprocs=7 threads=20 spinningthreads=1 idlethreads=9 runqueue=1 [ 0 0 1 0 0 0 0 0 0 0 0 0 0 0 0 0 ]
+SCHED 7587ms: gomaxprocs=16 idleprocs=0 threads=19 spinningthreads=0
+  needspinning=1 idlethreads=2 runqueue=29
+  [ 2 2 1 1 1 2 1 1 1 1 1 1 1 1 1 1 ]
+  schedticks=[ 173 208 205 225 225 225 200 225 … ]
 ```
 
-`runqueue=1` is the global queue's depth; the bracketed list is each P's local queue depth; `idleprocs` is Ps with nothing to do; `threads` is Ms. A persistently non-empty global queue with `idleprocs=0` means more runnable goroutines than Ps — the CPU is oversubscribed, and everything waits its turn.
+(It's one long line; I broke it and cut the last list. This one is from the lab below, with 64 spinning goroutines, on Linux with Go 1.26.6.)
+
+`runqueue=29` is the global queue's depth; the first bracketed list is each P's local queue depth; `schedticks` counts how often each P has picked a goroutine; `idleprocs` is Ps with nothing to do; `threads` is Ms. Add it up: 29 + 19 waiting + 16 running = 64, the spinners. A persistently non-empty global queue with `idleprocs=0` means more runnable goroutines than Ps — the CPU is oversubscribed, and everything waits its turn.
 
 ## Fairness, and where it runs out
 
@@ -54,7 +59,7 @@ The scheduler has three fairness mechanisms, and knowing them explains the measu
 
 **Cooperative preemption at function calls.** Every function prologue checks whether the goroutine has been asked to yield. Because almost all Go code calls functions frequently, this covers most cases at essentially no cost.
 
-**Asynchronous preemption** (Go 1.14+), for the case cooperative preemption cannot reach: a goroutine in a tight loop with no function calls, no allocation, and no channel operations. `sysmon` — a dedicated thread that runs outside the P system — notices a goroutine that has been running for more than **10 ms** (`forcePreemptNS = 10 * 1000 * 1000`, verified in `proc.go`) and sends its thread a `SIGURG`; the signal handler suspends the goroutine at a safe point. What is **[Guaranteed]** is only that a goroutine in such a loop does not prevent the program from making progress; the 10 ms and the use of a signal are **[Implementation detail]**, and before Go 1.14 neither existed. This is the answer to the second prediction, and it is the mechanism Module 02's Chapter 9 measured as 204 `SIGURG` signals per second of spinning.
+**Asynchronous preemption** (Go 1.14+), for the case cooperative preemption cannot reach: a goroutine in a tight loop with no function calls, no allocation, and no channel operations. `sysmon` — a dedicated thread that runs outside the P system — notices a goroutine that has been running for more than **10 ms** (`forcePreemptNS = 10 * 1000 * 1000`, verified in `proc.go`) and sends its thread a `SIGURG`; the signal handler suspends the goroutine at a safe point. The language specification promises none of this: not the 10 ms, not the signal, and not even that the other goroutines get a turn. It's all **[Implementation detail]**, and before Go 1.14 it didn't exist. This is the answer to the second prediction, and it is the mechanism Module 02's Chapter 9 measured as 204 `SIGURG` signals per second of spinning.
 
 **The 61st-tick global-queue check**, above.
 
@@ -69,7 +74,15 @@ GOMAXPROCS=16
 
 With 15 spinners on 16 Ps, the heartbeat still finds a free P most of the time: p50 barely moves, but the p99 is five times the baseline and the max reaches 46 ms — it sometimes has to wait for a preemption. With **64 spinners on 16 Ps — four times oversubscribed — the p50 is 34 ms**: the heartbeat is now just one of 65 runnable goroutines, and preemption only guarantees it *a* turn, not a *prompt* turn. Asynchronous preemption prevents starvation; it does not provide low latency.
 
-Two things about the numbers themselves, both of which are Module 01's Chapter 5 in miniature. The baseline p50 of 1.75 ms for a 1 ms sleep is the platform's timer granularity — Windows timers are coarser than Linux's, so read the *excess* over baseline, not the absolute. And a second run of the same program on the same machine reproduced the p50s within 4% (1.68 / 1.56 / 32.61 ms) while the p99s differed by 2–3× (2.05 / 5.93 / 73.74 ms). **Medians are stable; tails are not.** One run's p99 is an anecdote — which is why the claim here is about the shape (flat, then a tail, then collapse) and not about any single tail number.
+Two things about the numbers themselves, both of which are Module 01's Chapter 5 in miniature. The baseline p50 of 1.75 ms for a 1 ms sleep is the platform's timer granularity — Windows timers are coarser than Linux's, so read the *excess* over baseline, not the absolute. And a second run of the same program on the same machine reproduced the p50s within 4% (1.68 / 1.56 / 32.61 ms), while the p99s of the two loaded rows differed by 2–3× (12.05 / 5.93 ms and 185 / 74 ms). The last row shows why: at 34 ms per gap, three seconds give about 90 samples, so its "p99" is simply the largest one. **Medians are stable; tails are not.** One run's p99 is an anecdote — which is why the claim here is about the shape (flat, then a tail, then collapse) and not about any single tail number.
+
+The same program on Linux (Ryzen 7 5800U, 16 Ps, Go 1.26.6) has the same shape with smaller numbers, because the timers are finer:
+
+```
+  0 CPU-bound goroutines + 1 heartbeat: p50   1.11ms  p99   1.51ms  max   2.09ms
+ 15 CPU-bound goroutines + 1 heartbeat: p50   1.06ms  p99    3.6ms  max   7.52ms
+ 64 CPU-bound goroutines + 1 heartbeat: p50   20.2ms  p99  40.38ms  max  40.42ms
+```
 
 The practical consequence, and it is Module 02's CPU-quota lesson from the other side: **keep runnable goroutines near `GOMAXPROCS`.** A background job doing tight-loop work in the same process as a latency-sensitive service will hurt it, and no amount of `GOMAXPROCS` tuning fixes oversubscription — bounded worker pools (Module 05) do.
 
@@ -134,7 +147,7 @@ Predict, then look:
 ## Common misconceptions
 
 - **"`GOMAXPROCS` limits threads."** It limits Ps — goroutines running Go code. Threads blocked in syscalls are additional (Module 02: 507 threads at `GOMAXPROCS=16`).
-- **"Goroutines are preempted fairly, so latency is fine."** Preemption prevents *starvation*; at 4× oversubscription the measured p50 was 32 ms. Fairness is not latency.
+- **"Goroutines are preempted fairly, so latency is fine."** Preemption prevents *starvation*; at 4× oversubscription the measured p50 was 34 ms. Fairness is not latency.
 - **"A tight loop with no function calls hangs the scheduler."** True before Go 1.14; since then `sysmon` signals the thread after 10 ms (asynchronous preemption).
 - **"Work stealing means I don't need bounded concurrency."** Stealing balances work across Ps; it does not reduce the number of runnable goroutines, which is what determines waiting.
 - **"Use a CPU profile to find latency problems."** A CPU profile shows where CPU goes; scheduler latency is time *not* running. The execution trace is the tool.

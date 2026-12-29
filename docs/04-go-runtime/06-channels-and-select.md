@@ -17,7 +17,7 @@ Rank these by cost per operation, and guess the ratios: (a) send + receive on a 
 
 ## What a channel is
 
-`make(chan T, n)` allocates one `hchan` on the heap, plus a ring buffer of `n` elements when `n > 0`. The structure (from `runtime/chan.go`, Go 1.26) is small and entirely unmagical:
+`make(chan T, n)` allocates one `hchan` on the heap, with room for a ring buffer of `n` elements when `n > 0` (in the same allocation if `T` has no pointers, in a second one if it has). The structure (from `runtime/chan.go`, Go 1.26) is small and entirely unmagical:
 
 | Field | Meaning |
 |---|---|
@@ -28,7 +28,7 @@ Rank these by cost per operation, and guess the ratios: (a) send + receive on a 
 | `closed` | the closed flag |
 | `lock` | a runtime mutex protecting **all** of the above |
 
-Two consequences fall straight out of that table. First, **a channel is a lock plus a queue plus a wait list** — there is nothing lock-free about it, which is why the cost comparison at the end of this chapter goes the way it does. Second, a channel value is a *pointer* to this structure (Chapter 2: 8 bytes in a struct), which is why channels are copied cheaply and why a `nil` channel is a distinct, meaningful state.
+Two consequences fall straight out of that table. First, **a channel is a lock plus a queue plus a wait list** — every operation that moves a value takes the lock, which is why the cost comparison at the end of this chapter goes the way it does. Second, a channel value is a *pointer* to this structure (Chapter 2: 8 bytes in a struct), which is why channels are copied cheaply and why a `nil` channel is a distinct, meaningful state.
 
 **[Implementation detail]** `hchan`'s fields and the `mutex` are Go 1.26; the *semantics* below are **[Guaranteed]** by the language specification.
 
@@ -77,7 +77,7 @@ CounterAtomic-16           12.06n ± 18%
 Reading these, in the order they should change your mind:
 
 - **A channel operation with no hand-off is ~25 ns.** `BufferedSameGoroutine` is two operations at 50 ns; `BufferedBatch` is 2,048 operations at 62.8 µs, i.e. 30.6 ns each. That is the lock plus a copy — comparable to an uncontended mutex, not to an atomic. **[Approximation]**
-- **A hand-off is ~350 ns.** The unbuffered round trip is 713 ns for two goroutine switches, matching Module 01's latency ladder (349 ns per switch) almost exactly. This is the number to carry: *the channel is cheap; waking a goroutine on another P is not.* A pipeline of five unbuffered stages costs microseconds per item in scheduling alone.
+- **A hand-off is ~350 ns.** The unbuffered round trip is 713 ns for two goroutine switches, matching Module 01's latency ladder (349 ns per switch) almost exactly. This is the number to carry: *the channel is cheap; parking one goroutine and waking another is not.* A pipeline of five unbuffered stages costs microseconds per item in scheduling alone.
 - **`select` costs about 65 ns more than a plain receive.** 116 ns for a send plus a two-case select, against 50 ns for a send plus a plain receive. The next section says where that goes.
 - **`select` with `default` is ~9 ns** — three times cheaper than a real channel operation, because the compiler rewrites a one-case-plus-default `select` into `selectnbrecv`/`selectnbsend`, which take a lock-free fast path and return immediately when the channel is not ready.
 - **A channel as a mutex costs 3.2× a mutex and 5× an atomic.** If the shared state is a counter, use an atomic; if it is a small struct, use a mutex. "Share memory by communicating" is advice about *ownership and design*, not a claim that channels are fast.
@@ -88,7 +88,7 @@ Reading these, in the order they should change your mind:
 
 **It shuffles a poll order.** Before examining anything, it builds `pollorder` — a Fisher–Yates shuffle of the case indices using `cheaprandn`. This is why **[Guaranteed]** a `select` with several ready cases chooses *uniformly at random*. That guarantee is deliberate: it prevents a busy channel in an earlier case from starving a later one, the same starvation concern as Chapter 5's 61st-tick rule. It is also why you cannot express priority with `select` directly; the idiom is a nested `select` with a `default`.
 
-**It sorts a lock order.** `lockorder` is built by heap-sorting the cases by channel address (`sortkey()`), and `selectgo` acquires every involved channel's lock in that order. This is textbook lock-ordering deadlock avoidance (Module 02's Chapter 1): two `select` statements over the same two channels in opposite source order would deadlock if each locked in its own order. Sorting by address gives every goroutine the same order.
+**It sorts a lock order.** `lockorder` is built by heap-sorting the cases by channel address (`sortkey()`), and `selectgo` acquires every involved channel's lock in that order. This is textbook lock-ordering deadlock avoidance ([Module 05's Chapter 7](../05-go-concurrency/07-deadlocks-livelocks-starvation.md) applies it to your own locks): two `select` statements over the same two channels in opposite source order would deadlock if each locked in its own order. Sorting by address gives every goroutine the same order.
 
 **It parks on every case at once.** If no case is ready, the goroutine enqueues a `sudog` on *each* channel's wait queue, parks once, and on wake-up dequeues itself from all the others. So a `select` over `k` channels does O(`k`) locking and O(`k`) queue work — the 65 ns above, and the reason a `select` over dozens of channels in a hot loop is a real cost rather than a rounding error.
 
@@ -168,7 +168,7 @@ Predict, then measure:
 
 ## Common misconceptions
 
-- **"Channels are lock-free."** `hchan` contains a `mutex` that protects every field. Channel operations are a lock plus a copy plus, sometimes, a scheduler operation.
+- **"Channels are lock-free."** `hchan` contains a `mutex` that protects every field. Channel operations are a lock plus a copy plus, sometimes, a scheduler operation. The one exception is the quick look a non-blocking `select` takes first: if the channel isn't ready, it gives up without the lock.
 - **"A buffered channel makes the send asynchronous."** It does until the buffer fills, at which point the behaviour changes abruptly to blocking. A buffer absorbs jitter; it does not add throughput.
 - **"Share memory by communicating means never use a mutex."** The proverb is about ownership. Measured here: a channel-guarded counter is 3.2× a mutex and 5× an atomic. The standard library uses mutexes extensively.
 - **"`select` picks the first ready case."** It shuffles a poll order and picks uniformly at random among ready cases — guaranteed, and load-bearing for starvation avoidance.
@@ -185,7 +185,7 @@ Measured order, cheapest first: (d) `select` with `default` **8.7 ns**, because 
 
 ## Summary
 
-- A channel is an `hchan`: a mutex, a ring buffer, two wait queues, and a closed flag. Nothing lock-free.
+- A channel is an `hchan`: a mutex, a ring buffer, two wait queues, and a closed flag. Every operation that moves a value takes the mutex.
 - A send takes one of three paths: direct stack-to-stack hand-off to a waiting receiver (then `goready` → `runnext`), a buffer write, or parking on `sendq`.
 - Measured: ~25 ns per channel operation without a hand-off, ~350 ns per goroutine hand-off, ~65 ns extra for `select`, ~9 ns for `select` with `default`. A channel-guarded counter is 3.2× a mutex and 5× an atomic.
 - A buffer absorbs jitter, it does not make sends asynchronous; sizing it large to hide a slow consumer converts backpressure into memory growth.
@@ -195,5 +195,5 @@ Measured order, cheapest first: (d) `select` with `default` **8.7 ns**, because 
 ## Further reading
 
 - [The Go Memory Model](https://go.dev/ref/mem) — go.dev (specification). The happens-before edges that channel operations create; Chapter 8 builds on it directly.
-- [`runtime/chan.go` and `runtime/select.go`](https://github.com/golang/go/blob/go1.26.6/src/runtime/chan.go) — the Go source (source). `chansend`, `send`/`sendDirect`, and `selectgo`; ~900 readable lines that contain everything in this chapter.
+- [`runtime/chan.go` and `runtime/select.go`](https://github.com/golang/go/blob/go1.26.6/src/runtime/chan.go) — the Go source (source). `chansend`, `send`/`sendDirect`, and `selectgo`; about 1,600 readable lines that contain everything in this chapter.
 - [Go Concurrency Patterns: Pipelines and cancellation](https://go.dev/blog/pipelines) — The Go Blog (article). The canonical patterns; read it now for the shapes, and revisit after Chapter 10 for how `context` replaced half of it.
