@@ -123,7 +123,7 @@ The comparison itself is nearly free. The expensive part is that a leaf only say
 
 There is a second price that isn't in the table: to build the tree, each server has to read all of its data. That is why repairs are planned for the night, and why they are forgotten. You know the result from Module 08: if a tombstone is removed before a repair has run, [deleted data comes back](../08-databases/14-nosql-access-patterns.md).
 
-This background comparison is called **anti-entropy**. Together with read repair and hints, there are three mechanisms that bring copies together, and only the last one also finds data that nobody reads.
+This background comparison is called **anti-entropy**. Together with read repair and hints, there are three mechanisms that bring copies together, and only this one also finds data that nobody reads.
 
 ## When is this the right choice?
 

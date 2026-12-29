@@ -57,7 +57,9 @@ Every change has a number in the log of its leader: LSN in PostgreSQL, GTID in M
 // After a write: remember where it is in the log.
 func (s *Session) Wrote(ctx context.Context, primary *pgx.Conn) error {
 	var lsn string
-	if err := primary.QueryRow(ctx, "SELECT pg_current_wal_insert_lsn()::text").Scan(&lsn); err != nil {
+	err := primary.QueryRow(ctx,
+		"SELECT pg_current_wal_insert_lsn()::text").Scan(&lsn)
+	if err != nil {
 		return err
 	}
 	s.Advance(lsn)

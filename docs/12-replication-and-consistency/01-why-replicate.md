@@ -77,7 +77,7 @@ The last line corresponds to one loss of this record in 38 billion years. This i
 | Where the three copies are | Failures in which something is lost | Blocks lost per failure, on average |
 |---|---:|---:|
 | on three random servers for each block | **90.9%** | 2.4 |
-| servers in fixed groups of three | **0.03%** | 2.7 |
+| servers in fixed groups of three | **0.024%** | 2.4 |
 
 With random placement, there are millions of different trios, and among 10 dead servers there is nearly always one complete trio. With fixed groups there are only 334 trios, so it hardly ever happens. But when it does, a whole group is lost at once, 10,000 blocks. The average is the same. The *risk* is something you choose: often a little, or rarely a lot. Since every loss means a search for the affected customers, most operators choose the second. The idea is known as [copysets](https://www.usenix.org/conference/atc13/technical-sessions/presentation/cidon).
 
@@ -127,7 +127,7 @@ If the table has only one line, somebody has forgotten a kind of failure.
 
 ```bash
 cd projects/labs
-go run ./12-replication-and-consistency/copieslab      # 3 seconds, no server needed
+go run ./12-replication-and-consistency/copieslab      # 1 second, no server needed
 ```
 
 Change the number of dead servers after the power failure to 3 and to 30, and predict the first column for random placement. The expected number of lost blocks grows with the third power. Then calculate the throughput for your own share of writes.

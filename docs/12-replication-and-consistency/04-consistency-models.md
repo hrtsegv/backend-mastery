@@ -83,7 +83,7 @@ You can also ask the other way round. Here is a small program: which results can
 | **Question, answer, reader.** A: x = 1. B: read x, y = 1. C: read y, read x | 8 | 7 | **7** | **8** |
 | **Two writers, two readers.** A: x = 1. B: x = 2. C and D: read x twice | 81 | **47** | 49 | 49 |
 
-Each of these programs is a pattern in real code, and each number that is one larger is a bug in it:
+Each of these programs is a pattern in real code, and each result beyond those that "sequential" permits is a bug in it:
 
 - **Announce, then look** is every home-made lock. "I set my flag, then I check whether somebody else has set theirs. If not, I may enter." With a causal store, both see 0, and both enter. This is also the pattern behind write skew in [Module 08](../08-databases/06-isolation-levels.md).
 - **Data, then flag** is every "write the file, then mark it as ready". It works with all three models, but only because A does both in one session. With two partitions, you get history 4.

@@ -69,14 +69,16 @@ What follows in practice? If all statements go to the primary, none of this conc
 T1 is still waiting. In the lab, its client had set `statement_timeout = 500ms`, and after 1.5 seconds it is waiting nevertheless. So somebody cancels it:
 
 ```text
-after 1.5 s, T1 is still waiting, in spite of statement_timeout = 500ms. Somebody cancels it:
+after 1.5 s, T1 is still waiting, in spite of statement_timeout = 500ms.
+Somebody cancels it:
   WARNING: canceling wait for synchronous replication due to user request
-  detail: The transaction has already committed locally, but might not have been replicated to the standby.
+  detail: The transaction has already committed locally, but might not
+          have been replicated to the standby.
   the error that the client of T1 gets: <nil>
   the primary shows  T1 and T2
 ```
 
-Read the third line twice. **The client gets no error.** Its commit was successful, it says. That the most important property is missing, the copy, is only in a warning, and most drivers throw warnings away. In pgx, you see it only if you set `OnNotice`.
+Read the line with `<nil>` twice. **The client gets no error.** Its commit was successful, it says. That the most important property is missing, the copy, is only in a warning, and most drivers throw warnings away. In pgx, you see it only if you set `OnNotice`.
 
 **[Implementation detail — PostgreSQL 18]** Both can be read in the source code. The timeout for statements is switched off before the commit begins (`finish_xact_command` in [`postgres.c`](https://github.com/postgres/postgres/blob/REL_18_STABLE/src/backend/tcop/postgres.c)). And a comment in [`syncrep.c`](https://github.com/postgres/postgres/blob/REL_18_STABLE/src/backend/replication/syncrep.c) explains the warning: at this point the server can't report an error, because the client would conclude that the transaction had been rolled back. It has already been committed. There is no honest answer in the protocol for "yes, but".
 

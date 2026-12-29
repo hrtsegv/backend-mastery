@@ -214,14 +214,17 @@ After reading Chapter 3, a colleague has built positions. There are two shards, 
 // FLAWED: do not copy
 type Session struct{ Position string } // in the memory of this instance, by user ID
 
-func (r *Router) Write(ctx context.Context, s *Session, shard int, sql string, args ...any) error {
+func (r *Router) Write(ctx context.Context, s *Session, shard int,
+	sql string, args ...any) error {
 	if _, err := r.primary[shard].Exec(ctx, sql, args...); err != nil {
 		return err
 	}
-	return r.primary[shard].QueryRow(ctx, "SELECT pg_current_wal_insert_lsn()::text").Scan(&s.Position)
+	return r.primary[shard].QueryRow(ctx,
+		"SELECT pg_current_wal_insert_lsn()::text").Scan(&s.Position)
 }
 
-func (r *Router) Read(ctx context.Context, s *Session, shard int, sql string, args ...any) (pgx.Rows, error) {
+func (r *Router) Read(ctx context.Context, s *Session, shard int,
+	sql string, args ...any) (pgx.Rows, error) {
 	for _, replica := range r.replicas[shard] {
 		var pos string
 		replica.QueryRow(ctx, "SELECT pg_last_wal_replay_lsn()::text").Scan(&pos)

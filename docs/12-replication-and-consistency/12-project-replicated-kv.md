@@ -87,9 +87,11 @@ type Position struct{ Term, Index uint64 }
 type Client struct{ /* knows all nodes and carries a position */ }
 
 func (c *Client) Put(ctx context.Context, key, value []byte) error
-func (c *Client) Get(ctx context.Context, key []byte, mode ReadMode) (value []byte, found bool, err error)
+func (c *Client) Get(ctx context.Context, key []byte, mode ReadMode) (
+    value []byte, found bool, err error)
 // CompareAndSet is evaluated by the leader, in the order of the log.
-func (c *Client) CompareAndSet(ctx context.Context, key, old, new []byte) (swapped bool, err error)
+func (c *Client) CompareAndSet(ctx context.Context, key, old, new []byte) (
+    swapped bool, err error)
 
 // ErrUnknown means: it may have happened, or may still happen. Never return anything
 // else after a timeout or a broken connection.

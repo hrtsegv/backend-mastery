@@ -57,7 +57,9 @@ var Register = porcupine.Model{
 	},
 }
 
-ops = append(ops, porcupine.Operation{ClientId: 3, Input: in, Call: t0, Output: out, Return: t1})
+ops = append(ops, porcupine.Operation{
+	ClientId: 3, Input: in, Call: t0, Output: out, Return: t1,
+})
 ok := porcupine.CheckOperations(Register, ops)
 ```
 

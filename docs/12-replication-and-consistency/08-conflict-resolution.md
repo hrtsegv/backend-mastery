@@ -146,8 +146,8 @@ And sometimes asking is right. Git merges most things automatically and shows th
 
 ```bash
 cd projects/labs
-go run ./12-replication-and-consistency/crdtlab        # 3 seconds, no server needed
-go test ./12-replication-and-consistency/crdtlab       # the three laws, 20,000 random cases
+go run ./12-replication-and-consistency/crdtlab    # 3 seconds, no server
+go test ./12-replication-and-consistency/crdtlab   # the laws, 20,000 cases
 ```
 
 Write a cart with *quantities* ("2 × tea") on the basis of the counter. What should happen if the phone increases the quantity while the laptop removes the item? Decide first, and then check whether your type does it. Then break the merge function of the `ORSet` on purpose, by leaving out the check of `Seen`, and look at which test complains.
