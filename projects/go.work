@@ -19,6 +19,7 @@ use (
 	./replkv
 	./scheduler
 	./sim
+	./sluice
 	./streamproc
 	./tcpserver
 	./wal
