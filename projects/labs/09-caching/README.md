@@ -80,4 +80,6 @@ Memcached 1.6.47, PostgreSQL 18.7, Docker on Ubuntu 24.04, Linux 6.8.0-155, Ryze
   calculate with fixed seeds and give the same numbers everywhere. `coldlab` is a
   model of a database, not a measurement.
 - In `strategylab` and `racelab`, the order of events is random. The counts change a
-  little from run to run, and the ranking does not.
+  little from run to run, and the ranking does not. One exception: "write DB, then set the
+  new value" in `racelab` gave 8 to 13% when a `SET` took 0.4 ms, and 28 to 30% when it
+  took 2 ms (2026-12-30, on battery). The lab prints this time.

@@ -54,12 +54,14 @@ The lab creates the unlucky situation on purpose. Each step can be delayed: one 
 |---|---|---:|
 | Delete the key, then write to the database | Set after a miss | **74.6%** |
 | Write to the database, then delete the key | Set after a miss | 10.6% |
-| Write to the database, then set the new value | Set after a miss | 8.5% |
+| Write to the database, then set the new value | Set after a miss | 8.5%, or **29%** |
 | Write, delete, and delete again 50 ms later | Set after a miss | 0 of 20,000 |
 | Write, then delete | Set only with a **lease** | 0 of 20,000 |
 | Set only if the **version** is newer | Set only if the version is newer | 0 of 20,000 |
 
-The percentages belong to this artificial situation. In your system they are much smaller, and for popular keys not zero. The order of the lines is what you should remember.
+The percentages belong to this artificial situation. In your system they are much smaller, and for popular keys not zero. Remember three groups: deleting first is by far the worst, writing first leaves a gap, and the last three left none here.
+
+Why does the third line have two numbers? It depends on how fast Redis answers. When the writer's `SET` took about 0.4 ms, 8 to 13% were wrong. In phases in which it took 2 ms, it was 28 to 30%. Deleting the key stayed between 7 and 14% in both.
 
 ### Deleting first is the worst choice
 
@@ -67,7 +69,7 @@ After the deletion, the next reader misses and loads the *old* row, because the 
 
 ### Setting the new value has a second race
 
-Besides the slow reader, two writers can overtake each other. The database orders their writes: 101, then 102. The cache may receive them as 102, then 101. **[Common practice]** This is why deletion is the default: two deletions have the same result in any order.
+Besides the slow reader, two writers can overtake each other. The database orders their writes: 101, then 102. The cache may receive them as 102, then 101. And the slower the cache is, the more often something overtakes something else. **[Common practice]** This is why deletion is the default: two deletions have the same result in any order.
 
 ### Deleting twice is a guess about time
 
@@ -80,9 +82,11 @@ The idea comes from Facebook's [memcache paper](https://www.usenix.org/conferenc
 Redis has no leases, but since version 8.4 it has a conditional `SET`, which is enough to build them:
 
 ```text
-SET address:7 lease:81f3 NX GET EX 2      after a miss: put a token there, if there is nothing
-   ... read from the database ...
-SET address:7 "<value>" IFEQ lease:81f3 EX 3600     store the value only if the token is still there
+after a miss, put a token there, if there is nothing:
+    SET address:7 lease:81f3 NX GET EX 2
+... read from the database ...
+store the value only if the token is still there:
+    SET address:7 "<value>" IFEQ lease:81f3 EX 3600
 ```
 
 The writer deletes the key as before, and with it the token. If the reader dies, the token expires after two seconds. If the token is evicted, the value is not stored. **In every doubtful case nothing is stored**, and that is what makes it safe. A second advantage: other readers see the token and know that somebody is already loading the value ([Chapter 6](./06-stampedes-and-hot-keys.md)).
@@ -148,7 +152,7 @@ cd projects/labs/09-caching && docker compose up -d --wait && eval "$(./addr.sh)
 cd .. && go run ./09-caching/racelab      # about a minute
 ```
 
-Go 1.26.6, Redis 8.12.2, PostgreSQL 18.7, Ryzen 7 5800U. The percentages change slightly from run to run, because the order of the steps is random.
+Go 1.26.6, Redis 8.12.2, PostgreSQL 18.7, Ryzen 7 5800U. The percentages change slightly from run to run, because the order of the steps is random. Only "set the new value" changes a lot, so the lab prints how long the last step took.
 
 ## Exercises
 
@@ -170,7 +174,7 @@ Go 1.26.6, Redis 8.12.2, PostgreSQL 18.7, Ryzen 7 5800U. The percentages change 
 
 ## Solution to the prediction
 
-**(a)** 8.5%, **(b)** 74.6%, **(c)** 10.6% of the 20,000 cases ended with a wrong value in the cache. With leases, versions or a second deletion, none did.
+**(a)** 8.5% when Redis is fast and 29% when it's slow, **(b)** 74.6%, **(c)** 10.6% of the 20,000 cases ended with a wrong value in the cache. With leases, versions or a second deletion, none did.
 
 ## Summary
 

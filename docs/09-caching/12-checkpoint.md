@@ -159,7 +159,8 @@ func (s *Service) ChangePrice(ctx context.Context, id, price int64) error {
         return err
     }
     defer tx.Rollback(ctx)
-    if _, err := tx.Exec(ctx, `UPDATE products SET price = $2 WHERE id = $1`, id, price); err != nil {
+    _, err = tx.Exec(ctx, `UPDATE products SET price = $2 WHERE id = $1`, id, price)
+    if err != nil {
         return err
     }
     s.redis.Del(ctx, key(id))
@@ -171,7 +172,8 @@ func (s *Service) Price(ctx context.Context, id int64) (int64, error) {
         return v, nil
     }
     var price int64
-    err := s.replica.QueryRow(ctx, `SELECT price FROM products WHERE id = $1`, id).Scan(&price)
+    err := s.replica.QueryRow(ctx,
+        `SELECT price FROM products WHERE id = $1`, id).Scan(&price)
     if err != nil {
         price = 0
     }

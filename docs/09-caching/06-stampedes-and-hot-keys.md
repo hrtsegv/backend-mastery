@@ -55,7 +55,8 @@ All waiting requests still wait for one full query. A lock protects the *databas
 If a value is refreshed shortly *before* it expires, there is no miss at all. But who does it, if all instances see the same expiry time? **XFetch** lets chance decide. Each request calculates:
 
 ```go
-early := -took * beta * math.Log(1-rand.Float64())   // took: how long loading took last time
+// took: how long loading took last time
+early := time.Duration(-float64(took) * beta * math.Log(1-rand.Float64()))
 if time.Now().Add(early).After(expires) { /* I refresh now */ }
 ```
 

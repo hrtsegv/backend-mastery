@@ -11,7 +11,7 @@ A developer wants to know how many sessions exist and types `KEYS session:*` int
 This is not a bug. It follows from the decision that makes Redis simple and fast.
 
 :::tip[Predict first]
-Eight clients each send a small `GET` every millisecond. Four times per second, another client runs `KEYS` over a million keys (89 ms). What are the median and the p99 of the small `GET`s? Then: Redis writes its log with `appendfsync everysec`, and you kill the process with `SIGKILL`. How many seconds of confirmed writes are lost?
+Eight clients each send a small `GET` every millisecond. Another client runs `KEYS` over a million keys (89 ms) again and again, with a pause of 250 ms in between. What are the median and the p99 of the small `GET`s? Then: Redis writes its log with `appendfsync everysec`, and you kill the process with `SIGKILL`. How many seconds of confirmed writes are lost?
 :::
 
 ## One thread for all commands
@@ -20,7 +20,7 @@ Redis waits for all connections at the same time with [`epoll`](../02-operating-
 
 The disadvantage is the same sentence read the other way: **the slowest command sets the pace for everyone.** The lab measures the small `GET`s of eight clients, from the moment at which each *should* have been sent:
 
-| At the same time, 4× per second | It takes | `GET` p50 | `GET` p99 | Slowest | Control |
+| At the same time, again and again, 250 ms apart | It takes | `GET` p50 | `GET` p99 | Slowest | Control |
 |---|---:|---:|---:|---:|---:|
 | Nothing | | 0.6 ms | 1.2 ms | 5 ms | 5 ms |
 | `KEYS` over 1 million keys | 89 ms | 0.8 ms | **87 ms** | 93 ms | 5 ms |
@@ -90,7 +90,8 @@ A cluster divides all keys into 16,384 **hash slots**, `CRC16(key) mod 16384`. E
 
 ```text
 SET user:1 Ada, sent to port 7001:     MOVED 10778 127.0.0.1:7002
-MGET user:1 user:2:                    CROSSSLOT Keys in request don't hash to the same slot
+MGET user:1 user:2:
+                    CROSSSLOT Keys in request don't hash to the same slot
 MGET user:{42}:name user:{42}:cart:    Ada 3
 ```
 
@@ -158,7 +159,7 @@ If it is not acceptable, there are three options: sessions in PostgreSQL with Re
 cd projects/labs/09-caching && docker compose up -d --wait && eval "$(./addr.sh)"
 (cd .. && go run ./09-caching/redislab)   # who waits for whom, 20 seconds
 ./throughput.sh                           # 45 seconds
-./redis.sh                                # crash, eviction, client tracking, 30 seconds
+./redis.sh                      # crash, eviction, client tracking, 30 seconds
 ./cluster.sh                              # slots and a failover, 15 seconds
 ```
 
@@ -184,7 +185,7 @@ Redis 8.12.2 and PostgreSQL 18.7 in Docker, go-redis 9.24.1, Ryzen 7 5800U on ma
 
 ## Solution to the prediction
 
-The median stays almost the same, **0.8 ms** instead of 0.6. The p99 is **87 ms**, as long as the `KEYS` command. For a third of each second, nobody is served.
+The median stays almost the same, **0.8 ms** instead of 0.6. The p99 is **87 ms**, as long as the `KEYS` command. For about a quarter of the time (89 of every 339 ms), nobody is served.
 
 With `everysec`, `SIGKILL` loses **nothing**. The operating system already has the data. Only a failure of the machine costs up to about a second.
 

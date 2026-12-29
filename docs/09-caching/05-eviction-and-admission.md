@@ -95,7 +95,8 @@ You choose the policy with `maxmemory-policy`:
 In a drill with room for about half of 100,000 keys, 20,000 of which were read again and again:
 
 ```text
-noeviction:     55759 keys left, ... one more SET: OOM command not allowed when used memory > 'maxmemory'.
+noeviction:     55759 keys left, ... one more SET:
+                OOM command not allowed when used memory > 'maxmemory'.
 allkeys-lru:    15544 of the 20,000 popular keys left
 allkeys-lfu:    20000 of the 20,000 popular keys left
 allkeys-random:  8753 of the 20,000 popular keys left

@@ -10,6 +10,7 @@ import (
 	"errors"
 	"fmt"
 	"math/rand/v2"
+	"slices"
 	"strconv"
 	"strings"
 	"sync"
@@ -49,6 +50,22 @@ func pause() {
 		time.Sleep(5 * time.Millisecond)
 	}
 }
+
+// step carries out the writer's last step, which tells the cache, and records how long it
+// takes. Setting the new value goes wrong much more often if that is slow. Deleting doesn't.
+func step(f func()) {
+	began := time.Now()
+	f()
+	took := time.Since(began)
+	stepsMu.Lock()
+	steps = append(steps, took)
+	stepsMu.Unlock()
+}
+
+var (
+	stepsMu sync.Mutex
+	steps   []time.Duration
+)
 
 type protocol struct {
 	name  string
@@ -126,31 +143,32 @@ func main() {
 		{"write DB, then set the new value", readAndSet, func(k int) {
 			v := dbWrite(k)
 			pause()
-			check(rdb.Set(ctx, name(k), v, time.Hour).Err())
+			step(func() { check(rdb.Set(ctx, name(k), v, time.Hour).Err()) })
 		}},
-		{"delete the key, then write DB", readAndSet, func(k int) { del(k); pause(); dbWrite(k) }},
-		{"write DB, then delete the key", readAndSet, func(k int) { dbWrite(k); pause(); del(k) }},
+		{"delete the key, then write DB", readAndSet, func(k int) { step(func() { del(k) }); pause(); dbWrite(k) }},
+		{"write DB, then delete the key", readAndSet, func(k int) { dbWrite(k); pause(); step(func() { del(k) }) }},
 		{"the same, and delete again 50 ms later", readAndSet, func(k int) {
 			dbWrite(k)
 			pause()
-			del(k)
+			step(func() { del(k) })
 			time.Sleep(50 * time.Millisecond)
 			del(k)
 		}},
-		{"write DB, delete; readers need a lease", readWithLease, func(k int) { dbWrite(k); pause(); del(k) }},
+		{"write DB, delete; readers need a lease", readWithLease, func(k int) { dbWrite(k); pause(); step(func() { del(k) }) }},
 		{"everyone stores only newer versions", func(k int) {
 			if err := rdb.Get(ctx, name(k)).Err(); errors.Is(err, redis.Nil) {
 				v := dbRead(k)
 				pause()
 				setIfNewer(k, v)
 			}
-		}, func(k int) { v := dbWrite(k); pause(); setIfNewer(k, v) }},
+		}, func(k int) { v := dbWrite(k); pause(); step(func() { setIfNewer(k, v) }) }},
 	}
 	const keys, rounds = 500, 40
 	fmt.Printf("2. %d times: a key has just expired, and 2 writers and 4 readers arrive within 2 ms\n", keys*rounds)
 	fmt.Println("   keys whose cached value is still wrong when all of them have finished:")
 	for _, p := range protocols {
 		wrong := 0
+		steps = steps[:0]
 		for range rounds {
 			check(rdb.FlushAll(ctx).Err())
 			var wg sync.WaitGroup
@@ -194,7 +212,9 @@ func main() {
 				}
 			}
 		}
-		fmt.Printf("   %-42s %6d  (%.2f%%)\n", p.name, wrong, 100*float64(wrong)/(keys*rounds))
+		slices.Sort(steps)
+		fmt.Printf("   %-42s %6d  (%5.2f%%)   the writer's SET or DEL takes %.1f ms\n",
+			p.name, wrong, 100*float64(wrong)/(keys*rounds), float64(steps[len(steps)/2].Microseconds())/1000)
 	}
 	_, err = db.Exec(ctx, `DROP TABLE race`)
 	check(err)

@@ -166,7 +166,7 @@ So even with messages, local copies keep a short TTL.
 ```bash
 cd projects/labs/09-caching && docker compose up -d --wait && eval "$(./addr.sh)"
 cd .. && go run ./09-caching/tierlab       # 25 seconds
-go run ./09-caching/worthlab               # the table with 1 to 200 instances, no server needed
+go run ./09-caching/worthlab               # the table, no server needed
 ./09-caching/redis.sh                      # part 3: Redis announces a changed key
 ```
 

@@ -58,16 +58,26 @@ Good libraries exist, and in production you should use one. You build your own i
 package memcache
 
 type Config[K comparable, V any] struct {
-    MaxBytes int64                 // required: limit for the sum of all weights
-    Weigh    func(k K, v V) int64  // required: bytes of an entry, including your estimate of the overhead
-    Policy   Policy                // LRU or TinyLFU
-    Shards   int                   // a power of two; 0 chooses from GOMAXPROCS
+    // Required: the limit for the sum of all weights, and the bytes of an
+    // entry, including your estimate of the overhead.
+    MaxBytes int64
+    Weigh    func(k K, v V) int64
 
-    TTL      time.Duration         // an entry is fresh for this long; 0 means forever
-    Jitter   float64               // shortens each TTL by a random share of up to this value, 0 to 1
-    StaleFor time.Duration         // how long an expired entry may still be served by Load
-    NegativeTTL time.Duration      // how long ErrNotFound is remembered; 0 means not at all
-    LoadTimeout time.Duration      // limit for one call of a load function, independent of the callers
+    Policy Policy // LRU or TinyLFU
+    Shards int    // a power of two; 0 chooses from GOMAXPROCS
+
+    // An entry is fresh for TTL; 0 means forever. Jitter shortens each TTL
+    // by a random share of up to this value, 0 to 1.
+    TTL    time.Duration
+    Jitter float64
+
+    // How long an expired entry may still be served by Load, and how long
+    // ErrNotFound is remembered; 0 means not at all.
+    StaleFor    time.Duration
+    NegativeTTL time.Duration
+
+    // Limit for one call of a load function, independent of the callers.
+    LoadTimeout time.Duration
 }
 
 var ErrNotFound = errors.New("memcache: not found")
@@ -86,7 +96,8 @@ func (c *Cache[K, V]) Delete(k K)
 
 // Load returns the value for k and calls load if there is none. Concurrent calls
 // for the same key share one call of load.
-func (c *Cache[K, V]) Load(ctx context.Context, k K, load func(context.Context) (V, error)) (V, error)
+func (c *Cache[K, V]) Load(ctx context.Context, k K,
+    load func(context.Context) (V, error)) (V, error)
 
 func (c *Cache[K, V]) Stats() Stats
 

@@ -82,7 +82,8 @@ func (c *Client) GetMany(ctx context.Context, keys []string) map[string][]byte
 
 // Load gets the value, or loads it under a lease and stores it. If the group cannot
 // be reached, it still calls load, within MaxLoads. Beyond that it returns ErrOverloaded.
-func (c *Client) Load(ctx context.Context, key string, ttl time.Duration, load func(context.Context) ([]byte, error)) ([]byte, error)
+func (c *Client) Load(ctx context.Context, key string, ttl time.Duration,
+    load func(context.Context) ([]byte, error)) ([]byte, error)
 
 // Delete removes the key from all its nodes and from the local tier. The error names
 // every node that did not confirm. The caller decides whether to repeat.
