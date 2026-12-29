@@ -2,7 +2,7 @@
 
 The authoring-side tracker: which modules exist, in what state, and what comes next. Update at the end of every session. The learner-side tracker is `docs/00-orientation/08-knowledge-map.md`.
 
-**Last updated:** 2026-12-29 · **Iteration:** 23, part 2 (Module 23: source expeditions, an unfamiliar codebase)
+**Last updated:** 2026-12-29 · **Iteration:** 23, part 3 (Module 23 complete, and with it all modules)
 
 ## Status values
 
@@ -41,7 +41,7 @@ The authoring-side tracker: which modules exist, in what state, and what comes n
 | 20 | System Design | draft | 23 + checkpoint | no new project; designs go into the learner's `notes/`, Chapters 11 and 21 are the designs of P4.1 and P4.2; 25 labs in `projects/labs/20-system-design`, 16 of them simulations or calculations | yes | Written in three parts; self-review run 2026-12-27; Parts 1 and 2 measured on battery with a warm processor, `gatelab`, `eightlab` and `roomlab -pg` on mains power; promote to *reviewed* once the learner has worked through it |
 | 21 | Production Engineering | draft | 11 + project page + checkpoint | deployment pass specified (no number, no scaffold) for P2.1 and P3.1; 12 labs in `projects/labs/21-production-engineering`, 4 of them simulations or calculations | yes | Self-review run 2026-12-27; measured on battery, with PostgreSQL 18.7 and k3s 1.37.4 in Docker for `miglab`, `undolab`, `rotatelab`, `wronglab` and `k3slab`; promote to *reviewed* once the learner has worked through it |
 | 22 | Advanced Projects & Capstone | draft | 1 chapter + 22 project pages + checkpoint | P4.1, P4.2 and P4.3 specified; `projects/metricsdb/dbtest`, `projects/gateway/gatetest`, `projects/sluice/sluicesim` and `projects/sluice/sluicereal` (real processes) are finished test benches; 17 labs in `projects/labs/22-advanced-projects` | yes, the defense | Written in four parts; self-review run 2026-12-29; parts 1, 2 and 4 measured on battery with a warm processor, part 3 on mains power; promote to *reviewed* once the learner has worked through it |
-| 23 | Expert Practice | drafting | 5/9 | no project; 4 labs in `projects/labs/23-expert-practice` | graduation | Parts 1 and 2 written 2026-12-29 |
+| 23 | Expert Practice | draft | 9 | no project; 8 labs in `projects/labs/23-expert-practice`, `gradlab` is the pull request of the seventh assessment | graduation, with material in Chapter 8 | Written in three parts; self-review run 2026-12-29; promote to *reviewed* once the learner has worked through it |
 
 Chapter counts are the tentative counts from each module's landing page; they change as modules are written.
 
@@ -59,20 +59,26 @@ Chapter counts are the tentative counts from each module's landing page; they ch
 
 ## Next up
 
-1. **Module 23, part 3**: Chapters 6 to 9 (incidents across several domains, interview synthesis, graduation review, beyond). The seventh assessment needs a pull request of several hundred lines and a design document that are *not* those of 23/02 and 23/03. The first assessment must not use River (dissected in 23/05). Do not start until the learner requests it.
-2. Its graduation review and the defense in [22/24](../docs/22-advanced-projects/24-sluice-defense.md) both lead to [Graduation](../docs/00-orientation/06-graduation.md): don't repeat the questions.
-3. **The grand checkpoints of Stages 3 to 6 come last**, after Module 23. The learner decided this on 2026-12-26: first the whole book. Their themes are fixed in [Milestones](../docs/00-orientation/04-milestones.md), and those of Stages 1 and 2 show the form: one incident, recorded evidence, a lab that reproduces it. Module 14's checkpoint uses payments and a rebalancing storm as well, so the causes in Stage 4 must be different.
-4. Learner review of Modules 01–22 and of the two grand checkpoints (work through them; record weak areas in the knowledge map); promote their status to *reviewed*. Implement P2.2 before P2.3, and P1.6 and P1.3 before P2.5; P2.4 is recommended/optional.
-5. Add a local search plugin to the site once there is enough content to search.
-6. Decide whether the Windows-oriented learner setup in `README.md` and `projects/README.md` should be rewritten for the Linux authoring machine or keep describing the Windows one — see the iteration 6 log and `authoring/CONTEXT.md`'s environment notes. This is a learner decision, not an authoring one.
-7. `05-go-concurrency/timelab` fails under `-race` (`TestBatcherFlushesOnInterval`: the test reads `b.flushed` while the batcher may write it later; `time.Sleep` isn't a synchronization). It did so before iteration 15 and passes without `-race`. Neither the chapter nor the code says that this is on purpose, so decide: repair it, or explain it in [05/09](../docs/05-go-concurrency/09-time.md), which prints the test's line numbers.
-8. Module 04's absolute timings come from the *Windows / i7-11850H* laptop, in two clock regimes. Its ratios were verified in both, and the absolutes are labelled. Tightening them needs that machine on AC power. The Linux / Ryzen 7 5800U laptop of iterations 6–9 cannot do it, so a rerun there would be a new set of numbers and not a correction.
+1. **The grand checkpoints of Stages 3 to 6.** All modules are written, so these are what is left. The learner decided this order on 2026-12-26. Their themes are fixed in [Milestones](../docs/00-orientation/04-milestones.md), and those of Stages 1 and 2 show the form: one incident, recorded evidence, a lab that reproduces it. Module 14's checkpoint uses payments and a rebalancing storm, and 23/06 uses a cache that empties during a rollout and a slow payment provider inside a transaction, so the causes must be different. The fifth graduation assessment needs an unseen one. Do not start until the learner requests it.
+2. Learner review of Modules 01–23 and of the two grand checkpoints (work through them; record weak areas in the knowledge map); promote their status to *reviewed*. Implement P2.2 before P2.3, and P1.6 and P1.3 before P2.5; P2.4 is recommended/optional.
+3. Add a local search plugin to the site once there is enough content to search.
+4. Decide whether the Windows-oriented learner setup in `README.md` and `projects/README.md` should be rewritten for the Linux authoring machine or keep describing the Windows one — see the iteration 6 log and `authoring/CONTEXT.md`'s environment notes. This is a learner decision, not an authoring one.
+5. `05-go-concurrency/timelab` fails under `-race` (`TestBatcherFlushesOnInterval`: the test reads `b.flushed` while the batcher may write it later; `time.Sleep` isn't a synchronization). It did so before iteration 15 and passes without `-race`. Neither the chapter nor the code says that this is on purpose, so decide: repair it, or explain it in [05/09](../docs/05-go-concurrency/09-time.md), which prints the test's line numbers.
+6. Module 04's absolute timings come from the *Windows / i7-11850H* laptop, in two clock regimes. Its ratios were verified in both, and the absolutes are labelled. Tightening them needs that machine on AC power. The Linux / Ryzen 7 5800U laptop of iterations 6–9 cannot do it, so a rerun there would be a new set of numbers and not a correction.
 
 ## Session log
 
 Short entries; git history has the details.
 
 Iterations 9 to 14 and the two grand checkpoints were written without commits, at the learner's request, and committed together on 2026-12-26, grouped by module. A commit in the middle of this series can therefore contain links to pages that only follow later.
+
+- **2026-12-29 · Iteration 23, part 3.** Chapters 6 to 9, and with them the last module. Chapter 6 (incidents across systems) takes Slack's outage of February 22, 2022, and `chainlab` simulates its form. Chapter 7 puts the interview sections together, without repeating 20/23; `asklab` draws questions from the book. Chapter 8 gives the seven assessments a calendar, material and solutions: a system to calculate (`answerlab`), a design at three scales, a pull request and a design document (`gradlab`). Chapter 9 is a rhythm and a short reading list. Planned Chapter 6, "grand checkpoints", became the method, because the checkpoints themselves come last. The graduation page now says "several" instead of "two" real bugs.
+
+  Findings that shaped the text: in the simulation, a queue of 1,000 at a database that does 250 per second and callers that leave after one second keep the incident going for ever, and with 200 it never begins; a reused `http.Request` sends an empty body on the second attempt over HTTP/2, while HTTP/1.1 on a kept connection repairs it silently (Go 1.26.6).
+
+  Mistakes during the work: a first proof of the empty body passed over HTTP/1.1 and seemed to show that it wasn't a bug, and only the test with HTTP/2 confirmed it. The first settings of `chainlab` collapsed on an ordinary day as well, so its parameters were chosen to show the effect. The first draft of 23/06 claimed that the rollout could have been stopped in time, which nobody had tested, and it was removed.
+
+  Checked: site build and typecheck without warnings; all four chapters and the index measured for cut-off tables and code (closed solutions not); gofmt, vet, tidy, tests and proofs under the race detector; suggested changes of `chainlab` tried; external links answer. Limits: `chainlab` is a small model and not Slack's system; `answerlab` assumes random arrivals (M/M/16); the solutions of the assessments were written by the author of the tasks, and nobody else has tried them.
 
 - **2026-12-29 · Iteration 23, part 2.** Chapters 4 and 5. Chapter 4 indexes the expeditions of all modules by five kinds of questions and adds eight new ones with answers (Go's HTTP/2 server and GC pacer, grpc-go, PostgreSQL's planner, Redis, Kafka, JetStream, etcd), each read at a pinned version. Chapter 5 is a complete cold read of River v0.51.3, a job queue on PostgreSQL. Its predictions are proven by `rescuelab`, which uses the real library and SIGKILL. The labs module has River as a new dependency.
 

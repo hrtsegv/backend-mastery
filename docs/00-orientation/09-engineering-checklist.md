@@ -503,6 +503,11 @@ This list grows. Each module adds the questions it teaches you to ask (marked wi
 - Which number is compared with this limit, and when exactly does it go down again? *(23)*
 - What does this library do if our process is killed right now? Have we read it, or tried it? *(23)*
 - Which jobs were given up before their attempts were used, and who sees that? *(14, 23)*
+- If we remove the trigger now, what keeps the incident going? *(10, 23)*
+- Is any queue longer than the callers' patience? (length ÷ throughput against the timeout) *(10, 23)*
+- What do we watch while we let people back in, and when do we go a step back? *(23)*
+- Does this job delete what's *missing* from a list? What if the list is incomplete? *(23)*
+- Do our HTTP clients follow redirects, and does a retry send its body again? *(6, 23)*
 - The error budget is empty: what do we work on now, and who may sign an exception? *(17)*
 
 ---

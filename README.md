@@ -45,9 +45,9 @@ notes/         private notes (git-ignored)
 
 ## Status
 
-Orientation is reviewed; Modules 01–22 are drafted with runnable labs and checkpoints,
+Orientation is reviewed; Modules 01–23 are drafted with runnable labs and checkpoints,
 Module 22's three large projects are specified with test benches,
 and Stages 1 and 2 have their grand checkpoints.
 Standalone projects are learner scaffolds. The grand checkpoints of Stages 3 to 6 follow
-after Module 23.
+next.
 See [authoring/STATUS.md](authoring/STATUS.md) for current status and next work.

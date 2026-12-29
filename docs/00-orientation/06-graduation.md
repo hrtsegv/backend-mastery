@@ -13,7 +13,7 @@ Graduation is assessed against that sentence, clause by clause.
 
 ## The graduation assessments
 
-Seven assessments, each producing an artifact that would survive scrutiny from a strong senior or staff engineer. They are taken at the end of Module 23 and are designed to be uncomfortable.
+Seven assessments, each producing an artifact that would survive scrutiny from a strong senior or staff engineer. They are taken at the end of Module 23 and are designed to be uncomfortable. [Module 23, Chapter 8](../23-expert-practice/08-graduation-review.md) has a calendar, the material and the solutions.
 
 ### 1. Cold read of an unfamiliar codebase
 
@@ -67,7 +67,7 @@ A 60-minute design review of the capstone by a skeptical reviewer, including: wh
 
 *Engineering judgment.*
 
-Review a substantial PR (several hundred lines, with two real bugs, one subtle concurrency issue, and one design problem) and a design document (with a hidden consistency flaw and an operational trap). Produce review comments as you would for a colleague.
+Review a substantial PR (several hundred lines, with several real bugs, one subtle concurrency issue, and one design problem) and a design document (with a hidden consistency flaw and an operational trap). Produce review comments as you would for a colleague.
 
 **Passing:** all planted issues found, no false alarms that would waste the author's time, and feedback that is constructive and prioritized.
 
