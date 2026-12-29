@@ -58,7 +58,7 @@ The only question is *when* to commit. `grouplab` lets a consumer die ten times 
 
 The last line looks perfect, but isn't. In the lab, the consumer dies *between* two events, never between the work and the commit. In reality this can happen. Then this one event is done twice. And there's one request to the broker per event, which costs a lot: in most systems, more than the work itself.
 
-So the usual choice is: commit after the work, every few seconds or per batch, and make the work **idempotent** ([Module 11](../11-distributed-foundations/05-delivery-semantics.md)). The size of the batch only decides *how much* is repeated.
+So the usual choice is: commit after the work, every few seconds or per batch, and make the work **idempotent** ([Module 11](../11-distributed-foundations/05-delivery-semantics.md)). The size of the batch only decides *how much* is repeated. (If you write a client yourself, there's one more trap: [a position that comes from an old generation](../22-advanced-projects/15-sluice-consumers.md#milestone-2c-the-bookmark).)
 
 ### The automatic commit
 

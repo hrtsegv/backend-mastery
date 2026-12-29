@@ -468,6 +468,15 @@ This list grows. Each module adds the questions it teaches you to ask (marked wi
 - What does the program load when it starts again after its configuration has killed it? *(22)*
 - Which check lets requests through if it fails, and which one doesn't? *(17, 22)*
 - Where do the connections go when this process stops, and how much does it cost the others? *(21, 22)*
+- Between which two numbers does this promise lie, and who may move each of them? *(22)*
+- "All", "alive", "current": all of whom, and who says so? *(13, 22)*
+- Who might lead next, and does it have the record? *(12, 13, 22)*
+- What does a new leader believe that was true only before it was one? *(13, 22)*
+- What has this process forgotten after a restart that others still rely on? *(22)*
+- Is this message still valid if it arrives a second time, two seconds later? *(11, 22)*
+- For how many files, connections or partitions does this one `Sync` count? *(07, 22)*
+- What do we remember per client, for how long, and what if there are a hundred times as many? *(22)*
+- What can't our tests reach, and which other tool can? *(18, 22)*
 
 ## Judgment
 

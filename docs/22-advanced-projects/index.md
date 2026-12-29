@@ -45,9 +45,23 @@ Here, too, one question runs through everything: **has a service seen this reque
 
 The two projects don't need each other. If you'd like to have a program that runs in front of your other projects soon, begin with this one.
 
-## Planned: Parts 3 and 4
+## Part 3: the capstone `sluice`, first half (P4.3)
 
-- **The capstone `sluice`,** a distributed event streaming platform, in phases 0 to 10. The proposal is in [Capstone](../00-orientation/05-capstone.md).
+12. [Project P4.3 · Capstone: sluice](./12-project-sluice.md) — the specification: a distributed log, six numbers and the rules by which they move, the guarantees, and a finished test bench in which machines burn.
+13. ["Confirmed means that all of them have it." All of whom?](./13-sluice-decisions.md) — phase 0, paper: a majority or a list, who asks whom, the bytes of a batch, and which time has to be longer than which.
+14. [The same broker, with a thousand partitions, was sixty times slower](./14-sluice-log.md) — phase 1, the log on one machine: one journal for all, the start after a crash, deleting, a protocol.
+15. [The bookmark went backwards 481 times, and everybody had followed the rules](./15-sluice-consumers.md) — phase 2, consumers: waiting at the broker, generations, and what a client has to forget.
+16. [The last partition got its new leader 18 seconds after the first](./16-sluice-controllers.md) — phase 3, controllers: facts instead of consequences, who's dead, and an epoch that needs no clock.
+17. [987 confirmed, 468 still there](./17-sluice-replication.md) — phase 4, replication: who might lead next, and does it have the record? With two errors that 4,000 green runs didn't find.
+18. [4.2 million producers per hour, and the brokers remembered every one of them](./18-sluice-delivery.md) — phase 5, delivery: recognizing repetitions, forgetting them again, and the consumer's half.
+
+The thread here: **a promise is an order between two numbers.** "Confirmed is final" means that an answer never leaves before the high watermark has passed the record. Each phase adds a number and a rule. When something is lost, ask which number moved too early.
+
+The six phases end with a system that's complete and that you can use. Part 4 makes it fast, safe and presentable.
+
+## Planned: Part 4
+
+- **The second half of `sluice`,** phases 6 to 10: measuring and making it faster, chaos, security and operation, an application on top, and the defense. The proposal is in [Capstone](../00-orientation/05-capstone.md#phases).
 
 ## Experiments
 
@@ -63,8 +77,14 @@ The labs are in `projects/labs/22-advanced-projects` and need no server:
 | `doorlab` | 9 | which order of the checks survives an attack? |
 | `shapelab` | 10 | what does a sample of a million requests miss? |
 | `crowdlab` | 11 | what does a customer cost who does nothing, and one who comes back? |
+| `listlab` | 13 | how long does a producer wait with a majority, and with a list? |
+| `filelab` | 14 | what does a confirmation cost with 1, 10, 100 and 1,000 files? |
+| `polllab` | 15 | how do readers wait, and when does a bookmark move back? |
+| `takeoverlab` | 16 | how long until every partition has a new leader? |
+| `epochlab` | 17 | which orders of all possible ones lose a confirmed record? |
+| `rememberlab` | 18 | which memory recognizes a repetition, and what does it weigh? |
 
-**How it was measured:** Ryzen 7 5800U with 16 threads, 14 GB of memory, NVMe SSD, Ubuntu 24.04 with Linux 6.8, Go 1.26.6, on battery with a warm processor. `windowlab`, `gaplab` and the first part of `cutlab` simulate or count with fixed seeds, so you'll get the same numbers. The same is true for `shapelab` and the second part of `oncelab`. For `headlab`, `doorlab` and `crowdlab`, only the ratios carry over.
+**How it was measured:** Ryzen 7 5800U with 16 threads, 14 GB of memory, NVMe SSD, Ubuntu 24.04 with Linux 6.8, Go 1.26.6, on battery with a warm processor. `windowlab`, `gaplab` and the first part of `cutlab` simulate or count with fixed seeds, so you'll get the same numbers. The same is true for `shapelab` and the second part of `oncelab`. `listlab`, `polllab`, `epochlab` and the first part of `rememberlab` always print the same, too. For `headlab`, `doorlab`, `crowdlab`, `filelab` and `takeoverlab`, only the ratios carry over; the last two were measured on mains power.
 
 ## Definition of done
 

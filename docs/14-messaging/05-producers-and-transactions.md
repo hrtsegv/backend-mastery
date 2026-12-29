@@ -41,7 +41,7 @@ The producer gets a number from the broker when it starts, the **producer ID**. 
 - already seen: don't write, but answer "done"
 - a gap: refuse
 
-These numbers are *in the log*, in the header of each batch. That's why a new leader knows them too.
+These numbers are *in the log*, in the header of each batch. That's why a new leader knows them too. (What this memory weighs, and what happens when files are deleted, is in the [capstone](../22-advanced-projects/18-sluice-delivery.md).)
 
 It's the session from [Module 13](../13-consensus-and-coordination/12-exactly-once-effects.md#inside-the-state-machine): a memory that belongs to the data and is replicated with it. **[Implementation detail]** Since Kafka 3.0 it's been the default. It needs `acks=all` and at most five requests at a time, because the broker remembers the last five batches per producer. If you write `acks=1` into the configuration of the Java client, idempotence is **switched off as well**, and only a line at the level INFO in the log tells you. If you've asked for it explicitly with `enable.idempotence=true`, the client refuses to start instead. So do that. (`franz-go` always refuses, unless you switch it off explicitly.)
 

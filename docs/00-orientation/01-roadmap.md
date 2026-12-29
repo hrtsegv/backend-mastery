@@ -408,7 +408,7 @@ Goal: integrate everything into substantial systems and into the habits of judgm
 
 ### 22 · Advanced Projects & Capstone — *Capstone*
 
-The Level 4 projects — **P4.1** [metrics database](../22-advanced-projects/02-project-metrics-database.md), **P4.2** [API gateway](../22-advanced-projects/07-project-api-gateway.md) — and the [Capstone](./05-capstone.md): a distributed, replicated, partitioned event streaming platform with a real application on top, built in phases with design docs, ADRs, runbooks, load and chaos reports, and a retrospective written to be defended in a serious interview.
+The Level 4 projects — **P4.1** [metrics database](../22-advanced-projects/02-project-metrics-database.md), **P4.2** [API gateway](../22-advanced-projects/07-project-api-gateway.md) — and the [Capstone](./05-capstone.md), **P4.3** [`sluice`](../22-advanced-projects/12-project-sluice.md): a distributed, replicated, partitioned event streaming platform with a real application on top, built in phases with design docs, ADRs, runbooks, load and chaos reports, and a retrospective written to be defended in a serious interview.
 
 By the end of its first part (documents and P4.1) you should be able to:
 - Keep a project of months in one piece: a thin version first, the riskiest part next, and one page with the numbers that several parts share.
@@ -422,6 +422,13 @@ By the end of its second part (P4.2) you should be able to:
 - Put checks and limits in an order that hits an attacker and not an office, and say who pays when that's no longer possible.
 - Replace the configuration of a running program so that each request sees one version, and find out what a change would do to customers who come twice a day.
 - Calculate what quiet connections cost, and stop a server without starting a crowd.
+
+By the end of its third part (first half of the capstone) you should be able to:
+- Say every promise of a replicated log as an order between two numbers, and name who may move each of them.
+- Choose between a majority and a list with numbers, and say who might lead next at any moment.
+- Replace a dead or sleeping leader without a clock, and explain why a quick restart needs a new epoch.
+- Follow a repetition from the producer to the result, and say at each step who recognizes it and for how long.
+- Check the rules of a protocol in a small world completely, and its program in a large one at random, and say what each of them can't see.
 
 ### 23 · Expert Practice — *L*
 

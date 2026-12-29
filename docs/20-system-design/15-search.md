@@ -33,7 +33,7 @@ For the lab, I wrote down 60 things that somebody might type: `cache stampede`, 
 | | A right chapter is first | Among the first three | Moved up | Moved down |
 |---|---:|---:|---:|---:|
 | Count the words | 15 | 23 | | |
-| **Rare words count more** | **33** | 44 | **41** | 4 |
+| **Rare words count more** | **33** | 44 | **41** | 3 |
 | BM25 | 34 | 41 | 15 | 15 |
 | + words in the title count 5 times | 32 | 41 | 4 | 4 |
 | + endings cut off (*restarts* = *restarted*) | 34 | 45 | 10 | 12 |
@@ -50,7 +50,7 @@ For the lab, I wrote down 60 things that somebody might type: `cache stampede`, 
 And look at the last column. Every step made something *worse*. Without a list, you'd hear only about these.
 
 :::note[How much is chance?]
-With 60 questions, 33 or 34 is the same. Don't compare the totals, count the movements: 41 up and 4 down isn't chance, 15 and 15 is. And I know the words of this book, because I wrote it. For a stranger, all numbers would be lower.
+With 60 questions, 33 or 34 is the same. Don't compare the totals, count the movements: 41 up and 3 down isn't chance, 15 and 15 is. And I know the words of this book, because I wrote it. For a stranger, all numbers would be lower.
 :::
 
 ## Half of the list stays closed
@@ -93,7 +93,7 @@ A person may see the documents of 2 of 50 teams. The simple way is to search fir
 | Results that are left, of 10 | 0.3 |
 | **Searches that show an empty page** | **43 of 60** |
 | Results to look at until a page is full | up to 639 |
-| "2,305 results found", but this person may know about | 80 |
+| "2,306 results found", but this person may know about | 80 |
 
 The empty page is a bug that you'd notice. The last line is one that you wouldn't. Whoever types `layoffs` and reads "14 results found, 0 shown" has learned enough.
 

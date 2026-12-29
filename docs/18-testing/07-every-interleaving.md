@@ -233,6 +233,7 @@ Errors in the order of steps aren't rare because they're complicated. They're ra
 
 ## Further reading
 
+- [Module 22: Replication in the capstone](../22-advanced-projects/17-sluice-replication.md#what-4000-runs-didnt-find) (type: chapter in this book). The same idea for a protocol between three machines: all orders, and an error that needs 18 steps.
 - [A Randomized Scheduler with Probabilistic Guarantees of Finding Bugs](https://people.cs.rutgers.edu/~sn349/papers/asplos2010.pdf) — Burckhardt, Kothari, Musuvathi, Nagarakatte, ASPLOS 2010 (type: paper). PCT. Sections 1 and 2 are enough for the idea.
 - [Explicit Locking](https://www.postgresql.org/docs/18/explicit-locking.html) — PostgreSQL (type: documentation). Which lock blocks whom. You need the table for tests like the one above.
 - [The Go Memory Model](https://go.dev/ref/mem) (type: specification). What's guaranteed between two steps, and what `-race` checks.

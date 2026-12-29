@@ -49,7 +49,7 @@ After this project, you'll read the source code of etcd as if a colleague had wr
 
 - **P3.3** puts a lock service on top, **P3.4** a scheduler.
 - [**P3.6**](../18-testing/13-project-simulation-harness.md) in Module 18 extends the simulator: damaged records, disks that stand still, histories checked with Porcupine.
-- The [capstone](../00-orientation/05-capstone.md) uses it for its metadata, or for each partition.
+- The [capstone](../22-advanced-projects/16-sluice-controllers.md) uses it for its metadata.
 
 ---
 

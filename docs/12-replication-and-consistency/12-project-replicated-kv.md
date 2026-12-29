@@ -50,7 +50,7 @@ You build a small replicated store **and** the machine that refutes your claims 
 
 - **P3.2** replaces the controller with elections. The log, the test bench and the checker stay.
 - [**P3.6**](../18-testing/13-project-simulation-harness.md) makes the test bench deterministic.
-- The [capstone](../00-orientation/05-capstone.md) uses the same mechanism for each partition.
+- The [capstone](../22-advanced-projects/17-sluice-replication.md) uses the same mechanism for each partition, with a list of copies that gets shorter and longer.
 
 ---
 

@@ -142,6 +142,7 @@ flowchart TB
 - **10 ⇢ 21, 18 ⇢ 21, 19 ⇢ 21:** single chapters of 21 go on where these stop: autoscaling after 10, the test with two versions after the contracts of 18, a new password and certificates after the key change of 19. They link to it and are readable without it.
 - **07 → 22, 15 → 22:** the metrics database of 22 is built from the log, the checksums and the merging of 07 and the encoder of 15, and it answers the questions about counters that 15 has asked.
 - **19 → 22:** the gateway of 22 begins with the page of requirements from the hardening pass, and refuses what two parsers would read differently.
+- **13 → 22, 14 → 22** (required anyway, through 20): the controllers of the capstone are the Raft from 13, its epochs are the fencing tokens from there, and its log, groups and delivery build what 14 has explained and measured with Kafka.
 - **08 ⇢ 09:** a cache is a replica without a protocol. Invalidation (09) uses commits, replica lag and the outbox from 08, and the question "can the database refill the cache?" needs 08's throughput curve.
 
 ### Safe reorderings

@@ -41,8 +41,8 @@ components; it is a proposal, not an existing service.
 ## State at exploration
 
 Orientation is reviewed. Modules 01–21 are fully drafted with checkpoints and
-self-review notes, awaiting learner review; of Module 22, parts 1 and 2 (documents, P4.1, P4.2) are
-written, and Module 23 has a landing page only. The grand checkpoints of [Stage 1](../docs/03-networking/19-grand-checkpoint-stage-1.md)
+self-review notes, awaiting learner review; of Module 22, parts 1 to 3 (documents, P4.1, P4.2, first
+half of the capstone) are written, and Module 23 has a landing page only. The grand checkpoints of [Stage 1](../docs/03-networking/19-grand-checkpoint-stage-1.md)
 and [Stage 2](../docs/06-go-production/17-grand-checkpoint-stage-2.md) are drafted. The learner
 wants those of Stages 3 to 6 only after Module 23. The graduation assessments are defined.
 Use STATUS for subsequent changes.
@@ -72,6 +72,7 @@ Use STATUS for subsequent changes.
 | [21 Production Engineering](../docs/21-production-engineering/index.md) | A readiness review that a program carries out, eight ways to bring out a version against six kinds of faults, canaries as arithmetic, eight changes with old and new versions at the same time, seven ways to move a column under load, configuration and flags as releases, stopping in a real Kubernetes, every way back at every moment, a new password and certificates, what an autoscaler's signal can't see and the bill at ten times the load, where data and backups really are, runbooks that can be started twice, repeated work and on-call turns. `projects/labs/21-production-engineering/` (`miglab`, `undolab`, `rotatelab` and `wronglab plan` need PostgreSQL in Docker; `k3slab` starts a privileged container with k3s, see below; `wronglab` is the spoiler for the checkpoint); the deployment pass over P2.1 and P3.1 is specified. |
 | [22 Advanced Projects](../docs/22-advanced-projects/index.md), part 1 | Templates for design, decisions, reports, runbooks and looking back; P4.1 metrics database: specification, taking in, blocks, questions, operation. Test bench: `projects/metricsdb/dbtest` (finished; `store_test.go` in it is a spoiler). Labs: `projects/labs/22-advanced-projects/`, no server needed. |
 | [22 Advanced Projects](../docs/22-advanced-projects/07-project-api-gateway.md), part 2 | P4.2 API gateway: specification, forwarding, identity and limits, new tables, operation. Test bench: `projects/gateway/gatetest` (finished; `gateway_test.go` in it is a spoiler, `simple_test.go` isn't). Labs `oncelab`, `doorlab`, `shapelab`, `crowdlab`. |
+| [22 Advanced Projects](../docs/22-advanced-projects/12-project-sluice.md), part 3 | P4.3 capstone `sluice`, phases 0 to 5: specification with six numbers, decisions, log, consumers, controllers, replication, delivery. Test bench: `projects/sluice/sluicesim` (finished; `log_test.go`, `cluster_test.go` and `broker_test.go` in it are spoilers, `simple_test.go` isn't). It doesn't find two planted errors on purpose (`TestRareErrors`); `epochlab` does. Labs `listlab`, `filelab`, `polllab`, `takeoverlab`, `epochlab`, `rememberlab`. |
 
 Standalone modules currently contain just `README.md` and `go.mod`, except `projects/raft`, which
 also has the finished test bench `raftsim` (no Raft in it):
@@ -104,15 +105,20 @@ race-clean tests, and failure injection; small chapter labs have a different bar
 
 ## Next curriculum entry point
 
-When asked to continue authoring, STATUS points to part 3 of
-[22 Advanced Projects & Capstone](../docs/22-advanced-projects/index.md): the capstone `sluice`,
-first half of its phases. Part 4 is the second half. Write one part per request. Chapter 1 of the
-module has the templates for documents that the capstone uses too.
+When asked to continue authoring, STATUS points to part 4 of
+[22 Advanced Projects & Capstone](../docs/22-advanced-projects/index.md): the second half of the
+capstone `sluice`, phases 6 to 10 with the defense. Its specification and phases 0 to 5 are in
+[22/12](../docs/22-advanced-projects/12-project-sluice.md) to 22/18. Write one part per request.
+Chapter 1 of the module has the templates for documents that the capstone uses too.
 
 The grand checkpoints of Stages 3 to 6 come after Module 23, by the learner's decision.
 
 Read targeted prerequisites rather than all previous modules:
 
+- For part 4 of Module 22: phase 8 has to change a format while old and new brokers run together;
+  [22/16](../docs/22-advanced-projects/16-sluice-controllers.md) has prepared it (facts in the
+  controllers' log need a number of their rules), and so has the version in the header of a batch.
+  Phase 5 promises a limit for producers, phase 1 a target of 30,000 confirmed batches per second.
 - For Module 22: the designs of P4.1 and P4.2 exist, and both are specified
   ([20/11](../docs/20-system-design/11-metrics-ingestion.md),
   [20/21](../docs/20-system-design/21-api-gateway.md)), the gateway's security requirements come
@@ -154,7 +160,10 @@ Read targeted prerequisites rather than all previous modules:
   shopping carts with a new form of discount, and one phone number that becomes several (21);
   Datadog in March 2023, a queue for a day behind a store that accepts ten minutes, a third of a
   payment, a cable in the sixth week, Google Cloud in June 2025, an office behind one address during
-  an attack, and a gateway whose quiet customers all come back (22); and those of Modules 15 and 16.
+  an attack, a gateway whose quiet customers all come back, the word "all" with three meanings in
+  one program, a broker with a thousand files, a bookmark that moves back, 10,000 partitions that
+  are repaired one after the other, Jepsen's test of Kafka in 2013, and PagerDuty in August 2025
+  (22); and those of Modules 15 and 16.
 
 ## Verification and environment pitfalls
 
@@ -186,6 +195,12 @@ interleave the candidates before claiming that one is faster (it happened again 
 `cutlab` without a warm-up showed a trend that was only the clock). And a ratio measured on
 battery can be wrong on mains power (PostgreSQL to Redis: 3× against 1.35×), so check
 `/sys/class/power_supply/*/online` first and name the power state.
+
+A bench with random crashes doesn't reach every error in a protocol. `sluicesim` misses two planted
+ones in 4,000 runs, and `epochlab` finds both by trying all orders of a world with three brokers and
+two records. For new protocols, write the rules down in such a small world first. State machines
+that write to a disk need one rule from the beginning: the first error ends everything, because the
+next `Sync` says that all is well.
 
 Test benches in `testing/synctest` bubbles have two traps. Virtual time stands still while a
 goroutine waits for a mutex, so a lock that's never released hangs the test for ever; and a

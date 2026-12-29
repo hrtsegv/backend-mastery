@@ -210,6 +210,7 @@ go run ./20-system-design/weightlab     # 4 s
 - Between cloud zones, the journey costs more than the place.
 - Only the order needs one place. The bytes can take another way.
 - Ask every team how old a message may be. The answer chooses the design.
+- One of these brokers, from the first file to the last guarantee, is [Project P4.3](../22-advanced-projects/12-project-sluice.md).
 
 ## Further reading
 
