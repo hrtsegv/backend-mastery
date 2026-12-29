@@ -18,6 +18,9 @@ Run everything from `projects/labs`.
 | `go run ./22-advanced-projects/takeoverlab -dir ~` | 16 | 3 s, a real disk |
 | `go run ./22-advanced-projects/epochlab` | 17 | 25 s, up to 4 GB of memory for a moment |
 | `go run ./22-advanced-projects/rememberlab` | 18 | 1 s |
+| `go run ./22-advanced-projects/cachelab -dir ~` | 19 | 45 s, Linux with `systemd-run --user`, 4 GB on a real disk |
+| `go run ./22-advanced-projects/versionlab` | 22 | 1 s |
+| `go run ./22-advanced-projects/relaylab` | 23 | 1 s, with `-pg` 15 s and Docker |
 
 Notes:
 
@@ -28,6 +31,10 @@ Notes:
   fixed seeds and always prints the same.
 - `filelab` and `takeoverlab` measure `Sync`. They make a directory in `-dir` and remove it at the
   end. On a `tmpfs`, `Sync` costs nothing, and the tables say nothing.
+- `cachelab` starts itself again with a limit of 600 MB for its memory and the page cache of its
+  files. It removes its directory at the end.
+- `versionlab` and `relaylab` try all orders of a small world and always print the same. With
+  `-pg`, `relaylab` starts a PostgreSQL 18 in a container of its own and removes it afterwards.
 - `epochlab` looks at all orders of a small world and prints the shortest way to lose a confirmed
   record, for nine wrong versions of the rules. `-show "name of the rule"` prints another story. If
   you want to find the rules of P4.3 yourself first, don't read its source: it contains them.
