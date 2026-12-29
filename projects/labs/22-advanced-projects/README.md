@@ -8,12 +8,20 @@ Run everything from `projects/labs`.
 | `go run ./22-advanced-projects/cutlab` | 4 | 15 s |
 | `go run ./22-advanced-projects/windowlab` | 5 | 6 s |
 | `go run ./22-advanced-projects/gaplab` | 6 | 10 s |
+| `go run ./22-advanced-projects/oncelab` | 8 | 25 s |
+| `go run ./22-advanced-projects/doorlab` | 9 | 12 s |
+| `go run ./22-advanced-projects/shapelab` | 10 | 1 s |
+| `go run ./22-advanced-projects/crowdlab` | 11 | 25 s, Linux, 1 GB of memory, 20,000 open files |
 
 Notes:
 
 - **What's measured and what's calculated.** `headlab` and the second part of `cutlab` measure
-  your machine. Don't run anything else at the same time. The rest counts or simulates with
+  your machine. Don't run anything else at the same time. So do
+  `doorlab` and `crowdlab`; both warm up the processor first. The first table of `oncelab` uses
+  real connections and changes a little from run to run. The rest counts or simulates with
   fixed seeds and always prints the same.
+- `crowdlab` starts itself a second time as the gateway and connects from 50 addresses in
+  `127.0.1.0/24`. Its "memory of the kernel" is an estimate from `/proc/meminfo`.
 - `headlab` writes real files and syncs them, so it depends on your disk.
 - The table about late samples in `gaplab` is calculated from the numbers of `headlab`. If yours
   are different, change the constants at the top of `late`.
