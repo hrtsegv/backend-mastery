@@ -1,6 +1,6 @@
 # Repository context map
 
-Last checked on **2026-12-27**. This is a navigation aid for future sessions, not a
+Last checked on **2026-12-29**. This is a navigation aid for future sessions, not a
 second progress tracker. Start with [AGENTS.md](../AGENTS.md); use
 [STATUS.md](STATUS.md) for live authoring status and next work.
 
@@ -32,7 +32,7 @@ components; it is a proposal, not an existing service.
 | New chapter, project page, or checkpoint | [Style guide](STYLE_GUIDE.md) and the matching file in [templates/](templates/) |
 | Project IDs, purpose, dependencies, definition of done | [Project catalogue](../docs/00-orientation/03-projects.md), then the project's linked module chapter |
 | Go workspace and implementation conventions | [projects/README.md](../projects/README.md), [go.work](../projects/go.work), the affected `go.mod` and project README |
-| Lab commands and required kernel/container flags | The specific chapter and lab source comments; [labs/README.md](../projects/labs/README.md) covers Modules 01–02 and the two grand checkpoint labs; Modules 07 to 22 each have a lab guide `projects/labs/<NN-module>/README.md` |
+| Lab commands and required kernel/container flags | The specific chapter and lab source comments; [labs/README.md](../projects/labs/README.md) covers Modules 01–02 and the two grand checkpoint labs; Modules 07 to 23 each have a lab guide `projects/labs/<NN-module>/README.md` |
 | Learner progress or weak areas | [Knowledge map](../docs/00-orientation/08-knowledge-map.md); authoring completion does not mean learner mastery |
 | Design questions to carry forward | [Engineering checklist](../docs/00-orientation/09-engineering-checklist.md) |
 | Capstone direction and phases | [Capstone proposal](../docs/00-orientation/05-capstone.md) |
@@ -177,7 +177,9 @@ run [deploy-site.yml](../.github/workflows/deploy-site.yml). Local URLs therefor
 also start with `/backend-mastery/`. If a build reports only the navbar links as
 broken after `baseUrl` changes, the webpack cache is stale: run `npm run clear`.
 `@mermaid-js/layout-elk` is a Mermaid bundling dependency; keep it even though
-diagrams do not select that layout.
+diagrams do not select that layout. A diagram with a syntax error doesn't fail the
+build: the reader sees an error box. A `;` inside the text of a note or message ends
+the statement and causes exactly that. Look at new diagrams in a browser.
 
 Broken Markdown links and site links fail `npm run build`; broken anchors warn
 and should be fixed. A previous build failed because YAML descriptions contained
@@ -277,9 +279,8 @@ is expected to report teaching examples:
   Stage 2 program needs about 4 GiB of memory.
 - `05-go-concurrency/racelab/testdata/` includes nested modules for old loop-variable
   semantics and vet demonstrations; preserve their separate language versions.
-- The iteration 6 log records pre-existing unreachable code in
-  `02-operating-systems/heapvsrss/main.go` as a vet finding. Recheck it if relevant;
-  do not describe all-lab vet as clean without addressing it.
+- `05-go-concurrency/timelab` and `02-operating-systems/heapvsrss` are clean since the
+  review of 2026-12-29 (`go test -race`, `go vet`). Older logs still name them.
 
 Module 06's labs use gRPC/protobuf, OpenTelemetry and `x/net`, `x/sync`, `x/sys`;
 inspect [labs/go.mod](../projects/labs/go.mod) for actual versions. Generated gRPC

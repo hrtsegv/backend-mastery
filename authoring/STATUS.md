@@ -2,7 +2,7 @@
 
 The authoring-side tracker: which modules exist, in what state, and what comes next. Update at the end of every session. The learner-side tracker is `docs/00-orientation/08-knowledge-map.md`.
 
-**Last updated:** 2026-12-29 · **Iteration:** 23, part 3 (Module 23 complete, and with it all modules)
+**Last updated:** 2026-12-29 · **Iteration:** 23, part 3 (Module 23 complete, and with it all modules) · **Final review:** part 1 done (Modules 00 to 03)
 
 ## Status values
 
@@ -20,7 +20,7 @@ The authoring-side tracker: which modules exist, in what state, and what comes n
 |---|---|---|---|---|---|---|
 | 00 | Orientation | reviewed | 10/10 | — | — | Roadmap, dependency graph, projects, milestones, capstone, graduation, challenges, knowledge map, checklist |
 | 01 | Engineering Foundations | draft | 10/10 | 5 experiments in `projects/labs/01-foundations` | yes | Self-review checklist run 2026-09-12; promote to *reviewed* once the learner has worked through it |
-| 02 | Operating Systems | draft | 12/12 | 25 Linux experiments in `projects/labs/02-operating-systems` + lab image `projects/labs/linux` | yes | Self-review run 2026-09-12; every number measured in the lab container; promote to *reviewed* once the learner has worked through it |
+| 02 | Operating Systems | draft | 12/12 | 27 Linux experiments in `projects/labs/02-operating-systems` + lab image `projects/labs/linux` | yes | Self-review run 2026-09-12; every number measured in the lab container; promote to *reviewed* once the learner has worked through it |
 | 03 | Networking | draft | 14 + 3 project pages + checkpoint | P1.1 P1.2 P1.3 specified; `projects/{tcpserver,httpserver,connpool}` scaffolded; 11 experiments in `projects/labs/03-networking` | yes | Self-review run 2026-09-18; every number measured in the lab container with `tc netem`; promote to *reviewed* once the learner has worked through it |
 | 04 | Go Runtime | draft | 12/12 | 10 measured experiments in `projects/labs/04-go-runtime` (the Go Runtime Lab) | yes | Self-review run 2026-09-19; every number measured on the authoring machine, `-race` and detector-overhead figures in the Linux container; promote to *reviewed* once the learner has worked through it |
 | 05 | Go Concurrency | draft | 12 + 2 project pages + checkpoint | P1.4 P1.5 specified; `projects/{workerpool,ratelimit}` scaffolded; 12 experiments in `projects/labs/05-go-concurrency` | yes | Self-review run 2026-09-30; timing experiments run in the Linux container (Windows `time.Now()` steps ~0.5 ms); promote to *reviewed* once the learner has worked through it |
@@ -59,18 +59,27 @@ Chapter counts are the tentative counts from each module's landing page; they ch
 
 ## Next up
 
-1. **The grand checkpoints of Stages 3 to 6.** All modules are written, so these are what is left. The learner decided this order on 2026-12-26. Their themes are fixed in [Milestones](../docs/00-orientation/04-milestones.md), and those of Stages 1 and 2 show the form: one incident, recorded evidence, a lab that reproduces it. Module 14's checkpoint uses payments and a rebalancing storm, and 23/06 uses a cache that empties during a rollout and a slow payment provider inside a transaction, so the causes must be different. The fifth graduation assessment needs an unseen one. Do not start until the learner requests it.
-2. Learner review of Modules 01–23 and of the two grand checkpoints (work through them; record weak areas in the knowledge map); promote their status to *reviewed*. Implement P2.2 before P2.3, and P1.6 and P1.3 before P2.5; P2.4 is recommended/optional.
-3. Add a local search plugin to the site once there is enough content to search.
-4. Decide whether the Windows-oriented learner setup in `README.md` and `projects/README.md` should be rewritten for the Linux authoring machine or keep describing the Windows one — see the iteration 6 log and `authoring/CONTEXT.md`'s environment notes. This is a learner decision, not an authoring one.
-5. `05-go-concurrency/timelab` fails under `-race` (`TestBatcherFlushesOnInterval`: the test reads `b.flushed` while the batcher may write it later; `time.Sleep` isn't a synchronization). It did so before iteration 15 and passes without `-race`. Neither the chapter nor the code says that this is on purpose, so decide: repair it, or explain it in [05/09](../docs/05-go-concurrency/09-time.md), which prints the test's line numbers.
-6. Module 04's absolute timings come from the *Windows / i7-11850H* laptop, in two clock regimes. Its ratios were verified in both, and the absolutes are labelled. Tightening them needs that machine on AC power. The Linux / Ryzen 7 5800U laptop of iterations 6–9 cannot do it, so a rerun there would be a new set of numbers and not a correction.
+1. **The final review, parts 2 to 7**, requested by the learner on 2026-12-29. Part 1 (orientation and Modules 01 to 03) is done. Next: 04 and 05; then 06 to 08, 09 to 12, 13 to 16, 17 to 20, and 21 to 23. For each chapter: check claims against sources and code, recalculate the numbers, and test whether the invented evidence of a checkpoint fits together. The last part reruns `20-system-design/ranklab`, whose results change with the text of Modules 01 to 19, and decides about the search plugin.
+2. **The grand checkpoints of Stages 3 to 6.** All modules are written, so these are what is left. The learner decided this order on 2026-12-26. Their themes are fixed in [Milestones](../docs/00-orientation/04-milestones.md), and those of Stages 1 and 2 show the form: one incident, recorded evidence, a lab that reproduces it. Module 14's checkpoint uses payments and a rebalancing storm, and 23/06 uses a cache that empties during a rollout and a slow payment provider inside a transaction, so the causes must be different. The fifth graduation assessment needs an unseen one. Do not start until the learner requests it.
+3. Learner review of Modules 01–23 and of the two grand checkpoints (work through them; record weak areas in the knowledge map); promote their status to *reviewed*. Implement P2.2 before P2.3, and P1.6 and P1.3 before P2.5; P2.4 is recommended/optional.
+4. Add a local search plugin to the site once there is enough content to search.
+5. Module 04's absolute timings come from the *Windows / i7-11850H* laptop, in two clock regimes. Its ratios were verified in both, and the absolutes are labelled. Tightening them needs that machine on AC power. The Linux / Ryzen 7 5800U laptop of iterations 6–9 cannot do it, so a rerun there would be a new set of numbers and not a correction.
 
 ## Session log
 
 Short entries; git history has the details.
 
 Iterations 9 to 14 and the two grand checkpoints were written without commits, at the learner's request, and committed together on 2026-12-26, grouped by module. A commit in the middle of this series can therefore contain links to pages that only follow later.
+
+- **2026-12-29 · Final review, part 1.** Orientation and Modules 01 to 03 read line by line, and mechanical checks over the whole book.
+
+  Wrong and corrected, the important ones: the lease in 01/06 let nobody take over after a crash in the same hour (it now has a "finish" step, tested against PostgreSQL 18.7); two diagrams in Module 03 showed an error box; 03/11 said that Go repeats PUT and DELETE (it repeats GET, HEAD, OPTIONS, TRACE, and requests with an `Idempotency-Key`); 03/08 had a wrong `Content-Length` in its first example and said that every handler without a length answers in chunks; the accept loop in P1.1 would have stopped the server at `EMFILE`; 02/06 explained the `EAGAIN` reads with draining, and Go doesn't drain; 02/09 had the `preStop` hook outside the grace period; 03/06 counted eight DNS queries for a name that needs two; 03/13 said that gRPC asks DNS on a timer.
+
+  Evidence that didn't fit together was replaced in the checkpoints: 01/10 (caching part), 02/12 (parts 1, 2, 4, 5, and 6 with a real trace), 03/18 (part 1 with numbers from a real run, part 2 recalculated).
+
+  Also: 257 reading entries got links (224 addresses); short sidebar names for 49 chapters; wider text column and smaller code font; setup instructions are Linux-first; `timelab` has no race any more, and `heapvsrss` no unreachable code.
+
+  Checked: site build and typecheck; all 366 pages in a headless browser at 1400 px (no console error), and each of the 108 diagrams is drawn; `go vet` for the labs of Modules 02, 03 and 05; tests of `timelab` and of Modules 02 and 03 under the race detector. 214 of the new addresses answered with the page. The other ten refuse automatic requests; the papers among them were confirmed with their DOI at Crossref, and the two Netflix articles by an archived copy. Limits: the new handshake measurements in 03/07 and 03/18 were made on battery power. About 200 code blocks are still wider than the column at 1400 px and scroll. Five books have no link, because no page of a publisher could be checked.
 
 - **2026-12-29 · Iteration 23, part 3.** Chapters 6 to 9, and with them the last module. Chapter 6 (incidents across systems) takes Slack's outage of February 22, 2022, and `chainlab` simulates its form. Chapter 7 puts the interview sections together, without repeating 20/23; `asklab` draws questions from the book. Chapter 8 gives the seven assessments a calendar, material and solutions: a system to calculate (`answerlab`), a design at three scales, a pull request and a design document (`gradlab`). Chapter 9 is a rhythm and a short reading list. Planned Chapter 6, "grand checkpoints", became the method, because the checkpoints themselves come last. The graduation page now says "several" instead of "two" real bugs.
 
