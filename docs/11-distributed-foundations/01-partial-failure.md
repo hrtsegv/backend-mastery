@@ -30,7 +30,7 @@ A client calls a payment service over HTTP and waits for 300 ms. The call can br
 
 Look at the two `io.EOF` lines. It is the same error, byte for byte, with opposite meanings. The three timeouts are worse. In the last one, even a careful check at the moment of the error ("has it been charged?") gives the answer no, and a second later the answer is yes.
 
-Only `ECONNREFUSED` proves something. There was never a connection, so there was never a request. All others mean the same: **you don't know**.
+Only `ECONNREFUSED` proves something. There was never a connection, so there was never a request. (That holds for a single attempt. [Below](#your-library-repeats-too), you'll see a case in which even this one is worthless.) All others mean the same: **you don't know**.
 
 ```mermaid
 sequenceDiagram
@@ -64,11 +64,11 @@ So write the third result into your code. This function is from the lab, and it 
 
 ```go
 // outcomeOf says what a caller may conclude about the effect of a request.
-func outcomeOf(resp *http.Response, err error) outcome {
+// sent is true as soon as any attempt has left this process.
+func outcomeOf(resp *http.Response, err error, sent bool) outcome {
 	if err != nil {
-		var op *net.OpError
-		if errors.As(err, &op) && op.Op == "dial" {
-			return notDone // there was no connection, so no request
+		if !sent {
+			return notDone // no server can have seen the request
 		}
 		return unknown
 	}
@@ -76,7 +76,7 @@ func outcomeOf(resp *http.Response, err error) outcome {
 	case resp.StatusCode < 300:
 		return done
 	case resp.StatusCode < 500 && resp.StatusCode != http.StatusRequestTimeout:
-		return notDone // refused. The server has to promise that, so read its documentation
+		return notDone // refused. The server has to promise that: read its docs
 	}
 	return unknown // 500, 502, 504: somebody on the way has failed, at any point
 }
@@ -106,6 +106,16 @@ The second part of the lab calls `client.Do` exactly **once**, on a connection t
 **[Guaranteed]** The documentation of `net/http.Transport` says so: after a network error on a connection that has already been used, it repeats `GET`, `HEAD`, `OPTIONS` and `TRACE`, and also every request with an `Idempotency-Key` header, if the body can be sent again. There is a good reason for it. A server closes an idle connection at the same moment in which the client sends, and the client can't know whether the request was seen ([Module 03](../03-networking/11-connection-management.md)).
 
 Two consequences are easy to miss. A `GET` that changes something is executed twice sooner or later. And whoever sends the header `Idempotency-Key` to a server that *ignores* it has switched on automatic duplicates.
+
+It gets worse if the server doesn't come back. In the third part of the lab, it does its work, and then the whole process dies. The repetition meets a port on which nobody listens any more:
+
+| Request | What the client sees | Executed |
+|---|---|---:|
+| `GET` | `ECONNREFUSED` | **1** |
+| `POST` | `io.EOF` | 1 |
+| `POST` with an `Idempotency-Key` header | `ECONNREFUSED` | **1** |
+
+The money has been moved, and the error says that nobody was there. That's true, but only for the *second* attempt, and `client.Do` doesn't mention the first. So as soon as somebody repeats, the type of an error proves nothing. That is why `outcomeOf` doesn't look at it and asks something else: has *any* attempt left this process? In Go, [`net/http/httptrace`](https://pkg.go.dev/net/http/httptrace) can tell you (`WroteHeaders`).
 
 Look at the whole way between your user and your database: browser, mobile library, CDN, gateway, service mesh, your client, the database driver. Each of them may repeat, and each was configured by someone else.
 
@@ -160,7 +170,7 @@ Coordination is the attempt to answer these questions together. It costs round t
 
 ```bash
 cd projects/labs
-go run ./11-distributed-foundations/unknownlab      # 10 seconds, real connections on localhost
+go run ./11-distributed-foundations/unknownlab      # 10 seconds, real connections
 ```
 
 Read the first table, cover the first column with your hand, and try to conclude from the error what happened. Then change `slow` to 200 ms: which line changes, and which one doesn't? Finally, give the server its answer *before* it charges. Which line is now wrong in a new way?
@@ -185,7 +195,7 @@ Read the first table, cover the first column with your hand, and try to conclude
 
 ## Solution to the prediction
 
-There are **three** different errors for six failures: `ECONNREFUSED`, `io.EOF` and `DeadlineExceeded`. **Only the first** proves that nothing was charged.
+There are **three** different errors for six failures: `ECONNREFUSED`, `io.EOF` and `DeadlineExceeded`. **Only the first** proves that nothing was charged, and only if there was a single attempt: if the library repeats the request and the server is gone by then, you see `ECONNREFUSED` *after* a charge.
 
 One `client.Do` can execute the request **twice** if the connection was used before and the request is a `GET` or carries an `Idempotency-Key`. Proxies on the way can add more.
 

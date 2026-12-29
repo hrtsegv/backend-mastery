@@ -44,7 +44,7 @@ The most valuable thing about a connection error is what it *eliminates*. From C
 
 Three things to read off this table, and they are the chapter's core.
 
-**`connection refused` is good news.** It is fast (1 ms, measured), unambiguous, and it means the host is up and the network path works — a process is simply not listening on that port. Wrong port, service not started, or crashed. It is never a network problem, and it is always safe to retry.
+**`connection refused` is good news.** It is fast (1 ms, measured), unambiguous, and it means the host is up and the network path works — a process is simply not listening on that port. Wrong port, service not started, or crashed. It is never a network problem, and it is safe to retry. (One trap: an HTTP client that repeats requests by itself may show you the refusal of the *second* attempt, after the first one was processed. [Module 11](../11-distributed-foundations/01-partial-failure.md#your-library-repeats-too) measures it.)
 
 **Dial timeouts are slow and blind.** The blackhole case took 6 s and produced five SYN retransmissions ~1 s apart (measured in the same run; Module 02, Chapter 5 has the schedule). You learn nothing except "no answer" — the host may be down, a firewall may be dropping, or a route may be missing. The *duration* is the tell: a refused comes back in milliseconds; a timeout takes seconds because it is waiting out retransmissions.
 
@@ -77,8 +77,10 @@ A method, not a list — each tool answers a specific question, and the order na
 `tcpdump` is the tool of last resort and first truth. The invocation that answers most questions:
 
 ```bash
-tcpdump -i any -nn -ttt 'tcp port 8080'     # -nn: no name resolution; -ttt: delta between packets
-tcpdump -i any -nn -s0 -w /tmp/cap.pcap 'host 10.0.4.17'   # capture to a file for Wireshark
+# -nn: no name resolution; -ttt: delta between packets
+tcpdump -i any -nn -ttt 'tcp port 8080'
+# capture to a file for Wireshark
+tcpdump -i any -nn -s0 -w /tmp/cap.pcap 'host 10.0.4.17'
 ```
 
 What to look for, mapping back to the module:
@@ -167,7 +169,7 @@ Predict, then look:
 - **"A timeout means the request didn't happen."** A dial timeout means it did not; a timeout *after* connecting means you do not know — and that ambiguity is what idempotency exists for.
 - **"Errors are errors; count them together."** Refused, reset, and the two timeouts have different causes and different retry safety. Collapsing them destroys the diagnosis.
 - **"Start with tcpdump."** Start with the error class, then `ss` and counters. Capture when the cheap tools have not answered it.
-- **"Retrying is safe because the error says it failed."** Only `connection refused` and dial timeouts are unambiguously safe. The rest need idempotency.
+- **"Retrying is safe because the error says it failed."** Only `connection refused` and dial timeouts are unambiguously safe, if nothing was sent before them. The rest need idempotency.
 
 ## Interview perspective
 

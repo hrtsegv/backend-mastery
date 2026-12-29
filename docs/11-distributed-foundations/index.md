@@ -49,7 +49,7 @@ Most labs are simulations in virtual time or try out all possibilities. They nee
 
 | Experiment | What it shows |
 |---|---|
-| `unknownlab` | Real connections: seven failures, three errors, and a request that `net/http` executes twice |
+| `unknownlab` | Real connections: six failures, three errors, a request that `net/http` executes twice, and a refusal that hides a payment |
 | `detectlab` | False alarms against detection time; φ = 8 promises one false alarm in three years and causes 92 per day |
 | `clocklab` | How wrong this machine's clock may be; one fast clock makes 81% of the writes vanish; what waiting costs |
 | `orderlab` | How little a Lamport timestamp proves, and a store that keeps 100 versions instead of 2 |

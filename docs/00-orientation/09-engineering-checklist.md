@@ -104,6 +104,7 @@ This list grows. Each module adds the questions it teaches you to ask (marked wi
 - Is work abandoned when its caller goes away, or does the request context stop at the handler? *(06)*
 - Into which *state* does this operation go after a timeout, and who resolves that state if the user has left? *(11)*
 - Who else repeats this request: browser, SDK, proxy, mesh, driver? What is the ratio of attempts at the last service to user requests? *(06, 11)*
+- If the client library repeats by itself, do we judge by the error of the last attempt, or by whether anything was ever sent? *(03, 11)*
 - Is every caller's timeout longer than all attempts of its callee together, or does the remaining time travel with the request? *(11)*
 - If this timeout is wrong, do we become slow or wrong? *(11)*
 - What does a false alarm of this failure detector cost, and is the threshold chosen for that reaction? *(11)*

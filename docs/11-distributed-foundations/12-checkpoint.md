@@ -89,7 +89,7 @@ The report of the provider (its clock):
 
 The user from 14:03 still sees "Something went wrong" although the refund was created. That isn't good enough: the customer calls or tries again. It takes a state `checking`, an honest text, and a job that asks the provider with the same key.
 
-**6.** Each request caused two keys, so 2 × 720 = **1,440 refunds**. 540 would have been right, so **900 are too many: 34,200 €**. (An assumption is that everybody pressed during the slow phase. Clicks after 14:21, such as the one with `f4`, come on top.)
+**6.** Each request caused two keys, so 2 × 720 = **1,440 refunds**. 540 would have been right, so **900 are too many: 34,200 €**. (An assumption is that everybody pressed during the slow phase. Clicks after the slowdown, such as the one with `f4`, come on top.)
 
 The own database says "failed" for all, so it can't be the source. The truth is at the other *end*: get the provider's report, group it by order, and take all orders with more than one refund. This requires that the order number is part of what is sent to the provider. That comparison should have run every night anyway.
 
@@ -240,7 +240,8 @@ A colleague asks you for a review. The job writes daily totals into PostgreSQL, 
 ```go
 // FLAWED: do not copy
 func (j *Job) Run(ctx context.Context) error {
-	ok, err := j.redis.SetNX(ctx, "totals-lock", "locked", 30*time.Second).Result()
+	ok, err := j.redis.SetNX(ctx,
+		"totals-lock", "locked", 30*time.Second).Result()
 	if err != nil {
 		log.Print("redis is not available, continuing without a lock")
 	} else if !ok {
@@ -254,7 +255,8 @@ func (j *Job) Run(ctx context.Context) error {
 			return err
 		}
 		_, err = j.db.ExecContext(ctx,
-			`UPDATE totals SET amount = amount + $1, updated_at = $2 WHERE shop = $3`,
+			`UPDATE totals SET amount = amount + $1, updated_at = $2
+			 WHERE shop = $3`,
 			total, time.Now(), shop)
 		if err != nil {
 			return err

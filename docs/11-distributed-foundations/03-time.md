@@ -149,7 +149,7 @@ The line with `updated_at` is worth a search in your code base. "Give me everyth
 
 ```bash
 cd projects/labs
-go run ./11-distributed-foundations/clocklab      # 1 second; reads your clock, changes nothing
+go run ./11-distributed-foundations/clocklab      # 1 second; only reads your clock
 ```
 
 Look at part 1 on your own machine, and calculate how long ago its last correction was. In part 4, change the offset of the fast server from +500 ms to −500 ms. Predict the lost writes first. Why isn't it the same number?

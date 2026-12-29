@@ -92,8 +92,10 @@ func NewTimeout() Detector                 // suspicion = seconds of silence
 func NewPhi(window int, min time.Duration) Detector // exponential, see Chapter 7
 
 // Agent runs in the instance: registers it, sends heartbeats, and says goodbye.
-func Register(ctx context.Context, registry string, in Instance, opts ...AgentOption) (*Agent, error)
-func (a *Agent) Progress()                      // called by the worker loop: "I am really working"
+func Register(ctx context.Context, registry string, in Instance,
+    opts ...AgentOption) (*Agent, error)
+// Progress is called by the worker loop: "I am really working".
+func (a *Agent) Progress()
 func (a *Agent) Leave(ctx context.Context) error
 
 // Resolver runs in the client and keeps a list up to date.

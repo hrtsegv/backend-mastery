@@ -56,15 +56,18 @@ But look at how fragile it is. Four numbers in four repositories, owned by four 
 It is better to give away *one* number. The user waits for 4 seconds, so this is the budget for everything. Each service passes on what is left and doesn't begin anything that can't be finished in time:
 
 ```go
-// Attempt calls op up to n times, each for at most `each`, and never beyond the deadline
-// in ctx. It doesn't begin an attempt that has less than `least` left.
-func Attempt(ctx context.Context, n int, each, least time.Duration, op func(context.Context) error) error {
+// Attempt calls op up to n times, each for at most `each`, and never beyond
+// the deadline in ctx. It doesn't begin an attempt that has less than `least`
+// left.
+func Attempt(ctx context.Context, n int, each, least time.Duration,
+	op func(context.Context) error) error {
 	var err error
 	for range n {
 		if end, ok := ctx.Deadline(); ok && time.Until(end) < least {
 			return errors.Join(context.DeadlineExceeded, err)
 		}
-		attempt, cancel := context.WithTimeout(ctx, each) // the earlier of the two limits wins
+		// The earlier of the two limits wins.
+		attempt, cancel := context.WithTimeout(ctx, each)
 		err = op(attempt)
 		cancel()
 		if err == nil || ctx.Err() != nil {
