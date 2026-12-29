@@ -62,6 +62,7 @@ This list grows. Each module adds the questions it teaches you to ask (marked wi
 - What per-backend percentile does the end-to-end target require, given the fan-out? *(01, 16)*
 - Is this a throughput question or a latency question? A CPU profile cannot see time spent *not running*. *(04, 16)*
 - How many runnable goroutines are there relative to `GOMAXPROCS`? Is anything CPU-bound sharing the process with the latency-sensitive path? *(04)*
+- `GOMAXPROCS` minus the goroutines of the background job, or minus a quarter during a mark phase: is that still more than the requests need at peak? *(04)*
 - Is `/sched/latencies:seconds` on a dashboard, and what limits the number of long calculations at the same time? *(16)*
 - Does the tail have a shelf at a suspicious constant (1 ms, a timeout value, a retry interval)? What mechanism has that constant? *(03, 04)*
 - Does every outbound call carry a deadline, and does the deadline come from the caller rather than from a constant someone picked? *(06)*
@@ -353,6 +354,8 @@ This list grows. Each module adds the questions it teaches you to ask (marked wi
 - Would this benchmark still measure the right thing if the compiler optimized the work away, or if the value never escaped? *(04)*
 - Does any test synchronize on `time.Sleep`? Which interleaving does this design claim is impossible, and which test forces it? *(05)*
 - Does a `go.mod` version bump change semantics here (loop variables, timers)? *(05)*
+- Does CI run `go vet ./...` as a step of its own? `go test` doesn't look for copied locks. *(05)*
+- What exactly failed in this "flaky" test? A test that fails once in 300 runs has found something that happens once in 300 runs. *(05)*
 
 ## Security
 

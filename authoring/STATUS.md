@@ -2,7 +2,7 @@
 
 The authoring-side tracker: which modules exist, in what state, and what comes next. Update at the end of every session. The learner-side tracker is `docs/00-orientation/08-knowledge-map.md`.
 
-**Last updated:** 2026-12-29 · **Iteration:** 23, part 3 (Module 23 complete, and with it all modules) · **Final review:** part 1 done (Modules 00 to 03)
+**Last updated:** 2026-12-29 · **Iteration:** 23, part 3 (Module 23 complete, and with it all modules) · **Final review:** parts 1 and 2 done (Modules 00 to 05)
 
 ## Status values
 
@@ -22,7 +22,7 @@ The authoring-side tracker: which modules exist, in what state, and what comes n
 | 01 | Engineering Foundations | draft | 10/10 | 5 experiments in `projects/labs/01-foundations` | yes | Self-review checklist run 2026-09-12; promote to *reviewed* once the learner has worked through it |
 | 02 | Operating Systems | draft | 12/12 | 27 Linux experiments in `projects/labs/02-operating-systems` + lab image `projects/labs/linux` | yes | Self-review run 2026-09-12; every number measured in the lab container; promote to *reviewed* once the learner has worked through it |
 | 03 | Networking | draft | 14 + 3 project pages + checkpoint | P1.1 P1.2 P1.3 specified; `projects/{tcpserver,httpserver,connpool}` scaffolded; 11 experiments in `projects/labs/03-networking` | yes | Self-review run 2026-09-18; every number measured in the lab container with `tc netem`; promote to *reviewed* once the learner has worked through it |
-| 04 | Go Runtime | draft | 12/12 | 10 measured experiments in `projects/labs/04-go-runtime` (the Go Runtime Lab) | yes | Self-review run 2026-09-19; every number measured on the authoring machine, `-race` and detector-overhead figures in the Linux container; promote to *reviewed* once the learner has worked through it |
+| 04 | Go Runtime | draft | 12/12 | 11 measured experiments in `projects/labs/04-go-runtime` (the Go Runtime Lab) | yes | Self-review run 2026-09-19; every number measured on the authoring machine, `-race` and detector-overhead figures in the Linux container; promote to *reviewed* once the learner has worked through it |
 | 05 | Go Concurrency | draft | 12 + 2 project pages + checkpoint | P1.4 P1.5 specified; `projects/{workerpool,ratelimit}` scaffolded; 12 experiments in `projects/labs/05-go-concurrency` | yes | Self-review run 2026-09-30; timing experiments run in the Linux container (Windows `time.Now()` steps ~0.5 ms); promote to *reviewed* once the learner has worked through it |
 | 06 | Go Production Engineering | draft | 14 + project page + checkpoint | P2.1 specified; `projects/flagsvc` scaffolded; 15 experiments in `projects/labs/06-go-production` | yes | Self-review run 2026-10-03; every number measured on the Linux authoring machine (see the session log — a *different* machine from iterations 1–5); promote to *reviewed* once the learner has worked through it |
 | 07 | Storage Engines | draft | 10 + 3 project pages + checkpoint | P2.2 P2.3 P2.4 specified; `projects/{wal,minikv,btree}` scaffolded; 10 labs in `projects/labs/07-storage-engines` | yes | Self-review run 2026-10-14; chapters 13–14 reviewed and corrected 2026-10-23; chapters 1–10 revised for teaching depth 2026-12-25; real I/O/codec measurements distinguished from bounded models; promote to *reviewed* once the learner has worked through it |
@@ -59,7 +59,7 @@ Chapter counts are the tentative counts from each module's landing page; they ch
 
 ## Next up
 
-1. **The final review, parts 2 to 7**, requested by the learner on 2026-12-29. Part 1 (orientation and Modules 01 to 03) is done. Next: 04 and 05; then 06 to 08, 09 to 12, 13 to 16, 17 to 20, and 21 to 23. For each chapter: check claims against sources and code, recalculate the numbers, and test whether the invented evidence of a checkpoint fits together. The last part reruns `20-system-design/ranklab`, whose results change with the text of Modules 01 to 19, and decides about the search plugin.
+1. **The final review, parts 3 to 7**, requested by the learner on 2026-12-29. Parts 1 and 2 (orientation and Modules 01 to 05) are done. Next: 06 to 08; then 09 to 12, 13 to 16, 17 to 20, and 21 to 23. For each chapter: check claims against sources and code, recalculate the numbers, and test whether the invented evidence of a checkpoint fits together. The last part reruns `20-system-design/ranklab`, whose results change with the text of Modules 01 to 19, and decides about the search plugin.
 2. **The grand checkpoints of Stages 3 to 6.** All modules are written, so these are what is left. The learner decided this order on 2026-12-26. Their themes are fixed in [Milestones](../docs/00-orientation/04-milestones.md), and those of Stages 1 and 2 show the form: one incident, recorded evidence, a lab that reproduces it. Module 14's checkpoint uses payments and a rebalancing storm, and 23/06 uses a cache that empties during a rollout and a slow payment provider inside a transaction, so the causes must be different. The fifth graduation assessment needs an unseen one. Do not start until the learner requests it.
 3. Learner review of Modules 01–23 and of the two grand checkpoints (work through them; record weak areas in the knowledge map); promote their status to *reviewed*. Implement P2.2 before P2.3, and P1.6 and P1.3 before P2.5; P2.4 is recommended/optional.
 4. Add a local search plugin to the site once there is enough content to search.
@@ -70,6 +70,18 @@ Chapter counts are the tentative counts from each module's landing page; they ch
 Short entries; git history has the details.
 
 Iterations 9 to 14 and the two grand checkpoints were written without commits, at the learner's request, and committed together on 2026-12-26, grouped by module. A commit in the middle of this series can therefore contain links to pages that only follow later.
+
+- **2026-12-29 · Final review, part 2.** Modules 04 and 05 read line by line, claims checked against the Go 1.26.6 source, and the evidence of both checkpoints replayed.
+
+  Wrong and corrected, the important ones: 04/08 said that an `atomic.Pointer` read is 18 to 26 times faster than a lock, but the benchmark measured a shared sink variable (it's 340 to 500 times under this load; the mistake is now a lesson in 04/11); 04/07's rule about `RWMutex` ("does nothing for short sections") contradicted its own table, and new measurements show it slower than a `Mutex` at 2 and 4 Ps; 04/09 explained free boxing with hoisting, and the reason is a constant; 04/03 and 05/01 had Windows' 8 KiB as the size of every new goroutine stack; 04/10 calculated 4% instead of 7.5%, and named a goroutine symbol that doesn't exist; 05/09 said that a slow refresher skips every second tick (it runs without a pause) and that the old drain idiom blocks only with new timers (it blocks in both, if the value was read); 05/11 said that a panic always crashes the process (in 408 of 1,000 runs `main` exited with status 0 first; `WaitGroup.Go` prevents it since Go 1.26); 05/08 didn't say that `go test` runs none of the vet checks it recommends.
+
+  Evidence that didn't fit together was replaced: 04/12 parts 1 to 3 completely (a GC cycle every two minutes and 1,482 cycles in 15 minutes; `-m` output that the compiler doesn't print; one goroutine that delays all others on 16 Ps), part 6 (goroutines that would have ended with their request); 05/15 part 2 (death after 13 s and not within 2), part 3 (the import returns, the ticket was wrong), part 4 (99% hits with 8 ms under a lock is impossible at this rate), part 5 (the 25 s are the consumer's retries), part 6 (the described test would have failed at once).
+
+  New: `loadlab` in Module 04, `-runs` in `structlab`, two cases in `timelab`, corrected benchmarks in `memlab` and `synclab`.
+
+  Mistakes during the work: the first text for 04/12 claimed that the string key could mix up two rows, which is impossible with a number after the last colon, and it was removed. The first replay of 05/15 part 5 exited at once, because its queue consumer happened to be idle, which became a question of 05/15.
+
+  Checked: site build and typecheck; all 29 pages of both modules in a headless browser at 1400 px (no console error, all 3 diagrams drawn); `gofmt`, `go vet`, and the tests of both modules under the race detector, except `memlab` and `racelab`, which race on purpose and were run without it. Limits: all new timings are from one laptop on battery power; `loadlab` has its load generator in the same process, so its numbers can be compared with each other and not with a real service; the timings from Windows weren't repeated on that machine; exercises in the chapters have no solutions and weren't solved again.
 
 - **2026-12-29 · Final review, part 1.** Orientation and Modules 01 to 03 read line by line, and mechanical checks over the whole book.
 

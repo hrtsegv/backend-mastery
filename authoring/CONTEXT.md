@@ -361,8 +361,14 @@ CPU, memory, PID and filesystem instructions. Windows-mounted directories can
 distort Linux filesystem semantics; use the prescribed container filesystem for
 I/O experiments.
 
+In a benchmark with `b.RunParallel`, sum into a local variable and publish it once. A shared
+package variable as the sink makes all goroutines write to one cache line, and Module 04 once
+published the cost of that write as the cost of an atomic load (`memlab`, `ConfigSharedSink`).
+
 Historical measurements use different machines: Modules 01–05 were authored on
-Windows 11 / i7-11850H with Linux-container runs; Module 06 on Ubuntu 24.04 /
+Windows 11 / i7-11850H with Linux-container runs (a goroutine's stack starts at 8 KiB on Windows
+and at 2 KiB on Linux, and Windows' `time.Now()` moves in steps of 0.5 ms); the final review added
+Linux rows, which are labelled; Module 06 on Ubuntu 24.04 /
 Ryzen 7 5800U. Timing resolution, CPU clock regimes and race-detector availability
 differ. Module 08 was measured mostly on battery (its landing page compares the main
 results with mains power), Module 09 on mains power. For Modules 06 and 07 the power
