@@ -137,10 +137,10 @@ func TestContentRangeGolden(t *testing.T) {
 }
 
 // FuzzParseRangeConstrained is the same target with the search space narrowed:
-// the size comes from a uint16, so the fuzzer explores 0..65535 instead of the
-// whole int64 range. The bug in ParseRange needs one specific size value and
-// adds no new coverage when it is hit, so coverage-guided search has no gradient
-// pointing at it -- narrowing the domain is what makes it findable.
+// the size comes from a uint16, so it is one of 65,536 values instead of 2^64.
+// It doesn't help. Go's fuzzer changes an integer by at most 100 per step, from a
+// value that it already has, and it keeps a step only if it reaches new code. All
+// seeds here are at 1000, so size 0 is ten steps away, and nothing marks the way.
 //
 //	go test -run XXX -fuzz FuzzParseRangeConstrained -fuzztime 30s ./06-go-production/testlab
 func FuzzParseRangeConstrained(f *testing.F) {
@@ -157,6 +157,29 @@ func FuzzParseRangeConstrained(f *testing.F) {
 		if ierr := invariants(r, size); ierr != nil {
 			t.Fatalf("ParseRange(%q, %d) returned %+v: %v\n  Content-Range: %s",
 				header, size, r, ierr, r.ContentRange(size))
+		}
+	})
+}
+
+// FuzzParseRangeNear is FuzzParseRange with one seed near a boundary. Size 0 is
+// now within one step, and the bug that 35 million executions missed takes less
+// than a second. A failing input is saved under testdata/fuzz/FuzzParseRangeNear
+// and replayed by every later run of go test: delete that directory afterwards.
+//
+//	go test -run XXX -fuzz FuzzParseRangeNear -fuzztime 30s ./06-go-production/testlab
+func FuzzParseRangeNear(f *testing.F) {
+	f.Add("bytes=-500", int64(90))
+
+	f.Fuzz(func(t *testing.T, header string, size int64) {
+		if size < 0 {
+			t.Skip()
+		}
+		r, err := ParseRange(header, size)
+		if err != nil {
+			return
+		}
+		if ierr := invariants(r, size); ierr != nil {
+			t.Fatalf("ParseRange(%q, %d) returned %+v: %v", header, size, r, ierr)
 		}
 	})
 }

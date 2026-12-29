@@ -100,6 +100,66 @@ func hash(path string) string {
 	return hex.EncodeToString(h.Sum(nil))[:16]
 }
 
+// crasher profiles itself, then panics.
+const crasher = `package main
+
+import (
+	"os"
+	"runtime/pprof"
+	"time"
+)
+
+//go:noinline
+func applyDiscount(xs []int) (sum int) {
+	for start := time.Now(); time.Since(start) < 300*time.Millisecond; {
+		for i := range 1000 {
+			sum += i * len(xs)
+		}
+	}
+	return sum / len(xs)
+}
+
+func main() {
+	f, _ := os.Create(os.Args[1])
+	pprof.StartCPUProfile(f)
+	applyDiscount([]int{1})
+	pprof.StopCPUProfile()
+	f.Close()
+	applyDiscount(nil)
+}
+`
+
+// strippedTrace shows what is left of a panic and of a CPU profile in a binary
+// without symbol table and DWARF.
+func strippedTrace() {
+	fmt.Println("=== 1b. a binary built with -s -w panics and is profiled ===")
+	dir, err := os.MkdirTemp("", "buildlab-crash-")
+	if err != nil {
+		panic(err)
+	}
+	defer os.RemoveAll(dir)
+	write(filepath.Join(dir, "go.mod"), "module crasher\n\ngo 1.26\n")
+	write(filepath.Join(dir, "main.go"), crasher)
+	bin, prof := filepath.Join(dir, "crasher"), filepath.Join(dir, "cpu.prof")
+	build(dir, bin, nil, "-trimpath", "-ldflags", "-s -w")
+
+	out, _ := exec.Command(bin, prof).CombinedOutput()
+	for _, l := range strings.Split(strings.TrimSpace(string(out)), "\n") {
+		fmt.Println("  " + l)
+	}
+	top, _ := exec.Command("go", "tool", "pprof", "-top", "-nodecount=3", prof).CombinedOutput()
+	fmt.Println("  go tool pprof -top:")
+	show := false
+	for _, l := range strings.Split(strings.TrimSpace(string(top)), "\n") {
+		if show = show || strings.Contains(l, "flat%"); show {
+			fmt.Println("  " + l)
+		}
+	}
+	nm, _ := exec.Command("go", "tool", "nm", bin).CombinedOutput()
+	first, _, _ := strings.Cut(strings.TrimSpace(string(nm)), "\n")
+	fmt.Println("  go tool nm:", strings.ReplaceAll(first, bin, "crasher"))
+}
+
 // ------------------------------------------------------------------ 1. size
 
 func sizes(dir string) {
@@ -125,9 +185,11 @@ func sizes(dir string) {
 		}
 		fmt.Printf("  %-30s %12s  %+5.1f%%\n", r.name, mib(n), 100*(float64(n)-float64(first))/float64(first))
 	}
-	fmt.Println("  -s -w drop the symbol table and DWARF debug info. They shrink the binary and")
-	fmt.Println("  remove what a profiler and a stack-trace symboliser need, which is why a")
-	fmt.Println("  service that is profiled in production usually keeps them.")
+	fmt.Println("  -s -w drop the symbol table and DWARF debug info. A debugger, perf and")
+	fmt.Println("  go tool nm need them. Panics and pprof don't: the runtime has its own table of")
+	fmt.Println("  functions and lines, and it stays in the binary. Section 1b proves it.")
+	fmt.Println()
+	strippedTrace()
 	fmt.Println()
 }
 

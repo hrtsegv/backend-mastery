@@ -5,7 +5,8 @@
 //
 // Sections:
 //  1. sizing: throughput against MaxOpenConns, and where it stops helping.
-//  2. the idle/open mismatch: churn with no errors, Module 03's finding again.
+//  2. the idle/open mismatch: churn with no errors, Module 03's finding again,
+//     first with a pool that is always full, then with arrivals at random times.
 //  3. ConnMaxLifetime: deliberate churn, and what it costs.
 //  4. the leak: one missing rows.Close().
 //  5. the self-deadlock: a transaction that needs a second connection.
@@ -17,6 +18,7 @@ import (
 	"database/sql"
 	"errors"
 	"fmt"
+	"math/rand/v2"
 	"sync"
 	"sync/atomic"
 	"time"
@@ -114,11 +116,41 @@ func idleMismatch() {
 		fmt.Printf("  %-26s %-10d %-10d %-10d  errors: %d\n", tc.name, done, st.opens.Load(), st.closes.Load(), failed)
 		db.Close()
 	}
-	fmt.Println("  SetMaxIdleConns defaults to 2. Above that, every connection the pool hands back")
-	fmt.Println("  is closed instead of kept, so a busy service dials constantly and reports")
-	fmt.Println("  nothing wrong -- Module 03's http.Transport finding, in the standard library's")
-	fmt.Println("  other pool. Set MaxIdleConns equal to MaxOpenConns unless you know why not.")
+	fmt.Println("  The same pool with 2,000 arrivals per second at random times: about 5 busy on average")
+	for _, idle := range []int{2, 8, 32} {
+		db, st := openPool(200*time.Microsecond, 2*time.Millisecond)
+		db.SetMaxOpenConns(32)
+		db.SetMaxIdleConns(idle)
+		done, failed := arrivals(db, 2000, 2*time.Second)
+		fmt.Printf("  %-26s %-10d %-10d %-10d  errors: %d\n", fmt.Sprintf("open 32, idle %d", idle),
+			done, st.opens.Load(), st.closes.Load(), failed)
+		db.Close()
+	}
+	fmt.Println("  SetMaxIdleConns defaults to 2. A connection that comes back while 2 are already idle")
+	fmt.Println("  is closed instead of kept. A pool that is always full hides this, because a waiter")
+	fmt.Println("  takes the connection first. Real arrivals don't. Set MaxIdleConns equal to")
+	fmt.Println("  MaxOpenConns unless you know why not.")
 	fmt.Println()
+}
+
+// arrivals starts queries at random moments (a Poisson process) and doesn't wait
+// for the previous ones: an open loop, like the callers of a service.
+func arrivals(db *sql.DB, perSecond float64, dur time.Duration) (done, failed int64) {
+	var wg sync.WaitGroup
+	var ok, bad atomic.Int64
+	start := time.Now()
+	for at := time.Duration(0); at < dur; at += time.Duration(rand.ExpFloat64() / perSecond * float64(time.Second)) {
+		time.Sleep(time.Until(start.Add(at)))
+		wg.Go(func() {
+			if err := query(context.Background(), db); err != nil {
+				bad.Add(1)
+				return
+			}
+			ok.Add(1)
+		})
+	}
+	wg.Wait()
+	return ok.Load(), bad.Load()
 }
 
 // ------------------------------------------------------ 3. ConnMaxLifetime

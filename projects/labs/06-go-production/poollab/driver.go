@@ -1,7 +1,7 @@
 // A database/sql driver with no database behind it.
 //
 // Everything interesting about database/sql's pool is in database/sql, not in
-// the driver: MaxOpenConns, MaxIdleConns, ConnMaxLifetime, the FIFO queue of
+// the driver: MaxOpenConns, MaxIdleConns, ConnMaxLifetime, the set of
 // waiters, and the rules about when a connection is returned. A driver that
 // does nothing but count opens and sleep for a configurable time therefore
 // measures the pool exactly, with no network, no server, and no fixtures.

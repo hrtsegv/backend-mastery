@@ -46,7 +46,7 @@ func TestAveragedLatencyLies(t *testing.T) {
 	}
 
 	fmt.Printf("  %-18s %10s %10s %10s %10s\n", "failure rate", "p50 all", "p99 all", "p50 ok", "p99 ok")
-	for _, rate := range []float64{0.0, 0.1, 0.5, 0.8} {
+	for _, rate := range []float64{0.0, 0.1, 0.5, 0.6, 0.8} {
 		all, ok, _ := sample(rate, 20000)
 		fmt.Printf("  %-18.0f%% %10s %10s %10s %10s\n",
 			rate*100, p(all, 0.5), p(all, 0.99), p(ok, 0.5), p(ok, 0.99))

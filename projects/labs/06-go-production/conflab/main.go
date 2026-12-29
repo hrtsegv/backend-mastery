@@ -35,8 +35,8 @@ func main() {
 
 const secretValue = "s3cr3t-pa55word"
 
-// Five variants of the same secret-bearing type, each defending a different
-// subset of the ways a value reaches an output stream.
+// Variants of the same secret-bearing type, each defending a different subset
+// of the ways a value reaches an output stream.
 type plain string
 
 type withString string
@@ -57,12 +57,20 @@ func (full) String() string               { return "[REDACTED]" }
 func (full) LogValue() slog.Value         { return slog.StringValue("[REDACTED]") }
 func (full) MarshalJSON() ([]byte, error) { return []byte(`"[REDACTED]"`), nil }
 
-// unexported is the shape that needs no methods at all: the secret is not
-// reachable by fmt, encoding/json or slog, because none of them can see it.
+// unexported hides the string in a lower-case field. encoding/json can't see
+// it. fmt can: it prints lower-case fields by reflection, and only the String
+// method keeps it from doing so here.
 type unexported struct{ v string }
 
 func (unexported) String() string   { return "[REDACTED]" }
 func (u unexported) Reveal() string { return u.v }
+
+// pointed keeps the string behind a pointer. Where fmt can't call String, it
+// prints an address.
+type pointed struct{ v *string }
+
+func (pointed) String() string   { return "[REDACTED]" }
+func (p pointed) Reveal() string { return *p.v }
 
 func secrets() {
 	fmt.Println("=== 1. which printing paths leak a secret ===")
@@ -100,11 +108,33 @@ func secrets() {
 	check("+ MarshalJSON()", withJSON(secretValue), struct{ Password withJSON }{withJSON(secretValue)})
 	check("all three", full(secretValue), struct{ Password full }{full(secretValue)})
 	check("unexported field", unexported{secretValue}, struct{ Password unexported }{unexported{secretValue}})
+	sv := secretValue
+	check("behind a pointer", pointed{&sv}, struct{ Password pointed }{pointed{&sv}})
 
 	fmt.Println("  (A method defends only the paths that call it: fmt uses String, encoding/json uses")
 	fmt.Println("   MarshalJSON, slog's text handler falls back to fmt and its JSON handler to")
 	fmt.Println("   encoding/json, and LogValue is consulted only for a top-level attribute value,")
-	fmt.Println("   never for a field inside a struct. An unexported field needs no methods at all.)")
+	fmt.Println("   never for a field inside a struct.)")
+	fmt.Println()
+
+	// Two paths that no method defends: %#v doesn't call String, and fmt can't
+	// call any method on a value that it found in a lower-case field.
+	fmt.Println("  where the methods don't help:")
+	fmt.Printf("  %-22s %-16s %-26s %s\n", "type", "fmt %#v", "%+v, lower-case field", "slog text, the same")
+	hidden := func(name string, v, inLower any) {
+		fmt.Printf("  %-22s", name)
+		for i, o := range []string{fmt.Sprintf("%#v", v), fmt.Sprintf("%+v", inLower), slogOf(textHandler, "client", inLower)} {
+			verdict := "redacted"
+			if strings.Contains(o, secretValue) {
+				verdict = "LEAKED"
+			}
+			fmt.Printf(" %-*s", []int{16, 26, 10}[i], verdict)
+		}
+		fmt.Println()
+	}
+	hidden("all three", full(secretValue), struct{ password full }{full(secretValue)})
+	hidden("unexported field", unexported{secretValue}, struct{ password unexported }{unexported{secretValue}})
+	hidden("behind a pointer", pointed{&sv}, struct{ password pointed }{pointed{&sv}})
 	fmt.Println()
 }
 
@@ -196,7 +226,8 @@ func validation() {
 	// And the timeout case, which fails the other way: no bound at all.
 	noTimeout := Config{Addr: ":8080", MaxConns: 100, ShutdownTimeout: 20 * time.Second, RateLimitPerSec: 500}
 	_, _, to := serve(noTimeout, 10)
-	fmt.Printf("  RequestTimeout unset: every request waits %s -- which is chapter 1's collapse\n", to)
+	fmt.Printf("  RequestTimeout unset: it is %s. http.Client.Timeout reads that as \"no limit\", which is\n", to)
+	fmt.Printf("    chapter 1's collapse, and context.WithTimeout as \"already over\": every request fails\n")
 
 	fmt.Printf("  Validate() on the same config reports all of it, at startup:\n")
 	for _, line := range strings.Split(Config{}.Validate().Error(), "\n") {

@@ -6,10 +6,11 @@
 // Sections:
 //  1. held connections: what 200 stalled clients cost a Go server, with and
 //     without ReadHeaderTimeout.
-//  2. the timeout matrix: five misbehaving clients against each timeout.
+//  2. the timeout matrix: four misbehaving clients against each timeout.
 //  3. whether a server timeout stops the handler (it does not stop the work).
 //  4. ServeMux pattern precedence, decided by the router rather than by reading
 //     the documentation.
+//  5. middleware order: what the access log says about a handler that panics.
 package main
 
 import (
@@ -19,11 +20,10 @@ import (
 	"io"
 	"net"
 	"net/http"
+	"net/http/httptest"
 	"os"
 	"runtime"
-	"sort"
 	"strings"
-	"sync"
 	"sync/atomic"
 	"time"
 )
@@ -33,6 +33,7 @@ func main() {
 	timeoutMatrix()
 	handlerKeepsRunning()
 	routerPrecedence()
+	middlewareOrder()
 }
 
 func fdCount() int {
@@ -107,6 +108,8 @@ func heldConnections() {
 
 		fmt.Printf("  %-24s goroutines %d -> %d (held) -> %d (after 1s); fds %d -> %d -> %d\n",
 			label, base, heldG, afterG, baseFD, heldFD, afterFD)
+		fmt.Printf("  %-24s of the %d new descriptors, %d are the clients' own ends, in the same process\n",
+			"", heldFD-baseFD, len(conns))
 		fmt.Printf("  %-24s a normal request meanwhile: %s\n", "", status)
 
 		for _, c := range conns {
@@ -115,7 +118,7 @@ func heldConnections() {
 		srv.Close()
 	}
 	fmt.Println("  Go serves each connection on its own goroutine, so stalled clients cost")
-	fmt.Println("  goroutines and descriptors rather than a queue slot: the server stays")
+	fmt.Println("  one goroutine and one descriptor each rather than a queue slot: the server stays")
 	fmt.Println("  responsive and leaks resources instead. The descriptor limit is the wall.")
 	fmt.Println()
 }
@@ -399,6 +402,14 @@ func routerPrecedence() {
 	}
 	fmt.Println("    The most specific pattern wins, independent of registration order.")
 
+	// A path that exists under another method.
+	only := http.NewServeMux()
+	only.HandleFunc("GET /orders/{id}", func(http.ResponseWriter, *http.Request) {})
+	rec := httptest.NewRecorder()
+	only.ServeHTTP(rec, httptest.NewRequest("DELETE", "/orders/7", nil))
+	fmt.Printf("    only GET /orders/{id} registered, DELETE /orders/7 -> %d, Allow: %s\n",
+		rec.Code, rec.Header().Get("Allow"))
+
 	// A pattern set that is ambiguous is rejected when it is registered, not
 	// resolved arbitrarily at request time.
 	fmt.Println("    registering an ambiguous pair on purpose:")
@@ -421,5 +432,60 @@ func routerPrecedence() {
 	fmt.Println()
 }
 
-var _ = sort.Strings
-var _ = sync.WaitGroup{}
+// ------------------------------------------------- 5. middleware order
+
+type statusWriter struct {
+	http.ResponseWriter
+	status int
+}
+
+func (w *statusWriter) WriteHeader(code int) {
+	w.status = code
+	w.ResponseWriter.WriteHeader(code)
+}
+
+func middlewareOrder() {
+	fmt.Println("=== 5. a panicking handler, and what the access log says ===")
+
+	var line string
+	logging := func(next http.Handler) http.Handler {
+		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			sw := &statusWriter{ResponseWriter: w, status: http.StatusOK}
+			next.ServeHTTP(sw, r)
+			line = fmt.Sprintf("status=%d", sw.status)
+		})
+	}
+	deferred := func(next http.Handler) http.Handler {
+		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			sw := &statusWriter{ResponseWriter: w, status: http.StatusOK}
+			defer func() { line = fmt.Sprintf("status=%d", sw.status) }()
+			next.ServeHTTP(sw, r)
+		})
+	}
+	recoverer := func(next http.Handler) http.Handler {
+		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			defer func() {
+				if recover() != nil {
+					w.WriteHeader(http.StatusInternalServerError)
+				}
+			}()
+			next.ServeHTTP(w, r)
+		})
+	}
+	boom := http.HandlerFunc(func(http.ResponseWriter, *http.Request) { panic("nil map") })
+
+	for _, tc := range []struct {
+		name string
+		h    http.Handler
+	}{
+		{"recover(log(handler))", recoverer(logging(boom))},
+		{"recover(log(handler)), log in a defer", recoverer(deferred(boom))},
+		{"log(recover(handler))", logging(recoverer(boom))},
+	} {
+		line = "(no line)"
+		rec := httptest.NewRecorder()
+		tc.h.ServeHTTP(rec, httptest.NewRequest("GET", "/", nil))
+		fmt.Printf("    %-40s client gets %d, access log: %s\n", tc.name, rec.Code, line)
+	}
+	fmt.Println()
+}

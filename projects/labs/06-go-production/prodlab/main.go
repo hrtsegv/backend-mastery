@@ -42,7 +42,7 @@ var (
 // ---------------------------------------------------------------- dependency
 
 // dep is the downstream service: 8 concurrent slots, a bounded wait queue of
-// 64, and a 503 for anything beyond that. A saturated dependency sheds load;
+// 1024, and a 503 for anything beyond that. A saturated dependency sheds load;
 // pretending it blocks forever would hide the retry amplification.
 type dep struct {
 	slots   chan struct{}
@@ -304,6 +304,10 @@ type result struct {
 	byStatus  map[int]int64
 	gaveUp    int64 // client timeout: no answer within the caller's own budget
 	latencies []time.Duration
+	// The same latencies, split at the moment the dependency slowed down. A
+	// percentile over the whole run mixes the healthy phase with the outage
+	// and describes neither.
+	healthy, faulty []time.Duration
 }
 
 // drive sends requests at a fixed rate regardless of how fast they complete:
@@ -331,7 +335,8 @@ func drive(url string, rate int, d time.Duration) *result {
 	)
 	tick := time.NewTicker(time.Second / time.Duration(rate))
 	defer tick.Stop()
-	deadline := time.Now().Add(d)
+	began := time.Now()
+	deadline := began.Add(d)
 	for time.Now().Before(deadline) {
 		<-tick.C
 		wg.Add(1)
@@ -344,6 +349,11 @@ func drive(url string, rate int, d time.Duration) *result {
 			mu.Lock()
 			res.sent++
 			res.latencies = append(res.latencies, lat)
+			if start.Sub(began) < *slowAt {
+				res.healthy = append(res.healthy, lat)
+			} else {
+				res.faulty = append(res.faulty, lat)
+			}
 			if err != nil {
 				res.gaveUp++
 			} else {
@@ -376,11 +386,13 @@ func (r *reader) Read(p []byte) (int, error) {
 	return n, nil
 }
 
-func (r *result) pct(p float64) time.Duration {
-	if len(r.latencies) == 0 {
+func (r *result) pct(p float64) time.Duration { return pct(r.latencies, p) }
+
+func pct(lat []time.Duration, p float64) time.Duration {
+	if len(lat) == 0 {
 		return 0
 	}
-	s := append([]time.Duration(nil), r.latencies...)
+	s := append([]time.Duration(nil), lat...)
 	sort.Slice(s, func(i, j int) bool { return s[i] < s[j] })
 	i := int(p * float64(len(s)-1))
 	return s[i]
@@ -512,6 +524,9 @@ func main() {
 		fmt.Printf("  caller latency p50 %s, p99 %s, max %s\n",
 			res.pct(0.50).Round(time.Millisecond), res.pct(0.99).Round(time.Millisecond),
 			res.pct(1).Round(time.Millisecond))
+		fmt.Printf("  caller p50 before the fault %s, during the fault %s\n",
+			pct(res.healthy, 0.50).Round(100*time.Microsecond),
+			pct(res.faulty, 0.50).Round(100*time.Microsecond))
 		fmt.Printf("  service in-flight peak: %d; process goroutines peak: %d; heap peak: %.0f MiB\n",
 			maxInfl.Load(), gor, float64(heap)/(1<<20))
 		fmt.Printf("  dependency: %d requests received (%.2fx the arrivals), %d completed, %d shed, %d abandoned mid-flight; %d connections accepted, max concurrent %d\n",

@@ -9,6 +9,7 @@ package serlab
 
 import (
 	"bytes"
+	"compress/gzip"
 	"encoding/json"
 	"fmt"
 	"io"
@@ -70,6 +71,28 @@ func TestSizes(t *testing.T) {
 	t.Logf("1000 orders:  json %d bytes, protobuf %d bytes framed, %d bytes as one batch (%.2fx)",
 		len(largeJSON), len(largeProtoBundle), len(largeProtoBatch),
 		float64(len(largeJSON))/float64(len(largeProtoBatch)))
+
+	zj, zp := gzipped(largeJSON), gzipped(largeProtoBatch)
+	t.Logf("  the same, gzip:  json %d bytes (%.1fx smaller), protobuf %d bytes (%.1fx smaller)",
+		len(zj), float64(len(largeJSON))/float64(len(zj)), len(zp), float64(len(largeProtoBatch))/float64(len(zp)))
+}
+
+func gzipped(b []byte) []byte {
+	var out bytes.Buffer
+	w := gzip.NewWriter(&out)
+	w.Write(b)
+	w.Close()
+	return out.Bytes()
+}
+
+// BenchmarkGzipLargeJSON is what those bytes cost: compare with LargeJSONMarshal.
+func BenchmarkGzipLargeJSON(b *testing.B) {
+	w := gzip.NewWriter(io.Discard)
+	for b.Loop() {
+		w.Reset(io.Discard)
+		w.Write(largeJSON)
+		w.Close()
+	}
 }
 
 var (

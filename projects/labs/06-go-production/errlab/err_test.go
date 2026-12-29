@@ -140,6 +140,14 @@ func BenchmarkAsDepth5(b *testing.B) {
 	}
 }
 
+// BenchmarkAsTypeDepth5 is the same question asked with errors.AsType (Go 1.26):
+// no target pointer, no reflection, and a wrong type doesn't compile.
+func BenchmarkAsTypeDepth5(b *testing.B) {
+	for b.Loop() {
+		_, sinkBool = errors.AsType[*typed](deepTyped)
+	}
+}
+
 func BenchmarkJoin3(b *testing.B) {
 	e1, e2, e3 := errors.New("a"), errors.New("b"), errors.New("c")
 	for b.Loop() {

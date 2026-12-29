@@ -4,7 +4,8 @@
 // A throwaway module holds a library and a consumer. Each case applies one
 // change to the library and reports whether the consumer still builds, and --
 // for the changes that do still build -- whether it still behaves the same.
-// The last case is the interesting one: a change nothing catches.
+// The last case is the interesting one: a change that the compiler and the
+// tests accept. What go vet says about the consumer is printed at the end.
 //
 // Run:
 //
@@ -148,6 +149,18 @@ func main() {
 			mark = "?" // the table's expectation did not hold; investigate
 		}
 		fmt.Printf("%s%-45s %-9s %s\n", mark, c.name, status, detail)
+	}
+
+	// go vet looks at the consumer's code and not at the change, so its answer
+	// is the same before and after the swap.
+	fmt.Println()
+	for _, c := range []change{changes[0], changes[len(changes)-1]} {
+		write(filepath.Join(dir, "lib", "lib.go"), c.apply(libBase))
+		vet := exec.Command("go", "vet", "./consumer")
+		vet.Dir = dir
+		vet.Env = append(os.Environ(), "GOFLAGS=", "GOWORK=off")
+		out, _ := vet.CombinedOutput()
+		fmt.Printf("go vet, %s:\n  %s\n", c.name, firstError(string(out)))
 	}
 }
 
