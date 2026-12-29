@@ -17,6 +17,9 @@ import (
 	"time"
 )
 
+// sink is a package variable, so the compiler can't drop the garbage below.
+var sink []byte
+
 func main() {
 	live := make([][]byte, 0, 100)
 	for range 100 {
@@ -30,7 +33,6 @@ func main() {
 	stop := time.After(5 * time.Second)
 	tick := time.NewTicker(500 * time.Millisecond)
 	start := time.Now()
-	var sink []byte
 	var checksum int
 	for {
 		select {
@@ -49,7 +51,6 @@ func main() {
 			sink = make([]byte, 64<<10) // garbage: 64 KiB, dropped immediately
 		}
 	}
-	_ = sink
 }
 
 func rss() uint64 {

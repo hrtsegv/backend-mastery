@@ -1,8 +1,8 @@
 // idletrap reproduces the idle-timeout mismatch: the server (or a load
 // balancer in front of it) closes idle connections after 1 s; the client
 // keeps them for 90 s and reuses one that is already dead. Go's transport
-// silently retries idempotent requests on a dead reused connection; a POST
-// with a body gets the error.
+// silently repeats a GET, HEAD, OPTIONS or TRACE on a dead reused connection; a
+// plain POST gets the error.
 //
 //	go run ./03-networking/idletrap
 package main
@@ -68,5 +68,5 @@ func main() {
 	fmt.Printf("total: 4 requests, %d dials — the keep-alive pool bought nothing; every request paid a handshake.\n", dials.Load())
 	fmt.Println("No errors here because Go reaps the dead entry before using it. The failure mode is the")
 	fmt.Println("race: if the FIN has not arrived when the client grabs the conn, a non-idempotent POST")
-	fmt.Println("fails with 'connection reset'/'EOF' and is NOT retried (only idempotent requests are).")
+	fmt.Println("fails with 'connection reset'/'EOF' and is NOT retried (only GET, HEAD, OPTIONS, TRACE, or with an Idempotency-Key).")
 }

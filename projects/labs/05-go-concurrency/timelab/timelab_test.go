@@ -14,6 +14,15 @@ type batcher struct {
 	flushed [][]int
 }
 
+// batches returns the batches flushed so far. The test needs the lock too:
+// a later tick of the batcher takes it, and the race detector knows nothing
+// about the fake clock that keeps the two apart.
+func (b *batcher) batches() [][]int {
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	return b.flushed
+}
+
 func (b *batcher) run(in <-chan int, interval time.Duration, max int, done <-chan struct{}) {
 	t := time.NewTicker(interval)
 	defer t.Stop()
@@ -61,19 +70,19 @@ func TestBatcherFlushesOnInterval(t *testing.T) {
 		}
 		time.Sleep(99 * time.Millisecond)
 		synctest.Wait()
-		if len(b.flushed) != 0 {
-			t.Fatalf("flushed before the interval: %v", b.flushed)
+		if got := b.batches(); len(got) != 0 {
+			t.Fatalf("flushed before the interval: %v", got)
 		}
 		time.Sleep(time.Millisecond) // the 100 ms tick
 		synctest.Wait()
-		if len(b.flushed) != 1 || len(b.flushed[0]) != 3 {
-			t.Fatalf("want one batch of 3 at 100 ms, got %v", b.flushed)
+		if got := b.batches(); len(got) != 1 || len(got[0]) != 3 {
+			t.Fatalf("want one batch of 3 at 100 ms, got %v", got)
 		}
 
 		time.Sleep(time.Hour) // an hour of idle ticks: nothing to flush
 		synctest.Wait()
-		if len(b.flushed) != 1 {
-			t.Fatalf("idle ticks produced empty batches: %d", len(b.flushed))
+		if got := b.batches(); len(got) != 1 {
+			t.Fatalf("idle ticks produced empty batches: %d", len(got))
 		}
 		close(done)
 		t.Logf("simulated %v", time.Since(start))
