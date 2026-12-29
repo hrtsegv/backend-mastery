@@ -2,7 +2,7 @@
 
 The authoring-side tracker: which modules exist, in what state, and what comes next. Update at the end of every session. The learner-side tracker is `docs/00-orientation/08-knowledge-map.md`.
 
-**Last updated:** 2026-12-30 · **Iteration:** 23, part 3 (Module 23 complete, and with it all modules) · **Final review:** parts 1 to 3 done (Modules 00 to 08)
+**Last updated:** 2026-12-30 · **Iteration:** 23, part 3 (Module 23 complete, and with it all modules) · **Final review:** parts 1 to 4 done (Modules 00 to 12)
 
 ## Status values
 
@@ -59,7 +59,7 @@ Chapter counts are the tentative counts from each module's landing page; they ch
 
 ## Next up
 
-1. **The final review, parts 4 to 7**, requested by the learner on 2026-12-29. Parts 1 to 3 (orientation and Modules 01 to 08) are done. Next: 09 to 12; then 13 to 16, 17 to 20, and 21 to 23. For each chapter: check claims against sources and code, recalculate the numbers, and test whether the invented evidence of a checkpoint fits together. The last part reruns `20-system-design/ranklab`, whose results change with the text of Modules 01 to 19, and decides about the search plugin.
+1. **The final review, parts 5 to 7**, requested by the learner on 2026-12-29. Parts 1 to 4 (orientation and Modules 01 to 12) are done. Next: 13 to 16; then 17 to 20, and 21 to 23. For each chapter: check claims against sources and code, recalculate the numbers, and test whether the invented evidence of a checkpoint fits together. The last part reruns `20-system-design/ranklab`, whose results change with the text of Modules 01 to 19, and decides about the search plugin.
 2. **The grand checkpoints of Stages 3 to 6.** All modules are written, so these are what is left. The learner decided this order on 2026-12-26. Their themes are fixed in [Milestones](../docs/00-orientation/04-milestones.md), and those of Stages 1 and 2 show the form: one incident, recorded evidence, a lab that reproduces it. Module 14's checkpoint uses payments and a rebalancing storm, and 23/06 uses a cache that empties during a rollout and a slow payment provider inside a transaction, so the causes must be different. The fifth graduation assessment needs an unseen one. Do not start until the learner requests it.
 3. Learner review of Modules 01–23 and of the two grand checkpoints (work through them; record weak areas in the knowledge map); promote their status to *reviewed*. Implement P2.2 before P2.3, and P1.6 and P1.3 before P2.5; P2.4 is recommended/optional.
 4. Add a local search plugin to the site once there is enough content to search.
@@ -70,6 +70,18 @@ Chapter counts are the tentative counts from each module's landing page; they ch
 Short entries; git history has the details.
 
 Iterations 9 to 14 and the two grand checkpoints were written without commits, at the learner's request, and committed together on 2026-12-26, grouped by module. A commit in the middle of this series can therefore contain links to pages that only follow later.
+
+- **2026-12-30 · Final review, part 4.** Modules 09 to 12 read line by line. All their labs and drills ran again, and their numbers were compared with the chapters.
+
+  Wrong and corrected, the important ones: 11/01 said that `ECONNREFUSED` always proves that nothing happened, and `outcomeOf` in `unknownlab` concluded that from any dial error. But `net/http` repeats some requests by itself, and if the server charges and dies, the refusal belongs to the repetition (tested; the function now asks whether anything was sent, and 03/14 has a note). 10/09 counted too few calls for "local count, exchanged": 82 and 12 per second instead of 502 and 52, because an instance that refuses everything refreshed its total for free. 10/04 explained the 15 seconds after a restart with the wrong process: it's the queue of the old, dying one that overflows. 09/08 said that `KEYS` runs four times per second and blocks a third of the time; it's about three times and a quarter. 10/11 had two wrong rates in the table for one in a million. 12/01 showed simulated numbers for fixed groups (0.03%, 2.7 blocks) where the exact ones are easy (0.024%, 2.4). The XFetch snippet in 09/06 didn't compile. 09/04 had one number, 8.5%, for "write, then set the new value". The share depends on how long the `SET` takes: 8 to 13% at 0.4 ms, 28 to 30% at 2 ms. Deleting stays between 7 and 14%, so the chapter now has a measured reason for its advice.
+
+  `forklab` and `jepsenlab` were fragile: an error skipped the reset of `synchronous_standby_names`, so every later commit on that server hung, and neither waited for a replica that was behind. Both now share `12-replication-and-consistency/internal/pgpair`. The evidence of the four checkpoints fits together; only one time in 11/12 was wrong.
+
+  New: a third part and a test in `unknownlab`; `racelab` prints how long the writer's last step took. Code lines that were too wide are wrapped.
+
+  Mistakes during the work: the first draft of this entry said that all labs were compared, but six labs and the drills of Module 09 hadn't run in this part; they ran then, and that showed the problem in 09/04. `forklab` failed and `jepsenlab` hung in the first run, because the replica was about 3.5 GB behind after part 3, and the setting stayed on the primary until it was reset by hand. The script that checks the diagrams reported two broken ones in Module 11; it had searched for "Something went wrong", which is a sentence of these chapters.
+
+  Checked: site build and typecheck; all 53 pages of the four modules and 03/14 in a headless browser at 1400 px, no block too wide, all 22 diagrams drawn; `gofmt`, `go vet` and the tests of the four modules under the race detector; `forklab` and `jepsenlab` again after the repair, also with Ctrl-C; 162 external addresses, of which seven don't answer automatic requests with a page (ACM, MySQL, IEEE). Limits: new timings are from one laptop on battery power; the measuring labs vary between runs (`redislab` showed 124 and 146 ms for `KEYS`, the chapter has 89 on mains power); why Redis answers slowly in some phases of `racelab` wasn't found out; exercises in the chapters have no solutions and weren't solved.
 
 - **2026-12-30 · Final review, part 3.** Modules 06 to 08 read line by line. Module 06 needed many corrections. In 07 and 08, no claim turned out to be wrong.
 

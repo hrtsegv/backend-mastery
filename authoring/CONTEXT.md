@@ -312,8 +312,10 @@ killed by `timeout` must remove its container itself (`labs/internal/pg` handles
 
 Module 11's `keylab` uses Module 08's `primary` container and only touches its own schema.
 Module 12's `jepsenlab` and `forklab` use `primary` and `replica`, and change
-`synchronous_standby_names` while they run. If one is killed, reset the setting (command in the
-lab guide), or commits hang. `statement_timeout` does not end such a wait.
+`synchronous_standby_names` while they run. `internal/pgpair` there resets it at the end, after an
+error and on Ctrl-C. After a `kill -9`, reset it by hand (command in the lab guide), or commits hang.
+`statement_timeout` does not end such a wait. In a lab with such a setting, never call `log.Fatal`
+directly: it skips `defer`. If the replica was off while other labs wrote, both labs first wait for it.
 Module 13's compose project is `bem-consensus` (etcd on 52379 to 52381, PostgreSQL on 55434).
 `etcdlab` kills and starts its containers. `raftlab` and `readlab` replace `crypto/rand.Reader`,
 because etcd's Raft library takes its timeouts from there: only one cluster simulation at a time
