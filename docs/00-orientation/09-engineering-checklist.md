@@ -31,7 +31,7 @@ This list grows. Each module adds the questions it teaches you to ask (marked wi
 - Is there a memory limit the runtime knows about (`GOMEMLIMIT`), or only one the kernel knows about? *(02, 04)*
 - Does `GOMAXPROCS` match the CPU actually available to this process? *(02, 04)*
 - What bounds in-flight work here — a deadline, a semaphore, a pool size — and which of them actually engages first? *(06)*
-- Is the connection pool sized from target throughput × query latency, and does `instances × MaxOpenConns` fit under the database's limit with headroom? *(06)*
+- Is the connection pool sized from target throughput × mean query latency with headroom (÷ 0.6–0.7), and does `instances × MaxOpenConns` fit under the database's limit with headroom? *(06)*
 - Does a bigger pool solve this, or does it just move the queue into the dependency? *(06)*
 - What does one request cost on each resource, and which one has the smallest ratio of servers to cost? What is the next limit after that one? *(10)*
 - Is this utilization an average over things that can't help each other (partitions, cores, seconds)? What does the busiest one show? *(10)*

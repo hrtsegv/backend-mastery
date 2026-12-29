@@ -111,7 +111,7 @@ And practice it. Once a quarter, one hour, in a meeting room: "this message just
 Everything in this module can be forgotten. What can't be forgotten is what's there when somebody starts a new service:
 
 - A template with timeouts, limits for the body, `CrossOriginProtection`, and headers. The route without a permission doesn't start.
-- A type `Secret` whose `String()` prints `***` ([Module 6](../06-go-production/05-configuration-and-secrets.md)).
+- A type `Secret` that keeps its value behind a pointer and whose `String()` prints `***` ([Module 6](../06-go-production/05-configuration-and-secrets.md)).
 - An HTTP client for foreign addresses that checks at the connection ([Chapter 9](./09-ssrf.md)).
 - Linters: no `InsecureSkipVerify`, no `math/rand` for tokens, no `text/template` for HTML. `gosec` finds the coarse ones.
 - `security.txt` on your web page: where can somebody report a hole? And somebody who reads that mailbox.

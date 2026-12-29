@@ -354,6 +354,10 @@ rerun the scripts before changing the version. In SQL labs, a volatile function
 such as `random()` in a `WHERE` clause turns a key lookup into a table scan, and
 `VACUUM` cannot run in a multi-statement string.
 
+Run `isolab` and the other measuring labs of Module 08 alone. A transaction with an ID that
+is open in another session, for example a bulk insert from a second script, raises the
+serializable retries from about 4 to thousands per second.
+
 [The Linux lab image](../projects/labs/linux/Dockerfile) supplies Go and tracing /
 network inspection tools. Module 02 uses Linux build tags, `/proc` and cgroups;
 Module 03's `tc netem` experiments require `NET_ADMIN`. Follow each experiment's

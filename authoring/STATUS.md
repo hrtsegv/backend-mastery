@@ -2,7 +2,7 @@
 
 The authoring-side tracker: which modules exist, in what state, and what comes next. Update at the end of every session. The learner-side tracker is `docs/00-orientation/08-knowledge-map.md`.
 
-**Last updated:** 2026-12-29 · **Iteration:** 23, part 3 (Module 23 complete, and with it all modules) · **Final review:** parts 1 and 2 done (Modules 00 to 05)
+**Last updated:** 2026-12-30 · **Iteration:** 23, part 3 (Module 23 complete, and with it all modules) · **Final review:** parts 1 to 3 done (Modules 00 to 08)
 
 ## Status values
 
@@ -59,7 +59,7 @@ Chapter counts are the tentative counts from each module's landing page; they ch
 
 ## Next up
 
-1. **The final review, parts 3 to 7**, requested by the learner on 2026-12-29. Parts 1 and 2 (orientation and Modules 01 to 05) are done. Next: 06 to 08; then 09 to 12, 13 to 16, 17 to 20, and 21 to 23. For each chapter: check claims against sources and code, recalculate the numbers, and test whether the invented evidence of a checkpoint fits together. The last part reruns `20-system-design/ranklab`, whose results change with the text of Modules 01 to 19, and decides about the search plugin.
+1. **The final review, parts 4 to 7**, requested by the learner on 2026-12-29. Parts 1 to 3 (orientation and Modules 01 to 08) are done. Next: 09 to 12; then 13 to 16, 17 to 20, and 21 to 23. For each chapter: check claims against sources and code, recalculate the numbers, and test whether the invented evidence of a checkpoint fits together. The last part reruns `20-system-design/ranklab`, whose results change with the text of Modules 01 to 19, and decides about the search plugin.
 2. **The grand checkpoints of Stages 3 to 6.** All modules are written, so these are what is left. The learner decided this order on 2026-12-26. Their themes are fixed in [Milestones](../docs/00-orientation/04-milestones.md), and those of Stages 1 and 2 show the form: one incident, recorded evidence, a lab that reproduces it. Module 14's checkpoint uses payments and a rebalancing storm, and 23/06 uses a cache that empties during a rollout and a slow payment provider inside a transaction, so the causes must be different. The fifth graduation assessment needs an unseen one. Do not start until the learner requests it.
 3. Learner review of Modules 01–23 and of the two grand checkpoints (work through them; record weak areas in the knowledge map); promote their status to *reviewed*. Implement P2.2 before P2.3, and P1.6 and P1.3 before P2.5; P2.4 is recommended/optional.
 4. Add a local search plugin to the site once there is enough content to search.
@@ -70,6 +70,18 @@ Chapter counts are the tentative counts from each module's landing page; they ch
 Short entries; git history has the details.
 
 Iterations 9 to 14 and the two grand checkpoints were written without commits, at the learner's request, and committed together on 2026-12-26, grouped by module. A commit in the middle of this series can therefore contain links to pages that only follow later.
+
+- **2026-12-30 · Final review, part 3.** Modules 06 to 08 read line by line. Module 06 needed many corrections. In 07 and 08, no claim turned out to be wrong.
+
+  Wrong and corrected in Module 06, the important ones: the `Secret` type of 06/05 leaked with `%#v` and from unexported fields (the value now sits behind a pointer, and a second table shows it); 06/06 put recovery outside logging, so a panic left no log line, and counted both ends of a connection as descriptors of the server; 06/03 said that no tool reports unkeyed literals (`go vet` does) and 06/04 the same about `%v` (`errorlint` does); `errors.AsType` was missing; 06/07 said that gRPC repeats `Unavailable` by default; 06/09 sized a pool from the mean without headroom and called the waiting line first-in, first-out (Go picks a random waiter); 06/11 counted a histogram as one series; 06/12 said that a fuzzer can't find the boundary bug (it does in half a second with a seed nearby); 06/14 said that `-s -w` costs the stack traces and profiles (it costs the debugger).
+
+  Evidence that didn't fit together was replaced in 06/16: the leak of part 1, the story of part 2 (4% of errors can't move a p50), the arithmetic of part 3 (now with the mean and a table of waiting times), the hedge of part 4, and the struct change of part 5. Its program was compiled against stubs.
+
+  New: open-loop rows in `poollab`, a stripped binary in `buildlab`, `FuzzParseRangeNear` in `testlab`, compressed sizes in `serlab`, more cases in `conflab`, `httplab`, `errlab`, `obslab` and `prodlab`. 08/06 has a new finding: one session that is idle in a transaction *with an ID* raises the retries of `isolab` at serializable from 4 to about 1,900 to 2,500 per second.
+
+  Mistakes during the work: `isolab` first ran next to other scripts and showed 3,889 retries, which looked like an error in the book. Alone, it gives the book's numbers. The first explanation, updates that are no longer HOT, was wrong: they stayed HOT. The effect follows the transaction ID and not the snapshot, which was tested separately.
+
+  Checked: site build and typecheck; all 49 pages of the three modules in a headless browser at 1400 px, all 11 diagrams drawn; `gofmt`, `go vet` and the tests of the three modules under the race detector; eight labs of Module 07 and `isolab`, `shardlab` and the SQL scripts 02, 04 and 11 of Module 08 again; 141 external addresses, of which six refuse automatic requests (MySQL, IBM, Uber). Limits: all new timings are from one laptop on battery power; the other labs of Module 08 (replication, failover, crash, pool, Cassandra) weren't run again; the time for random UUIDs in 08/11 varies from 4.0 to 7.1 s between runs, and the chapter now says so; exercises in the chapters have no solutions and weren't solved.
 
 - **2026-12-29 · Final review, part 2.** Modules 04 and 05 read line by line, claims checked against the Go 1.26.6 source, and the evidence of both checkpoints replayed.
 
