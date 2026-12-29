@@ -110,7 +110,9 @@ That rule is weaker than it sounds. It says nothing about two writes at the same
 Without a leader, who decides which of two writes is the later one? Cassandra attaches a timestamp to each, and the largest [wins](https://cassandra.apache.org/doc/5.0/cassandra/architecture/dynamo.html). In the lab, the first write comes from a server whose clock is one hour fast. The second one is a correction, written afterwards:
 
 ```sql
-INSERT INTO profile (id, name) VALUES (1, 'from a server whose clock is 1 hour fast') USING TIMESTAMP ...;
+INSERT INTO profile (id, name)
+  VALUES (1, 'from a server whose clock is 1 hour fast')
+  USING TIMESTAMP ...;
 UPDATE profile SET name = 'the correction, written later' WHERE id = 1;
 SELECT name FROM profile WHERE id = 1;
 
@@ -176,8 +178,9 @@ Moving in the other direction, because the questions changed, is much harder tha
 
 ```bash
 cd projects/labs/08-databases
-docker compose --profile nosql up -d --wait cassandra    # downloads 360 MB, uses about 2 GB of memory
-./cassandra.sh                                           # about 80 seconds
+# downloads 360 MB, uses about 2 GB of memory
+docker compose --profile nosql up -d --wait cassandra
+./cassandra.sh                               # about 80 seconds
 docker compose --profile nosql stop cassandra
 ```
 

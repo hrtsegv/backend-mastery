@@ -38,8 +38,10 @@ go run ./07-storage-engines/amplab
 Actual deterministic model output, Go 1.26.6:
 
 ```text
-eager=true  logical=64000 table-writes=2143000 compaction-reads=2079000 write-amp=33.48 final-runs=1 peak-runs=1
-eager=false logical=64000 table-writes=448000 compaction-reads=384000 write-amp=7.00 final-runs=1 peak-runs=6
+eager=true  logical=64000 table-writes=2143000 compaction-reads=2079000
+            write-amp=33.48 final-runs=1 peak-runs=1
+eager=false logical=64000 table-writes=448000 compaction-reads=384000
+            write-amp=7.00 final-runs=1 peak-runs=6
 ```
 
 **[Implementation detail — amplab]** There are 64 batches of 1,000 unique equal-size records. Both policies first write each incoming sorted run. The eager policy then rewrites its entire existing run on every arrival. The other merges equal-size runs like binary carries. Reads and writes count records, exclude WAL/metadata/compression, and do not perform I/O. Peak run count is sampled after a flush and its merges complete; it excludes temporary coexistence of input/output runs.

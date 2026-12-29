@@ -19,8 +19,11 @@ One query takes 1.9 seconds, and another takes 0.01 milliseconds. Which of them 
 The extension `pg_stat_statements` adds up every query, with the parameters removed. It is the most valuable extension there is, and it should be on everywhere:
 
 ```sql
-SELECT calls, round(total_exec_time) AS total_ms, round(mean_exec_time::numeric, 3) AS mean_ms,
-       round((100 * total_exec_time / sum(total_exec_time) OVER ())::numeric, 1) AS pct, left(query, 62) AS query
+SELECT calls, round(total_exec_time) AS total_ms,
+       round(mean_exec_time::numeric, 3) AS mean_ms,
+       round((100 * total_exec_time
+              / sum(total_exec_time) OVER ())::numeric, 1) AS pct,
+       left(query, 62) AS query
 FROM pg_stat_statements ORDER BY total_exec_time DESC LIMIT 10;
 ```
 
@@ -113,8 +116,10 @@ Why does a default of 7 cost nothing and `clock_timestamp()` so much? **[Guarant
 **A constraint.** Split it into a fast part with the strong lock, and a slow part with a weak one:
 
 ```sql
-ALTER TABLE t ADD CONSTRAINT n_ok CHECK (n >= 0) NOT VALID;  -- new rows are checked from now on
-ALTER TABLE t VALIDATE CONSTRAINT n_ok;                      -- checks old rows; reads and writes continue
+-- new rows are checked from now on
+ALTER TABLE t ADD CONSTRAINT n_ok CHECK (n >= 0) NOT VALID;
+-- checks old rows; reads and writes continue
+ALTER TABLE t VALIDATE CONSTRAINT n_ok;
 ```
 
 Foreign keys work the same way. Since PostgreSQL 18, `NOT NULL` can also be added as `NOT VALID`.

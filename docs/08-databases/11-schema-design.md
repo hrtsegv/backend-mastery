@@ -41,7 +41,7 @@ The lab inserts 500,000 rows into a table with 5 million:
 | UUID v7 | 3.0 s | 165 MB | 90% | 90 MB |
 | UUID v4 | **7.1 s** | 189 MB | 79% | **241 MB** |
 
-A B-tree is sorted. Increasing keys always go to the last page, which is in memory. Random keys go everywhere: nearly every insert changes a different page, each of them is [logged in full](./08-wal-and-recovery.md) after a checkpoint, and pages split in the middle and stay partly empty. That is the threefold WAL. The gap widens once the index no longer fits in the cache, because then each insert also has to *read* a page.
+A B-tree is sorted. Increasing keys always go to the last page, which is in memory. Random keys go everywhere: nearly every insert changes a different page, each of them is [logged in full](./08-wal-and-recovery.md) after a checkpoint, and pages split in the middle and stay partly empty. That is the threefold WAL. (Sizes and WAL are the same in every run. The time for v4 depends on what the disk is doing: two later runs took 4.0 s and 5.5 s.) The gap widens once the index no longer fits in the cache, because then each insert also has to *read* a page.
 
 Reads feel it too. The latest rows are what people usually look at. With ordered keys, their index entries are on a few neighboring pages, and with random keys on thousands.
 
@@ -78,9 +78,12 @@ CREATE TABLE bookings (
 );
 ```
 ```text
-ERROR:  conflicting key value violates exclusion constraint "bookings_room_during_excl"
-DETAIL:  Key (room, during)=(1, ["2026-03-01 10:30:00+00","2026-03-01 11:30:00+00"))
-         conflicts with existing key (room, during)=(1, ["2026-03-01 10:00:00+00","2026-03-01 11:00:00+00")).
+ERROR:  conflicting key value violates exclusion constraint
+        "bookings_room_during_excl"
+DETAIL:  Key (room, during)
+           =(1, ["2026-03-01 10:30:00+00","2026-03-01 11:30:00+00"))
+         conflicts with existing key (room, during)
+           =(1, ["2026-03-01 10:00:00+00","2026-03-01 11:00:00+00")).
 ```
 
 A booking from 11:00 to 12:00 is accepted, because the ranges are half-open: `[10:00, 11:00)` contains 10:00 but not 11:00. This is the opening story, solved in one line, for the service, the import script and the support tool. PostgreSQL 18 can also write it as a key: `PRIMARY KEY (room, during WITHOUT OVERLAPS)`. This fits if people book *this* room. A hotel usually sells *a* room, and then [counting is better](../20-system-design/19-booking.md).
@@ -176,7 +179,7 @@ PostgreSQL 18.7 in Docker with 128 MB of `shared_buffers`, Ryzen 7 5800U, WDC SN
 
 ## Solution to the prediction
 
-**Five times slower and three times the WAL**: 7.1 s against 1.4 s, and 241 MB against 81 MB, on an index that still fit in memory for the most part.
+**Three to five times slower, and three times the WAL**: 7.1 s against 1.4 s in the run above, and 241 MB against 81 MB, on an index that still fit in memory for the most part.
 
 **The counter inside the document** writes 9,478 bytes per increment instead of 214.
 

@@ -116,8 +116,10 @@ Several things can hold back the horizon. All of them belong on a dashboard:
 | A forgotten two-phase transaction | `pg_prepared_xacts` |
 
 ```sql
-SELECT pid, state, now() - xact_start AS open_for, age(backend_xmin) AS xids_held, left(query, 60) AS last_query
-FROM pg_stat_activity WHERE backend_xmin IS NOT NULL OR state LIKE 'idle in transaction%'
+SELECT pid, state, now() - xact_start AS open_for,
+       age(backend_xmin) AS xids_held, left(query, 60) AS last_query
+FROM pg_stat_activity
+WHERE backend_xmin IS NOT NULL OR state LIKE 'idle in transaction%'
 ORDER BY xact_start LIMIT 10;
 ```
 

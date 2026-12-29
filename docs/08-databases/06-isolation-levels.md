@@ -124,6 +124,8 @@ The lab lets 8 clients toggle doctors in random pairs for 2.5 seconds per row. "
 
 Compare the two serializable rows with 20 pairs. The code, the data and the rule are the same. Only the plan differs. A query that uses an index records the rows it read. A sequential scan has to record *the whole table* as read, and then every write by anyone conflicts with it. Three out of four attempts failed. So under serializable, a missing index costs more than time. It causes conflicts. And because a small table is often scanned even if it has an index, a test database can behave much worse than production.
 
+There is a second cause, and it can sit in a program that never touches this table. With **one** other session idle in a transaction, the last row of the table went from 4 retries per second to **between 1,900 and 2,500**, in three runs. The idle session did nothing. It only held a transaction ID. That ID keeps the lower limit (`xmin`) of every new snapshot in the past, and PostgreSQL uses this limit to decide whether a finished reader ran at the same time as you (**[Implementation detail]**, [`predicate.c`](https://github.com/postgres/postgres/blob/REL_18_STABLE/src/backend/storage/lmgr/predicate.c) in version 18). So transactions that ended long ago count as conflicts. An idle session with a snapshot but no ID changed little: 25 per second. The [documentation](https://www.postgresql.org/docs/18/transaction-iso.html#XACT-SERIALIZABLE) recommends `idle_in_transaction_session_timeout` for this reason too.
+
 Now look at the 5,000-pair rows without protection: 3 broken rules in about 16,000 transactions. That is the real danger of these bugs. **They are rare enough to pass every test and frequent enough to happen every day.**
 
 ## Retrying is part of the contract
@@ -133,9 +135,11 @@ With repeatable read and serializable, error `40001` is a normal answer that mea
 ```go
 func runSerializable(ctx context.Context, pool *pgxpool.Pool, fn func(pgx.Tx) error) error {
 	for attempt := 0; ; attempt++ {
-		err := pgx.BeginTxFunc(ctx, pool, pgx.TxOptions{IsoLevel: pgx.Serializable}, fn)
+		opts := pgx.TxOptions{IsoLevel: pgx.Serializable}
+		err := pgx.BeginTxFunc(ctx, pool, opts, fn)
 		var pg *pgconn.PgError
-		retryable := errors.As(err, &pg) && (pg.Code == "40001" || pg.Code == "40P01") // conflict, deadlock
+		retryable := errors.As(err, &pg) &&
+			(pg.Code == "40001" || pg.Code == "40P01") // conflict, deadlock
 		if !retryable || attempt == 5 {
 			return err
 		}
@@ -186,11 +190,18 @@ cd projects/labs && go run ./08-databases/isolab     # 25 seconds
 
 PostgreSQL 18.7 in Docker, Go 1.26.6, Ryzen 7 5800U. The first table should be identical for you. In the second, the zeros in the last column should be, and the other numbers will differ. Read `writeSkew` in the source before you run it.
 
+To see what an idle transaction does, open a second terminal in `projects/labs/08-databases`, start one that holds an ID, and leave it open while the lab runs again:
+
+```bash
+docker compose exec primary psql -U postgres -d lab
+lab=# BEGIN; SELECT txid_current();
+```
+
 ## Exercises
 
 1. **Debugging.** A coupon can be used 100 times, and 103 uses were recorded. The code runs `SELECT count(*)`, compares, and then inserts, in a transaction at read committed. Name the anomaly. Give one fix with a lock, one with a constraint or counter, and one with an isolation level.
 2. **Implementation.** Add a trial to `isolab` in which two transactions each insert a booking after checking that nothing overlaps. Show the results at all levels. Then show that `FOR UPDATE` does not help.
-3. **Production.** After a switch to serializable, 12% of the transactions on one endpoint are retried. Which plan do you look at first, and what are you looking for?
+3. **Production.** After a switch to serializable, 12% of the transactions on one endpoint are retried. Which plan do you look at first, and what are you looking for? If the plan is good, which view do you check next?
 4. **Design.** An inventory service has to reserve several items of one order together. Compare row locks in a fixed order with serializable, for 10 and for 1,000 orders per second on the same popular item.
 
 ## Common misconceptions

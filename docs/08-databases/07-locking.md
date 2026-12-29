@@ -137,7 +137,8 @@ The design has limits that you should know before you choose it:
 Sometimes there is no row to lock. "Only one instance may run the nightly job" is an example. An advisory lock is a lock on a number that you choose:
 
 ```sql
-SELECT pg_try_advisory_xact_lock(hashtext('nightly-report'));  -- true: you have it until the transaction ends
+-- true: you have it until the transaction ends
+SELECT pg_try_advisory_xact_lock(hashtext('nightly-report'));
 ```
 
 PostgreSQL attaches no meaning to the number, so all programs have to agree on it. There are two forms. Prefer the one with `xact`, which is released with the transaction. The session form lasts until you release it or disconnect. With a pooler in transaction mode, it goes wrong silently: [Chapter 10](./10-connection-pooling.md) shows a lock that its owner can no longer release.

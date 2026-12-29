@@ -32,27 +32,34 @@ A document service runs on one PostgreSQL 18 primary and one asynchronous replic
 **Evidence 1.** From the primary at 14:21:
 
 ```text
- pid  | state               | wait_event_type | xact_age | blocked_by | query
-------+---------------------+-----------------+----------+------------+---------------------------------------------
- 4101 | active              |                 | 00:01:52 | {}         | SELECT ... FROM documents d JOIN authors a ... WHERE d.tenant = $1
- 4377 | idle in transaction | Client          | 00:03:10 | {}         | SELECT ... FROM documents d JOIN authors a ... WHERE d.tenant = $1
- 5020 | active              | Lock            | 00:01:00 | {4101,4377}| ALTER TABLE documents ADD COLUMN archived_at timestamptz
- 5033 | active              | Lock            | 00:00:59 | {5020}     | SELECT ... FROM documents WHERE id = $1
- 5034 | active              | Lock            | 00:00:59 | {5020}     | SELECT ... FROM documents WHERE id = $1
+ pid  | state               | waits  | xact_age | blocked_by  | query
+------+---------------------+--------+----------+-------------+------
+ 4101 | active              |        | 00:01:52 | {}          | (A)
+ 4377 | idle in transaction | Client | 00:03:10 | {}          | (A)
+ 5020 | active              | Lock   | 00:01:00 | {4101,4377} | (B)
+ 5033 | active              | Lock   | 00:00:59 | {5020}      | (C)
+ 5034 | active              | Lock   | 00:00:59 | {5020}      | (C)
  ...  | (196 more like 5033)
+
+(A) SELECT ... FROM documents d JOIN authors a ... WHERE d.tenant = $1
+(B) ALTER TABLE documents ADD COLUMN archived_at timestamptz
+(C) SELECT ... FROM documents WHERE id = $1
 ```
 
-**Evidence 2.** The report, run by an engineer in `psql` with the value written into the query, and then the plan that `auto_explain` logged from the application:
+**Evidence 2.** The report, run by an engineer in `psql` with the value written into the query, and then the plan that `auto_explain` logged from the application (costs left out):
 
 ```text
--- psql: WHERE d.tenant = 1                                        Execution Time: 3,900 ms
- Hash Join  (cost=... rows=9,008,000 ...) (actual rows=9,000,000 loops=1)
+-- psql: WHERE d.tenant = 1             Execution Time: 3,900 ms
+ Hash Join  (rows=9,008,000) (actual rows=9,000,000 loops=1)
 
--- application, connection open since 14:01                        Execution Time: 141,000 ms
- Nested Loop  (cost=... rows=20,000 ...) (actual rows=9,000,000 loops=1)
-   ->  Index Scan using documents_tenant_idx on documents d (rows=20,000) (actual rows=9,000,000 loops=1)
+-- application, connection open since 14:01
+--                                      Execution Time: 141,000 ms
+ Nested Loop  (rows=20,000) (actual rows=9,000,000 loops=1)
+   ->  Index Scan using documents_tenant_idx on documents d
+         (rows=20,000) (actual rows=9,000,000 loops=1)
          Index Cond: (tenant = $1)
-   ->  Index Scan using authors_pkey on authors a (rows=1) (actual rows=1 loops=9000000)
+   ->  Index Scan using authors_pkey on authors a
+         (rows=1) (actual rows=1 loops=9000000)
 ```
 
 **Evidence 3.** From the application's report handler:
