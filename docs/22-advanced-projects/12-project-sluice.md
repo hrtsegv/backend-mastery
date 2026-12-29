@@ -53,7 +53,7 @@ That's one sentence with four parts, and each part is a chapter that you've alre
 
 ## How could we evolve it?
 
-[Part 4](./index.md#planned-part-4) does exactly that: observability and performance, chaos, security, deployment, an application on top, and the defense.
+[Part 4](./index.md#part-4-the-capstone-sluice-second-half) does exactly that: observability and performance, chaos, security, deployment, an application on top, and the defense.
 
 ---
 
@@ -233,7 +233,11 @@ The reference broker is in the files ending with `_test.go`. Don't open them bef
 | 3 | [Controllers](./16-sluice-controllers.md) | `controller` |
 | 4 | [Replication](./17-sluice-replication.md) | `replication` |
 | 5 | [Delivery](./18-sluice-delivery.md) | `producers`, `everything` |
-| 6 to 10 | [Part 4](./index.md#planned-part-4) | the defense |
+| 6 | [Performance](./19-sluice-performance.md) | a table of measured steps |
+| 7 | [Chaos](./20-sluice-chaos.md) | nine kinds of accidents, five errors of your own found |
+| 8 | [Operation](./21-sluice-operation.md) and [upgrades](./22-sluice-upgrades.md) | everybody restarted under load, forward and back |
+| 9 | [The application](./23-sluice-application.md) | a view that can be calculated again |
+| 10 | [Looking back](./24-sluice-defense.md) | the defense |
 
 **Don't jump over phase 2.** It's tempting to go directly to replication, because that's the famous part. But with consumers, you have a system that you can *use* after the second phase: one broker, one client, real programs on it. Everything after that is an improvement of something that works. That's the [thin version first](./01-documents-that-help.md#the-order-of-the-work), again.
 

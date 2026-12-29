@@ -9,7 +9,7 @@ description: The proposed final project — a distributed, replicated, partition
 
 The capstone is a durable, partitioned, replicated commit-log service — the family of systems Kafka, Redpanda, NATS JetStream, and Pulsar belong to — with a realistic application built on top of it. It is built in phases over the last part of the curriculum and is the artifact you will be able to discuss in depth in a serious backend or system-design interview.
 
-This page is the proposal. The specification is [Project P4.3](../22-advanced-projects/12-project-sluice.md) in Module 22, with a finished test bench and one page for each of the phases 0 to 5. Phases 6 to 10 follow there. Where the two differ, the specification counts: for example, it begins with only one level of confirmation, the strictest, and leaves `acks=0` and `acks=1` as an extension.
+This page is the proposal. The specification is [Project P4.3](../22-advanced-projects/12-project-sluice.md) in Module 22, with two finished test benches, one in virtual time and one for real processes, and a page for each phase. The [last one](../22-advanced-projects/24-sluice-defense.md) is the defense. Where the two differ, the specification counts: for example, it begins with only one level of confirmation, the strictest, and leaves `acks=0` and `acks=1` as an extension.
 
 ## Why this system
 

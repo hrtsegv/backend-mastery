@@ -5,7 +5,7 @@ description: "The large projects: a metrics database with agents, two stores and
 
 # 22 · Advanced Projects & Capstone
 
-<span class="status status--drafting">drafting</span> · Stage 7 · Size: capstone · Prerequisites: everything through [21](../21-production-engineering/index.md)
+<span class="status status--draft">draft</span> · Stage 7 · Size: capstone · Prerequisites: everything through [21](../21-production-engineering/index.md)
 
 ## Why this module exists
 
@@ -57,15 +57,22 @@ The two projects don't need each other. If you'd like to have a program that run
 
 The thread here: **a promise is an order between two numbers.** "Confirmed is final" means that an answer never leaves before the high watermark has passed the record. Each phase adds a number and a rule. When something is lost, ask which number moved too early.
 
-The six phases end with a system that's complete and that you can use. Part 4 makes it fast, safe and presentable.
+The six phases end with a system that's complete and that you can use.
 
-## Planned: Part 4
+## Part 4: the capstone `sluice`, second half
 
-- **The second half of `sluice`,** phases 6 to 10: measuring and making it faster, chaos, security and operation, an application on top, and the defense. The proposal is in [Capstone](../00-orientation/05-capstone.md#phases).
+19. [The profile was empty, and the broker was at its limit](./19-sluice-performance.md) — phase 6, observability and performance: ten metrics, the timetable of a batch, eight measured steps, and a reader from last week.
+20. [We pulled the plug a hundred times, and it wasn't the plug](./20-sluice-chaos.md) — phase 7, chaos and verification: real processes, nine kinds of accidents, and which of them finds which error.
+21. [Two clusters became one, and neither of them noticed](./21-sluice-operation.md) — phase 8, security and operation: who's speaking, what they may do, and a restart that nobody notices.
+22. [We went back to the old version, and 4,668 confirmed records were gone](./22-sluice-upgrades.md) — phase 8, upgrades: a new format, and five rules for the moment when it may be used.
+23. [We repaired the view, and 41,000 customers got a mail about an old order](./23-sluice-application.md) — phase 9, the application: a relay that may run twice, a view, and what may be repeated.
+24. [Checkpoint: "And how do you know that?"](./24-sluice-defense.md) — phase 10, looking back and the defense.
+
+Up to Part 3, a test bench told you whether you were right. Here, you decide yourself what "good" means, and prove it. The question of the last page is the thread through all of them: **how do you know that?**
 
 ## Experiments
 
-The labs are in `projects/labs/22-advanced-projects` and need no server:
+The labs are in `projects/labs/22-advanced-projects`. Only the second part of `relaylab` needs a server, PostgreSQL in Docker:
 
 | Lab | Chapter | Answers |
 |---|---|---|
@@ -83,8 +90,11 @@ The labs are in `projects/labs/22-advanced-projects` and need no server:
 | `takeoverlab` | 16 | how long until every partition has a new leader? |
 | `epochlab` | 17 | which orders of all possible ones lose a confirmed record? |
 | `rememberlab` | 18 | which memory recognizes a repetition, and what does it weigh? |
+| `cachelab` | 19 | what does a reader of old data do to all the others? |
+| `versionlab` | 22 | which rule for a new format survives every order of upgrades and accidents? |
+| `relaylab` | 23 | which relay sends an event never, once, or twice? |
 
-**How it was measured:** Ryzen 7 5800U with 16 threads, 14 GB of memory, NVMe SSD, Ubuntu 24.04 with Linux 6.8, Go 1.26.6, on battery with a warm processor. `windowlab`, `gaplab` and the first part of `cutlab` simulate or count with fixed seeds, so you'll get the same numbers. The same is true for `shapelab` and the second part of `oncelab`. `listlab`, `polllab`, `epochlab` and the first part of `rememberlab` always print the same, too. For `headlab`, `doorlab`, `crowdlab`, `filelab` and `takeoverlab`, only the ratios carry over; the last two were measured on mains power.
+**How it was measured:** Ryzen 7 5800U with 16 threads, 14 GB of memory, NVMe SSD, Ubuntu 24.04 with Linux 6.8, Go 1.26.6, on battery with a warm processor. `windowlab`, `gaplab` and the first part of `cutlab` simulate or count with fixed seeds, so you'll get the same numbers. The same is true for `shapelab` and the second part of `oncelab`. `listlab`, `polllab`, `epochlab`, `versionlab`, the first part of `rememberlab` and that of `relaylab` always print the same, too. For `headlab`, `doorlab`, `crowdlab`, `filelab` and `takeoverlab`, only the ratios carry over; the last two were measured on mains power. Chapters 19 to 22 measure real processes: three brokers, their clients and one SSD on the same computer. Their tables compare versions with each other. They don't say what three machines would do.
 
 ## Definition of done
 
@@ -96,4 +106,4 @@ These systems are built to be *talked about*: every phase page ends with the que
 
 ## Checkpoint
 
-The capstone defense (see [Graduation](../00-orientation/06-graduation.md)).
+["And how do you know that?"](./24-sluice-defense.md): the defense of the capstone, 180 minutes, attempts first. It prepares the one in [Graduation](../00-orientation/06-graduation.md#6-capstone-defense).

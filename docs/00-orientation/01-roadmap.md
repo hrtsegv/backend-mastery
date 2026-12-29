@@ -430,6 +430,13 @@ By the end of its third part (first half of the capstone) you should be able to:
 - Follow a repetition from the producer to the result, and say at each step who recognizes it and for how long.
 - Check the rules of a protocol in a small world completely, and its program in a large one at random, and say what each of them can't see.
 
+By the end of its fourth part (second half of the capstone) you should be able to:
+- Follow one request through a program that's waiting, until the parts add up, and improve the part that counts.
+- Say which kind of accident can find which kind of error, and take the power away from a program without pulling a plug.
+- Make sure that the other side is who it says it is, and restart every machine of a cluster while nobody notices.
+- Introduce a new format in two steps, and say until when there's a way back.
+- Defend a design for an hour: claim, evidence, and price.
+
 ### 23 · Expert Practice — *L*
 
 Engineering judgment: evaluating code and designs (coupling, cohesion, dependency direction, abstraction timing, when *not* to use patterns, technical debt as a model, API stability); code review as a skill with flawed-PR exercises; design review and ADRs; the index of source-code expeditions (Go runtime, `net/http`, `grpc-go`, PostgreSQL, Redis, Kafka, NATS, etcd); grand multi-domain checkpoints; interview synthesis across system design, debugging, concurrency, databases, networking, distributed systems, and performance; the graduation review; a curated reading list for continuing.

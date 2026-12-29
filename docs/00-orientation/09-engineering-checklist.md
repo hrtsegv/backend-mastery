@@ -477,6 +477,12 @@ This list grows. Each module adds the questions it teaches you to ask (marked wi
 - For how many files, connections or partitions does this one `Sync` count? *(07, 22)*
 - What do we remember per client, for how long, and what if there are a hundred times as many? *(22)*
 - What can't our tests reach, and which other tool can? *(18, 22)*
+- Do the measured parts of a request add up to what the client sees? *(16, 22)*
+- Would this test be red if the `Sync` were missing? Has anybody tried? *(18, 22)*
+- How does this process know who's at the other end, and what happens if that's a mistake? *(19, 22)*
+- What does "ready" allow others to do? *(17, 21, 22)*
+- Can the *old* version read what the new one writes, and until when can we go back? *(21, 22)*
+- Which effects happen again if we calculate this again? *(14, 22)*
 
 ## Judgment
 

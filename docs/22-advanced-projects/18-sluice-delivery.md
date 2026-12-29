@@ -96,7 +96,7 @@ A limit that refuses a client is unpleasant. But it hits the *one* who makes the
 
 The first door can be closed if the producer has something durable: **its number isn't random, and its count is stored.** That's exactly what an [outbox](../14-messaging/10-outbox-and-cdc.md) has. The relay is "producer 7", and the count is the position in the table, without gaps. After a crash, it begins at the last position that it's sure of, sends a few batches for the second time, and the broker recognizes them. For this case, you've closed the way from the database into the log completely.
 
-It only works if there's *one* relay. If the old one is still alive while the new one starts, both send as producer 7. That's a problem that you've solved twice in this project, with the epoch and with the generation. Kafka solves it in the same way, with an epoch for producers. It's an extension for you.
+If the old relay is still alive while the new one starts, both send as producer 7. As long as each of them *decides* something, like where a batch ends, that goes wrong. It's a problem that you've solved twice in this project, with the epoch and with the generation, and Kafka solves it in the same way, with an epoch for producers. There's also a way without one, and [phase 9](./23-sluice-application.md#milestone-9a-a-relay-that-may-die-and-may-run-twice) goes it: let the table decide everything.
 
 ## The consumer's half
 
@@ -144,7 +144,7 @@ That's another phase as large as replication. And it ends at the border of the l
 - the number of known producers is in `sluice describe`, and there's a limit
 - `DESIGN.md` has a page "what we don't promise", with the three doors and a number of days
 
-**And then a break.** That's the first half of the capstone, and the system is complete: it takes, keeps, copies, survives and delivers. Before you go on with Part 4, read your design from phase 0 again. Mark each sentence that has turned out to be wrong. There will be five or six. They're the beginning of the story that you'll tell in the defense.
+**And then a break.** That's the first half of the capstone, and the system is complete: it takes, keeps, copies, survives and delivers. Before you go on with [Part 4](./19-sluice-performance.md), read your design from phase 0 again. Mark each sentence that has turned out to be wrong. There will be five or six. They're the beginning of the story that you'll tell in the defense.
 
 ## Experiment
 

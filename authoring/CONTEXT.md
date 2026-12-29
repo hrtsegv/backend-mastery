@@ -73,6 +73,7 @@ Use STATUS for subsequent changes.
 | [22 Advanced Projects](../docs/22-advanced-projects/index.md), part 1 | Templates for design, decisions, reports, runbooks and looking back; P4.1 metrics database: specification, taking in, blocks, questions, operation. Test bench: `projects/metricsdb/dbtest` (finished; `store_test.go` in it is a spoiler). Labs: `projects/labs/22-advanced-projects/`, no server needed. |
 | [22 Advanced Projects](../docs/22-advanced-projects/07-project-api-gateway.md), part 2 | P4.2 API gateway: specification, forwarding, identity and limits, new tables, operation. Test bench: `projects/gateway/gatetest` (finished; `gateway_test.go` in it is a spoiler, `simple_test.go` isn't). Labs `oncelab`, `doorlab`, `shapelab`, `crowdlab`. |
 | [22 Advanced Projects](../docs/22-advanced-projects/12-project-sluice.md), part 3 | P4.3 capstone `sluice`, phases 0 to 5: specification with six numbers, decisions, log, consumers, controllers, replication, delivery. Test bench: `projects/sluice/sluicesim` (finished; `log_test.go`, `cluster_test.go` and `broker_test.go` in it are spoilers, `simple_test.go` isn't). It doesn't find two planted errors on purpose (`TestRareErrors`); `epochlab` does. Labs `listlab`, `filelab`, `polllab`, `takeoverlab`, `epochlab`, `rememberlab`. |
+| [22 Advanced Projects](../docs/22-advanced-projects/19-sluice-performance.md), part 4 | `sluice`, phases 6 to 10: performance, chaos, security and operation, upgrades, the application, looking back and the defense (the module's checkpoint). Second test bench: `projects/sluice/sluicereal` starts brokers as real processes (Linux; load, history, accidents, power failure by cutting files back). The reference broker runs in it (`server_test.go`, `journal_test.go` and `identity_test.go` are spoilers, too), started with `go test ./sluicesim -run TestReal… -real`. Labs `cachelab`, `versionlab`, `relaylab` (`-pg` needs Docker). |
 
 Standalone modules currently contain just `README.md` and `go.mod`, except `projects/raft`, which
 also has the finished test bench `raftsim` (no Raft in it):
@@ -105,20 +106,15 @@ race-clean tests, and failure injection; small chapter labs have a different bar
 
 ## Next curriculum entry point
 
-When asked to continue authoring, STATUS points to part 4 of
-[22 Advanced Projects & Capstone](../docs/22-advanced-projects/index.md): the second half of the
-capstone `sluice`, phases 6 to 10 with the defense. Its specification and phases 0 to 5 are in
-[22/12](../docs/22-advanced-projects/12-project-sluice.md) to 22/18. Write one part per request.
-Chapter 1 of the module has the templates for documents that the capstone uses too.
+When asked to continue authoring, STATUS points to
+[23 Expert Practice](../docs/23-expert-practice/index.md), the last module. Module 22 is complete;
+its [last page](../docs/22-advanced-projects/24-sluice-defense.md) is the checkpoint and prepares
+the sixth assessment in [Graduation](../docs/00-orientation/06-graduation.md).
 
 The grand checkpoints of Stages 3 to 6 come after Module 23, by the learner's decision.
 
 Read targeted prerequisites rather than all previous modules:
 
-- For part 4 of Module 22: phase 8 has to change a format while old and new brokers run together;
-  [22/16](../docs/22-advanced-projects/16-sluice-controllers.md) has prepared it (facts in the
-  controllers' log need a number of their rules), and so has the version in the header of a batch.
-  Phase 5 promises a limit for producers, phase 1 a target of 30,000 confirmed batches per second.
 - For Module 22: the designs of P4.1 and P4.2 exist, and both are specified
   ([20/11](../docs/20-system-design/11-metrics-ingestion.md),
   [20/21](../docs/20-system-design/21-api-gateway.md)), the gateway's security requirements come
@@ -162,8 +158,10 @@ Read targeted prerequisites rather than all previous modules:
   payment, a cable in the sixth week, Google Cloud in June 2025, an office behind one address during
   an attack, a gateway whose quiet customers all come back, the word "all" with three meanings in
   one program, a broker with a thousand files, a bookmark that moves back, 10,000 partitions that
-  are repaired one after the other, Jepsen's test of Kafka in 2013, and PagerDuty in August 2025
-  (22); and those of Modules 15 and 16.
+  are repaired one after the other, Jepsen's test of Kafka in 2013, PagerDuty in August 2025,
+  an empty CPU profile, a fuse and disks that lie about `Sync`, two test clusters that shared a port, a
+  rollback that deletes records, a view that sends old mails, LinkedIn's successor to Kafka, and
+  Reddit's 314 minutes in March 2023 (22); and those of Modules 15 and 16.
 
 ## Verification and environment pitfalls
 
@@ -195,6 +193,14 @@ interleave the candidates before claiming that one is faster (it happened again 
 `cutlab` without a warm-up showed a trend that was only the clock). And a ratio measured on
 battery can be wrong on mains power (PostgreSQL to Redis: 3× against 1.35×), so check
 `/sys/class/power_supply/*/online` first and name the power state.
+
+Servers in tests must not take a free port with `Listen(":0")`, close it and hand its number on: two
+clusters got the same one, and became one cluster without an error message. `sluicereal` gives each
+cluster its own address in `127.0.0.0/8` instead. And a load generator needs a test of its own: the
+first one sent the batches of a producer in the wrong order, and measured its own repetitions.
+Reconnecting without a pause filled the kernel's `nf_conntrack` table (262,144 entries, because Docker
+is installed), and then *all* programs on the computer lose packets. If unrelated tests get stuck at
+the same moment, look at `journalctl -k` and `/proc/sys/net/netfilter/nf_conntrack_count` first.
 
 A bench with random crashes doesn't reach every error in a protocol. `sluicesim` misses two planted
 ones in 4,000 runs, and `epochlab` finds both by trying all orders of a world with three brokers and
