@@ -6,6 +6,7 @@ use (
 	./discovery
 	./distcache
 	./flagsvc
+	./gateway
 	./httpserver
 	./jobqueue
 	./labs
