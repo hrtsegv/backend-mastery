@@ -5,7 +5,7 @@ description: Reasoning about concurrent Go programs — ownership, cancellation,
 
 # 05 · Go Concurrency
 
-<span class="status status--draft">draft</span> · Stage 2 · Size L · Prerequisites: [04](../04-go-runtime/index.md)
+<span class="status status--draft">draft</span> · Stage 2 · Size L · Prerequisites: [04](../04-go-runtime/index.md); recommended: [03](../03-networking/index.md)
 
 ## Why this module exists
 

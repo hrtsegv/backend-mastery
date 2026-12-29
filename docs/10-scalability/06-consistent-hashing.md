@@ -199,5 +199,5 @@ Almost any method except modulo moves only the keys that have to move. For up to
 
 - [A Fast, Minimal Memory, Consistent Hash Algorithm](https://arxiv.org/abs/1406.2294) — Lamping, Veach, 2014 (type: paper). Jump hash, with an explanation of the five lines.
 - [Consistent Hashing with Bounded Loads](https://arxiv.org/abs/1608.01350) — Mirrokni, Thorup, Zadimoghaddam, 2016 (type: paper). The first pages are enough for the idea.
-- *Maglev: A Fast and Reliable Software Network Load Balancer* — Eisenbud et al., NSDI 2016 (type: paper). Section 3.4 has the table and its trade-off between evenness and movement.
-- *Dynamo: Amazon's Highly Available Key-value Store* — DeCandia et al., SOSP 2007 (type: paper). Section 6.2 on three strategies for dividing the ring.
+- [Maglev: A Fast and Reliable Software Network Load Balancer](https://www.usenix.org/conference/nsdi16/technical-sessions/presentation/eisenbud) — Eisenbud et al., NSDI 2016 (type: paper). Section 3.4 has the table and its trade-off between evenness and movement.
+- [Dynamo: Amazon's Highly Available Key-value Store](https://www.allthingsdistributed.com/files/amazon-dynamo-sosp2007.pdf) — DeCandia et al., SOSP 2007 (type: paper). Section 6.2 on three strategies for dividing the ring.

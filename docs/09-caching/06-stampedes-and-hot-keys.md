@@ -1,5 +1,6 @@
 ---
 title: "When a popular key expires, everyone loads it at once"
+sidebar_label: Stampedes and hot keys
 description: "Cache stampedes measured with five defences: single-flight, a lock, probabilistic early refresh and stale-while-revalidate. Then synchronized TTLs, negative caching, and hot keys that more shards cannot fix."
 ---
 
@@ -172,6 +173,6 @@ When a popular key expires, the number of identical queries is its request rate 
 
 ## Further reading
 
-- *Optimal Probabilistic Cache Stampede Prevention* — Vattani, Chierichetti and Lowenstein, VLDB 2015 (type: paper). The algorithm is a few lines long. The introduction compares it with locks and with a separate refresh process.
+- [Optimal Probabilistic Cache Stampede Prevention](https://www.vldb.org/pvldb/vol8/p886-vattani.pdf) — Vattani, Chierichetti and Lowenstein, VLDB 2015 (type: paper). The algorithm is a few lines long. The introduction compares it with locks and with a separate refresh process.
 - [RFC 5861](https://www.rfc-editor.org/rfc/rfc5861) (type: specification). `stale-while-revalidate` and `stale-if-error` on three pages.
 - [`singleflight`](https://pkg.go.dev/golang.org/x/sync/singleflight) — Go (type: source code). About 200 lines, and the subject of this module's source expedition.

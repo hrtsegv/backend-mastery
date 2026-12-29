@@ -1,5 +1,6 @@
 ---
 title: "A pool is a concurrency limit wearing a different name"
+sidebar_label: Connections and resources
 description: database/sql's pool measured against a driver with no database — sizing from Little's Law, MaxIdleConns churning silently, the leak that is self-limiting only because contexts expire, the transaction that waits for itself, and db.Stats() as the diagnostic.
 ---
 
@@ -262,7 +263,7 @@ Predict, then measure:
 
 ## Further reading
 
-- *`database/sql/sql.go`: `conn`, `putConn`, `connRequests`, `maybeOpenNewConnections`* — the Go source (source). The pool is a mutex, a free list and a FIFO map of waiters; reading it makes every number in this chapter obvious.
-- *`database/sql` package documentation — `SetMaxOpenConns`, `SetMaxIdleConns`, `SetConnMaxLifetime`, `DBStats`* — Go team (docs). The documented contracts, including that a connection returns when `Rows` is closed or exhausted.
-- *Configuring `sql.DB` for better performance* — Alex Edwards (blog). The clearest short treatment of the four knobs together, with the fleet-multiplication point made explicitly.
-- *`pgxpool`* — pgx documentation (docs). What changes when you skip `database/sql`: `MinConns`, lifetime jitter, and why the numbers here do not transfer.
+- [`database/sql/sql.go`: `conn`, `putConn`, `connRequests`, `maybeOpenNewConnections`](https://github.com/golang/go/blob/go1.26.6/src/database/sql/sql.go) — the Go source (source). The pool is a mutex, a free list and a FIFO map of waiters; reading it makes every number in this chapter obvious.
+- [`database/sql` package documentation — `SetMaxOpenConns`, `SetMaxIdleConns`, `SetConnMaxLifetime`, `DBStats`](https://pkg.go.dev/database/sql#DB.SetMaxOpenConns) — Go team (docs). The documented contracts, including that a connection returns when `Rows` is closed or exhausted.
+- [Configuring `sql.DB` for better performance](https://www.alexedwards.net/blog/configuring-sqldb) — Alex Edwards (blog). The clearest short treatment of the four knobs together, with the fleet-multiplication point made explicitly.
+- [`pgxpool`](https://pkg.go.dev/github.com/jackc/pgx/v5/pgxpool) — pgx documentation (docs). What changes when you skip `database/sql`: `MinConns`, lifetime jitter, and why the numbers here do not transfer.

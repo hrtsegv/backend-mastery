@@ -1,5 +1,6 @@
 ---
 title: "Two correct transactions can break a rule together"
+sidebar_label: Isolation levels
 description: "Isolation levels as the anomalies they allow, tested against a real PostgreSQL: lost updates, write skew, snapshot isolation, how serializable detects conflicts, and how to choose and retry."
 ---
 
@@ -216,6 +217,6 @@ Isolation levels differ in which anomalies they allow. Read committed takes a sn
 ## Further reading
 
 - [Transaction Isolation](https://www.postgresql.org/docs/18/transaction-iso.html) — PostgreSQL 18 (type: documentation). Read the notes on serializable in full if you use it.
-- *A Critique of ANSI SQL Isolation Levels* — Berenson et al., SIGMOD 1995 (type: paper). Shows that the standard's definitions are incomplete, and introduces snapshot isolation.
-- *Serializable Snapshot Isolation in PostgreSQL* — Ports and Grittner, VLDB 2012 (type: paper). How it was built, including the shortcut with two arrows.
+- [A Critique of ANSI SQL Isolation Levels](https://www.microsoft.com/en-us/research/publication/a-critique-of-ansi-sql-isolation-levels/) — Berenson et al., SIGMOD 1995 (type: paper). Shows that the standard's definitions are incomplete, and introduces snapshot isolation.
+- [Serializable Snapshot Isolation in PostgreSQL](https://arxiv.org/abs/1208.4179) — Ports and Grittner, VLDB 2012 (type: paper). How it was built, including the shortcut with two arrows.
 - [Hermitage](https://github.com/ept/hermitage) — Martin Kleppmann (type: test suite). The same idea as this chapter's lab, for many databases.

@@ -1,5 +1,6 @@
 ---
 title: "A bad plan is usually a bad row count"
+sidebar_label: The planner
 description: "How PostgreSQL chooses a plan: statistics, the cost formula worked by hand, three join methods measured, and five ways an estimate goes wrong, including the generic plan that appears on the sixth execution."
 ---
 
@@ -203,5 +204,5 @@ The planner turns row estimates into costs and picks the cheapest plan. The form
 ## Further reading
 
 - [Using EXPLAIN](https://www.postgresql.org/docs/18/using-explain.html) and [How the Planner Uses Statistics](https://www.postgresql.org/docs/18/planner-stats-details.html) — PostgreSQL 18 (type: documentation). The second works through each estimate with numbers.
-- *How Good Are Query Optimizers, Really?* — Leis et al., VLDB 2015 (type: paper). Measures that wrong row counts hurt far more than wrong cost models.
+- [How Good Are Query Optimizers, Really?](https://www.vldb.org/pvldb/vol9/p204-leis.pdf) — Leis et al., VLDB 2015 (type: paper). Measures that wrong row counts hurt far more than wrong cost models.
 - [`plancache.c`](https://github.com/postgres/postgres/blob/REL_18_STABLE/src/backend/utils/cache/plancache.c) — PostgreSQL 18 (type: source). Read `choose_custom_plan`. The rule about five executions is a few lines long.

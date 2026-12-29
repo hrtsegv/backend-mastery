@@ -1,5 +1,6 @@
 ---
 title: "Serialization is rarely your bottleneck, and when it is, it is decoding"
+sidebar_label: Serialization
 description: JSON, protobuf and a hand-written encoder on identical data — decode is 5× apart where encode is 1.6×, how you call the encoder outweighs which encoder you call, what streaming actually buys, and the json/v2 engine that speeds up v1 code too.
 ---
 
@@ -201,7 +202,7 @@ Predict, then measure:
 
 ## Further reading
 
-- *`encoding/json/v2` and `encoding/json/jsontext` design discussion* — Joe Tsai et al., Go issue #71497 (docs). The rationale for a second implementation, the semantic corrections, and the compatibility strategy for v1.
-- *Protocol Buffers Encoding* — Google (docs). Why decoding is cheap: tag, type, length, copy, with no name matching.
-- *`google.golang.org/protobuf/proto`: `MarshalOptions.MarshalAppend`* — the protobuf-go source (source). The buffer-reuse API behind this chapter's second reading.
-- *The Tail at Scale* — Dean & Barroso (paper). Context for why a 1.6× encode win rarely shows up in p99 while a memory bound does.
+- [`encoding/json/v2` and `encoding/json/jsontext` design discussion](https://github.com/golang/go/issues/71497) — Joe Tsai et al., Go issue #71497 (docs). The rationale for a second implementation, the semantic corrections, and the compatibility strategy for v1.
+- [Protocol Buffers Encoding](https://protobuf.dev/programming-guides/encoding/) — Google (docs). Why decoding is cheap: tag, type, length, copy, with no name matching.
+- [`google.golang.org/protobuf/proto`: `MarshalOptions.MarshalAppend`](https://pkg.go.dev/google.golang.org/protobuf/proto#MarshalOptions.MarshalAppend) — the protobuf-go source (source). The buffer-reuse API behind this chapter's second reading.
+- [The Tail at Scale](https://research.google/pubs/the-tail-at-scale/) — Dean & Barroso (paper). Context for why a 1.6× encode win rarely shows up in p99 while a memory bound does.

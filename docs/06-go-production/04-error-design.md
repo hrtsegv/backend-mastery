@@ -1,5 +1,6 @@
 ---
 title: "An error is a value someone has to make a decision with"
+sidebar_label: Error design
 description: Sentinel vs typed errors, what wrapping costs (~160 ns and ~100 B per layer, charged at creation), the %w-vs-%v failure that keeps its message, one error boundary per layer, and a service error taxonomy that maps to HTTP and gRPC without a switch in every handler.
 ---
 
@@ -273,7 +274,7 @@ Neither verb produces a longer message — they are **byte-identical** — and *
 
 ## Further reading
 
-- *`errors` package documentation and `fmt.Errorf`'s `%w`* — Go team (docs). Short, and the precise contracts for `Is`, `As`, `Unwrap`, and multi-error `Join`.
-- *Working with Errors in Go 1.13* — Damien Neil & Jonathan Amsterdam, Go blog (blog). The design rationale for wrapping, including why `Is`/`As` exist instead of type assertions.
-- *gRPC canonical error codes* — gRPC (docs). The best existing catalogue of the error distinctions that matter between services, and the source of most service taxonomies.
-- *`net.Error` and `*url.Error`* — the Go source (source). Typed errors in the standard library, including `Timeout()` as the canonical "the caller needs to decide, so give them a method, not a string".
+- [`errors` package documentation and `fmt.Errorf`'s `%w`](https://pkg.go.dev/errors) — Go team (docs). Short, and the precise contracts for `Is`, `As`, `Unwrap`, and multi-error `Join`.
+- [Working with Errors in Go 1.13](https://go.dev/blog/go1.13-errors) — Damien Neil & Jonathan Amsterdam, Go blog (blog). The design rationale for wrapping, including why `Is`/`As` exist instead of type assertions.
+- [gRPC canonical error codes](https://grpc.io/docs/guides/status-codes/) — gRPC (docs). The best existing catalogue of the error distinctions that matter between services, and the source of most service taxonomies.
+- [`net.Error`](https://pkg.go.dev/net#Error) and [`*url.Error`](https://pkg.go.dev/net/url#Error) — the Go source (source). Typed errors in the standard library, including `Timeout()` as the canonical "the caller needs to decide, so give them a method, not a string".

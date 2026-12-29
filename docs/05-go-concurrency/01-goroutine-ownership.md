@@ -249,6 +249,6 @@ The Go 1.26 leak profile finds **six of the eight**: the abandoned send, the orp
 
 ## Further reading
 
-- *`runtime/mgc.go`* — the Go source (source). `goroutineLeakGC` and `findGoroutineLeaks` are short and explain the leak profile's guarantees and its blind spots better than any description.
-- *`go.uber.org/goleak`* — package documentation (docs). The standard leak check for tests; read its option list to see which runtime goroutines it has to ignore and why.
-- *Go Concurrency Patterns: Pipelines and cancellation* — The Go Blog (article). The original statement of "the sender closes" and of explicit cancellation, written before `context` existed; the reasoning has aged better than the code.
+- [`runtime/mgc.go`](https://github.com/golang/go/blob/go1.26.6/src/runtime/mgc.go) — the Go source (source). `goroutineLeakGC` and `findGoroutineLeaks` are short and explain the leak profile's guarantees and its blind spots better than any description.
+- [`go.uber.org/goleak`](https://pkg.go.dev/go.uber.org/goleak) — package documentation (docs). The standard leak check for tests; read its option list to see which runtime goroutines it has to ignore and why.
+- [Go Concurrency Patterns: Pipelines and cancellation](https://go.dev/blog/pipelines) — The Go Blog (article). The original statement of "the sender closes" and of explicit cancellation, written before `context` existed; the reasoning has aged better than the code.

@@ -200,4 +200,4 @@ With this project, you can answer the follow-up questions of the LRU task: why e
 
 - [otter](https://github.com/maypok86/otter) and its [`README`](https://github.com/maypok86/otter/blob/main/README.md) (type: source code). Read it after your own version, not before.
 - [`singleflight`](https://pkg.go.dev/golang.org/x/sync/singleflight) — Go (type: source code). Pay attention to `Forget`, and think about why it is not enough for `Delete`.
-- *TinyLFU: A Highly Efficient Cache Admission Policy* — Einziger, Friedman and Manes, 2015 (type: paper). Section 3 describes the sketch and the halving.
+- [TinyLFU: A Highly Efficient Cache Admission Policy](https://arxiv.org/abs/1512.00727) — Einziger, Friedman and Manes, 2015 (type: paper). Section 3 describes the sketch and the halving.

@@ -1,5 +1,6 @@
 ---
 title: "Every server timeout covers exactly one failure, and the default covers none"
+sidebar_label: HTTP services
 description: "The four net/http server timeouts measured against four misbehaving clients, why a server timeout never stops the handler — the handler ran to completion and its Write returned nil — plus body limits, the Go 1.22+ router's precedence, middleware that composes, and httptest."
 ---
 
@@ -281,7 +282,7 @@ The `WriteTimeout` 300 ms / 1 s handler case: (a) the client got **`EOF` after 1
 
 ## Further reading
 
-- *`net/http.Server` field documentation* — Go team (docs). Short, and the precise semantics of each timeout, including that `IdleTimeout` falls back to `ReadTimeout`.
-- *`net/http/server.go`: `(*conn).readRequest` and `(*conn).serve`* — the Go source (source). Where the deferred `SetWriteDeadline` lives, which is why `WriteTimeout` is measured from the moment the header was read rather than from the handler's first write.
-- *The complete guide to Go `net/http` timeouts* — Filippo Valsorda, Cloudflare blog (blog). The article that made these fields widely known; still the best diagram of which timeout covers which phase.
-- *`http.ResponseController`* — Go team (docs). The supported way to adjust deadlines per response and to reach `Flusher`/`Hijacker` through a middleware wrapper.
+- [`net/http.Server` field documentation](https://pkg.go.dev/net/http#Server) — Go team (docs). Short, and the precise semantics of each timeout, including that `IdleTimeout` falls back to `ReadTimeout`.
+- [`net/http/server.go`: `(*conn).readRequest` and `(*conn).serve`](https://github.com/golang/go/blob/go1.26.6/src/net/http/server.go) — the Go source (source). Where the deferred `SetWriteDeadline` lives, which is why `WriteTimeout` is measured from the moment the header was read rather than from the handler's first write.
+- [The complete guide to Go `net/http` timeouts](https://blog.cloudflare.com/the-complete-guide-to-golang-net-http-timeouts/) — Filippo Valsorda, Cloudflare blog (blog). The article that made these fields widely known; still the best diagram of which timeout covers which phase.
+- [`http.ResponseController`](https://pkg.go.dev/net/http#ResponseController) — Go team (docs). The supported way to adjust deadlines per response and to reach `Flusher`/`Hijacker` through a middleware wrapper.

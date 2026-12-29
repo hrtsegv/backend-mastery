@@ -179,4 +179,4 @@ A queue absorbs variation, never a lack of capacity. Its longest useful length i
 
 - [Avoiding insurmountable queue backlogs](https://aws.amazon.com/builders-library/avoiding-insurmountable-queue-backlogs/) — David Yanacek, Amazon Builders' Library (type: article). Durable queues, age as a metric, and separate queues for old work.
 - [RFC 9113, Section 5.2](https://www.rfc-editor.org/rfc/rfc9113#section-5.2) — IETF (type: standard). Flow control in HTTP/2: what it guarantees, and what it leaves to the implementation.
-- *Bufferbloat: Dark Buffers in the Internet* — Gettys, Nichols, ACM Queue 2011 (type: article). The same disease in routers.
+- [Bufferbloat: Dark Buffers in the Internet](https://queue.acm.org/detail.cfm?id=2071893) — Gettys, Nichols, ACM Queue 2011 (type: article). The same disease in routers.

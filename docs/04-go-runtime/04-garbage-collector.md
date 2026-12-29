@@ -176,6 +176,6 @@ GC questions separate the folklore from the measured: "how does Go's GC work?" (
 
 ## Further reading
 
-- *A Guide to the Go Garbage Collector* — go.dev/doc/gc-guide (docs). The authoritative explanation of the pacer, `GOGC`, `GOMEMLIMIT`, and the CPU limiter, with interactive diagrams; read it entirely after this chapter.
-- *Getting to Go: The Journey of Go's Garbage Collector* — Rick Hudson (talk/article, 2018). How Go got to sub-millisecond pauses and what was traded to do it; the design rationale behind the concurrent non-generational choice.
-- *`runtime/mgc.go` and `runtime/mgcpacer.go`* — the Go source (source). The mark phases and the pacer's goal computation; the natural expedition after reading the guide.
+- [A Guide to the Go Garbage Collector](https://go.dev/doc/gc-guide) — go.dev/doc/gc-guide (docs). The authoritative explanation of the pacer, `GOGC`, `GOMEMLIMIT`, and the CPU limiter, with interactive diagrams; read it entirely after this chapter.
+- [Getting to Go: The Journey of Go's Garbage Collector](https://go.dev/blog/ismmkeynote) — Rick Hudson (talk/article, 2018). How Go got to sub-millisecond pauses and what was traded to do it; the design rationale behind the concurrent non-generational choice.
+- [`runtime/mgc.go` and `runtime/mgcpacer.go`](https://github.com/golang/go/blob/go1.26.6/src/runtime/mgcpacer.go) — the Go source (source). The mark phases and the pacer's goal computation; the natural expedition after reading the guide.

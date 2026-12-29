@@ -207,6 +207,6 @@ Per item, end to end: **unbuffered** costs **837 ns at 1 stage rising to 4,858 n
 
 ## Further reading
 
-- *Go Concurrency Patterns: Pipelines and cancellation* — The Go Blog (article). The original stage patterns; read it now to see how much of it `errgroup` and `context` have since absorbed.
-- *`golang.org/x/sync/errgroup`* — source (source). The first-error-cancels-the-rest logic is about 30 lines.
-- *The LMAX Disruptor* — Martin Thompson et al. (paper, 2011). The extreme end of "the hand-off is the bottleneck": a ring buffer designed so that stages never block each other, and a useful contrast to channel-based pipelines.
+- [Go Concurrency Patterns: Pipelines and cancellation](https://go.dev/blog/pipelines) — The Go Blog (article). The original stage patterns; read it now to see how much of it `errgroup` and `context` have since absorbed.
+- [`golang.org/x/sync/errgroup`](https://pkg.go.dev/golang.org/x/sync/errgroup) — source (source). The first-error-cancels-the-rest logic is about 30 lines.
+- [The LMAX Disruptor](https://lmax-exchange.github.io/disruptor/disruptor.html) — Martin Thompson et al. (paper, 2011). The extreme end of "the hand-off is the bottleneck": a ring buffer designed so that stages never block each other, and a useful contrast to channel-based pipelines.

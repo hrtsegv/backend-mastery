@@ -179,6 +179,6 @@ Escape analysis is a favourite because it separates people who have measured fro
 
 ## Further reading
 
-- *Go escape analysis flags and the compiler's `escape.go`* — the Go source (source). `-m -m` output plus the analysis code; the rules in this chapter are its behaviour, and reading the source is how you settle an argument about a specific case.
-- *Contiguous stacks design document* — Go design docs (docs, 2013). Why Go moved from segmented ("hot split") stacks to copying ones, and what pointer adjustment requires; the reasoning behind the 5.8× measurement.
-- *A Guide to the Go Garbage Collector* — go.dev/doc/gc-guide (docs). The section on allocation and the heap goal connects this chapter's allocation rate to Chapter 4's GC frequency directly.
+- [Go escape analysis flags and the compiler's `escape.go`](https://github.com/golang/go/blob/go1.26.6/src/cmd/compile/internal/escape/escape.go) — the Go source (source). `-m -m` output plus the analysis code; the rules in this chapter are its behaviour, and reading the source is how you settle an argument about a specific case.
+- [Contiguous stacks design document](https://go.dev/s/contigstacks) — Go design docs (docs, 2013). Why Go moved from segmented ("hot split") stacks to copying ones, and what pointer adjustment requires; the reasoning behind the 5.8× measurement.
+- [A Guide to the Go Garbage Collector](https://go.dev/doc/gc-guide) — go.dev/doc/gc-guide (docs). The section on allocation and the heap goal connects this chapter's allocation rate to Chapter 4's GC frequency directly.

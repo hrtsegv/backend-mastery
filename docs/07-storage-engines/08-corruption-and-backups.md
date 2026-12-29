@@ -1,5 +1,6 @@
 ---
 title: "Detecting damage is not recovering data"
+sidebar_label: Corruption and backups
 description: "Separate crash recovery, corruption detection, snapshots and backups, and build a failure matrix whose checks cannot be satisfied by silently dropping acknowledged state."
 ---
 

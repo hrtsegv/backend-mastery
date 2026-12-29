@@ -247,6 +247,6 @@ Predict, then measure:
 
 ## Further reading
 
-- *`net/http/server.go`: `Shutdown`, `RegisterOnShutdown`, `closeIdleConns`* — the Go source (source). Thirty lines; the polling and everything it omits are visible directly.
-- *Kubernetes: Pod Lifecycle — Termination of Pods* (documentation). The exact sequence of preStop hook, `SIGTERM`, grace period, and `SIGKILL` that your budget must fit.
-- *gRPC Go: `Server.GracefulStop`* (docs). The equivalent for a protocol built on long-lived streams, and why it needs its own mechanism.
+- [`net/http/server.go`: `Shutdown`, `RegisterOnShutdown`, `closeIdleConns`](https://github.com/golang/go/blob/go1.26.6/src/net/http/server.go) — the Go source (source). Thirty lines; the polling and everything it omits are visible directly.
+- [Kubernetes: Pod Lifecycle — Termination of Pods](https://kubernetes.io/docs/concepts/workloads/pods/pod-lifecycle/#pod-termination) (documentation). The exact sequence of preStop hook, `SIGTERM`, grace period, and `SIGKILL` that your budget must fit.
+- [gRPC Go: `Server.GracefulStop`](https://pkg.go.dev/google.golang.org/grpc#Server.GracefulStop) (docs). The equivalent for a protocol built on long-lived streams, and why it needs its own mechanism.

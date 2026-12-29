@@ -1,5 +1,6 @@
 ---
 title: "Partitioning helps you delete; sharding helps you write"
+sidebar_label: Partitioning and sharding
 description: "Partitioning in one PostgreSQL server and sharding across many: pruning and planning time measured, shard keys, resharding arithmetic, large tenants, and the tail latency of asking every shard."
 ---
 
@@ -202,5 +203,5 @@ Partitioning divides a table within one server. It is excellent for removing old
 ## Further reading
 
 - [Table Partitioning](https://www.postgresql.org/docs/18/ddl-partitioning.html) — PostgreSQL 18 (type: documentation). Read section 5.12.6 on best practices before you decide on the number.
-- *Sharding Postgres at Notion* — Notion (type: article). The choice of 480 logical shards, and what they would have done earlier.
-- *Dynamo: Amazon's Highly Available Key-value Store* — DeCandia et al., SOSP 2007 (type: paper). Section 6.2 compares three ways to divide the ring, and the one with fixed partitions wins.
+- [Sharding Postgres at Notion](https://www.notion.com/blog/sharding-postgres-at-notion) — Notion (type: article). The choice of 480 logical shards, and what they would have done earlier.
+- [Dynamo: Amazon's Highly Available Key-value Store](https://www.allthingsdistributed.com/files/amazon-dynamo-sosp2007.pdf) — DeCandia et al., SOSP 2007 (type: paper). Section 6.2 compares three ways to divide the ring, and the one with fixed partitions wins.

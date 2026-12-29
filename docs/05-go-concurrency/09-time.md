@@ -117,14 +117,15 @@ synctest.Test(t, func(t *testing.T) {
 
 ```
 === RUN   TestBatcherFlushesOnInterval
-    timelab_test.go:79: simulated 1h0m0.1s
-    timelab_test.go:81: real time taken: 58.321468ms
+    timelab_test.go:88: simulated 1h0m0.1s
+    timelab_test.go:90: real time taken: 58.321468ms
 --- PASS: TestBatcherFlushesOnInterval (0.06s)
 ```
 
 **An hour and 100 ms of simulated time in 58 ms of real time**, with no injected clock and exact assertions at the 99 ms and 100 ms boundaries. Chapter 12 builds on this; here, the constraints that matter for time:
 
 - **"Durably blocked" is a precise list.** Channel operations on channels created in the bubble, `select` over such channels, `time.Sleep`, `sync.Cond.Wait`, and `WaitGroup.Wait` count. **Mutex locking, network I/O, and system calls do not** — a goroutine blocked on a `sync.Mutex` held by another goroutine in the bubble does not let time advance. Code that waits on a mutex or a socket needs restructuring or a fake at that boundary.
+- **The race detector knows nothing about the fake clock.** After a `Wait`, no other goroutine is running, so reading the batcher's fields without its lock looks safe. But a later tick takes the lock again, and nothing in the [memory model](../04-go-runtime/08-atomics-and-the-memory-model.md) orders your read before that. `-race` reports it, so the lab's test reads through a method that takes the lock.
 - **Everything must happen inside the bubble.** Channels and timers created in a bubble panic if used from outside it. Shared package-level state (a global cache, a real network client) breaks the isolation.
 - **If every goroutine is blocked and no timer is pending, `synctest.Test` panics with a deadlock** — which, unlike the runtime detector in Chapter 7, is exactly what you want in a test.
 
@@ -199,6 +200,6 @@ Timer questions are a quick depth check: "what happens with `time.After` in a `s
 
 ## Further reading
 
-- *`time` package documentation for `NewTimer`, `NewTicker`, and `Time`* (docs). The Go 1.23 change is documented in place, including the `asynctimerchan` setting and its planned removal.
-- *Go, Backwards Compatibility, and GODEBUG* — go.dev (documentation). How `go.mod`'s `go` line selects defaults like `asynctimerchan`, and how to override them.
-- *Testing concurrent code with testing/synctest* — The Go Blog (article, 2025). The design of bubbles and durable blocking, by the package's author.
+- [`time` package documentation for `NewTimer`, `NewTicker`, and `Time`](https://pkg.go.dev/time#NewTimer) (docs). The Go 1.23 change is documented in place, including the `asynctimerchan` setting and its planned removal.
+- [Go, Backwards Compatibility, and GODEBUG](https://go.dev/doc/godebug) — go.dev (documentation). How `go.mod`'s `go` line selects defaults like `asynctimerchan`, and how to override them.
+- [Testing concurrent code with testing/synctest](https://go.dev/blog/synctest) — The Go Blog (article, 2025). The design of bubbles and durable blocking, by the package's author.

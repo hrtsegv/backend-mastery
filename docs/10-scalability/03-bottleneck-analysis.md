@@ -179,4 +179,4 @@ Every system has a bottleneck: the resource with the smallest ratio of servers t
 
 - [The USE Method](https://www.brendangregg.com/usemethod.html) — Brendan Gregg (type: article). With checklists for Linux.
 - [How to Quantify Scalability](http://www.perfdynamics.com/Manifesto/USLscalability.html) — Neil Gunther (type: article). The Universal Scalability Law by its author, with examples.
-- *Performance Modeling and Design of Computer Systems* — Mor Harchol-Balter (type: book). Chapters 6 and 7 on operational laws and on what a change can gain.
+- [Performance Modeling and Design of Computer Systems](https://www.cs.cmu.edu/~harchol/PerformanceModeling/book.html) — Mor Harchol-Balter (type: book). Chapters 6 and 7 on operational laws and on what a change can gain.

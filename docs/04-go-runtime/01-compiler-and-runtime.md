@@ -188,6 +188,6 @@ Concrete and monomorphic-interface calls cost **the same** (3.44 ns vs. 3.24 ns 
 
 ## Further reading
 
-- *The Go compiler's README and `cmd/compile` documentation* — the Go source (docs/source). The pipeline stage by stage, written by the people who maintain it; the SSA README explains what `GOSSAFUNC` shows you.
-- *Inlining optimisations in Go* — Dave Cheney (blog). The clearest explanation of the cost budget and why inlining enables other optimizations; dated on specifics, right on the model.
-- *Go's work-in-progress devirtualization and PGO documentation* — go.dev/doc/pgo (docs). Profile-guided optimization uses a profile to devirtualize and inline more aggressively; worth knowing exists, and a natural follow-on to this chapter.
+- [The Go compiler's README and `cmd/compile` documentation](https://github.com/golang/go/blob/go1.26.6/src/cmd/compile/README.md) — the Go source (docs/source). The pipeline stage by stage, written by the people who maintain it; the SSA README explains what `GOSSAFUNC` shows you.
+- [Inlining optimisations in Go](https://dave.cheney.net/2020/04/25/inlining-optimisations-in-go) — Dave Cheney (blog). The clearest explanation of the cost budget and why inlining enables other optimizations; dated on specifics, right on the model.
+- [Go's work-in-progress devirtualization and PGO documentation](https://go.dev/doc/pgo) — go.dev/doc/pgo (docs). Profile-guided optimization uses a profile to devirtualize and inline more aggressively; worth knowing exists, and a natural follow-on to this chapter.

@@ -146,7 +146,7 @@ So don't take that as an all-clear, take it as a calculation. **[Approximation]*
 
 Three remedies, from the simplest to the most expensive:
 
-1. **A limit per client**, in bytes per second. The simplest way is an answer that comes later. Kafka calls it [quotas](https://kafka.apache.org/documentation/#design_quotas). It protects from the colleague, from a bug, and from a new consumer group at the same time.
+1. **A limit per client**, in bytes per second. The simplest way is an answer that comes later. Kafka calls it [quotas](https://kafka.apache.org/44/design/design/#quotas). It protects from the colleague, from a bug, and from a new consumer group at the same time.
 2. **Tell the kernel that you don't need it any more.** `fadvise(DONTNEED)` for old segments, after they've been sent. In the table, the normal reads are nearly as fast as before. But it's no limit: the disk works just as hard.
 3. **Keep old data elsewhere.** Old segments go to an object store, and readers of the past are sent there. That's called *tiered storage*, and it's a project of its own.
 

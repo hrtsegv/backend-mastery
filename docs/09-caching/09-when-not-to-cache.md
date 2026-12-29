@@ -1,5 +1,6 @@
 ---
 title: "The best cache is sometimes an index"
+sidebar_label: When not to cache
 description: "When a cache makes a system worse: the break-even hit ratio, keys that are requested too rarely, a cache that hides a slow query, and the alternatives and questions to go through first."
 ---
 
@@ -169,4 +170,4 @@ A cache pays off when the hit ratio is above cache time divided by database time
 
 - [Caching challenges and strategies](https://aws.amazon.com/builders-library/caching-challenges-and-strategies/) — Amazon Builders' Library (type: article). Begins with the question of when a cache is worth it.
 - [Materialized views](https://www.postgresql.org/docs/18/rules-materializedviews.html) — PostgreSQL 18 (type: documentation). An alternative for expensive aggregations, and what `REFRESH` costs.
-- *A Philosophy of Software Design* — Ousterhout (type: book). The chapters on complexity explain why a hidden dependency costs more than a slow function.
+- [A Philosophy of Software Design](https://web.stanford.edu/~ouster/cgi-bin/book.php) — Ousterhout (type: book). The chapters on complexity explain why a hidden dependency costs more than a slow function.

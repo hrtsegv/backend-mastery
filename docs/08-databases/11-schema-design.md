@@ -1,5 +1,6 @@
 ---
 title: "A rule in the schema holds when the code has a bug"
+sidebar_label: Schema design
 description: "Model data from its rules and access patterns: random versus time-ordered keys measured, constraints that hold under concurrency, normalization, JSONB costs, and states that cannot be represented."
 ---
 

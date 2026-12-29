@@ -1,5 +1,6 @@
 ---
 title: "Redis runs one command at a time, and everybody waits for it"
+sidebar_label: Redis and Memcached
 description: "How Redis and Memcached work inside: the single command thread and what blocks it, throughput with pipelining and I/O threads, what survives a crash, hash slots and a measured failover, slabs, and which one to choose."
 ---
 

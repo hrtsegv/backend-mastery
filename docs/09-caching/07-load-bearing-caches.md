@@ -1,5 +1,6 @@
 ---
 title: "Once the cache is lost, the system may never recover by itself"
+sidebar_label: Load-bearing caches
 description: "Load-bearing caches and cold starts: why a database behind an empty cache can stay overloaded forever, five designs compared in a simulation, and how to restart, warm up and test."
 ---
 
@@ -169,6 +170,6 @@ A cache that takes more load than the database could carry is part of your capac
 
 ## Further reading
 
-- *Metastable Failures in Distributed Systems* — Bronson et al., HotOS 2021 (type: paper). Seven pages. Section 2.2 is this chapter's incident, and Section 4 explains hidden capacity.
-- *Scaling Memcache at Facebook* — Nishtala et al., NSDI 2013 (type: paper). Section 3.3 on Gutter, Section 4.3 on cold clusters.
+- [Metastable Failures in Distributed Systems](https://sigops.org/s/conferences/hotos/2021/papers/hotos21-s11-bronson.pdf) — Bronson et al., HotOS 2021 (type: paper). Seven pages. Section 2.2 is this chapter's incident, and Section 4 explains hidden capacity.
+- [Scaling Memcache at Facebook](https://www.usenix.org/conference/nsdi13/technical-sessions/presentation/nishtala) — Nishtala et al., NSDI 2013 (type: paper). Section 3.3 on Gutter, Section 4.3 on cold clusters.
 - [Caching challenges and strategies](https://aws.amazon.com/builders-library/caching-challenges-and-strategies/) — Amazon Builders' Library (type: article). How a team learned that its cache had become load-bearing.

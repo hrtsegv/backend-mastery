@@ -213,6 +213,6 @@ A metastable failure is an overload that sustains itself after its cause has gon
 ## Further reading
 
 - [Metastable Failures in the Wild](https://www.usenix.org/conference/osdi22/presentation/huang-lexiang) — Huang et al., OSDI 2022 (type: paper). 22 incidents, a model, and how to measure the vulnerable region.
-- *Metastable Failures in Distributed Systems* — Bronson et al., HotOS 2021 (type: paper). The paper that gave the pattern its name.
+- [Metastable Failures in Distributed Systems](https://sigops.org/s/conferences/hotos/2021/papers/hotos21-s11-bronson.pdf) — Bronson et al., HotOS 2021 (type: paper). The paper that gave the pattern its name.
 - [Addressing Cascading Failures](https://sre.google/sre-book/addressing-cascading-failures/) — Site Reliability Engineering, Google (type: book chapter). Triggers, tests and immediate steps.
 - [Timeouts, retries, and backoff with jitter](https://aws.amazon.com/builders-library/timeouts-retries-and-backoff-with-jitter/) — Marc Brooker, Amazon Builders' Library (type: article). Token buckets for retries, and why layers multiply.

@@ -1,5 +1,6 @@
 ---
 title: "An LSM-tree postpones work; it does not remove it"
+sidebar_label: LSM-trees
 description: "Trace durable writes through memtables, sorted tables, Bloom filters and manifest commits, then explain tombstones and compaction debt."
 ---
 

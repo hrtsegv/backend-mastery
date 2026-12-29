@@ -1,5 +1,6 @@
 ---
 title: "Structured concurrency: no goroutine outlives its scope"
+sidebar_label: Structured concurrency
 description: What structured concurrency guarantees, how errgroup approximates it (read in full), what Go deliberately leaves out — including panic propagation, with a measured hazard — and the patterns that make a whole service structured, from a request's fan-out to main.
 ---
 
@@ -236,6 +237,6 @@ Predict, then measure:
 
 ## Further reading
 
-- *Notes on structured concurrency, or: Go statement considered harmful* — Nathaniel J. Smith (essay, 2018). The argument, the nursery abstraction, and why its author thinks the `go` statement is the problem.
-- *`golang.org/x/sync/errgroup`* — source (source). 151 lines; the panic comment and its linked issues are worth reading in full.
-- *JEP 453: Structured Concurrency* — OpenJDK (design document, 2023). How a mainstream language put the idea into its standard library, including the policies for failure and cancellation Go leaves to you.
+- [Notes on structured concurrency, or: Go statement considered harmful](https://vorpus.org/blog/notes-on-structured-concurrency-or-go-statement-considered-harmful/) — Nathaniel J. Smith (essay, 2018). The argument, the nursery abstraction, and why its author thinks the `go` statement is the problem.
+- [`golang.org/x/sync/errgroup`](https://pkg.go.dev/golang.org/x/sync/errgroup) — source (source). 151 lines; the panic comment and its linked issues are worth reading in full.
+- [JEP 453: Structured Concurrency](https://openjdk.org/jeps/453) — OpenJDK (design document, 2023). How a mainstream language put the idea into its standard library, including the policies for failure and cancellation Go leaves to you.

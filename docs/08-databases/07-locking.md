@@ -1,5 +1,6 @@
 ---
 title: "A migration that takes 10 ms can stop a service for a minute"
+sidebar_label: Locking
 description: "PostgreSQL table and row locks, how a waiting ALTER TABLE blocks every reader behind it, deadlocks and lock order, job queues with SKIP LOCKED, and advisory locks."
 ---
 
@@ -206,4 +207,4 @@ Locks are held until the transaction ends, and requests wait in line. A waiting 
 
 - [Explicit Locking](https://www.postgresql.org/docs/18/explicit-locking.html) — PostgreSQL 18 (type: documentation). The full table of which lock conflicts with which.
 - [Lock manager README](https://github.com/postgres/postgres/blob/REL_18_STABLE/src/backend/storage/lmgr/README) — PostgreSQL 18 (type: source notes). The queue, and how the deadlock detector may reorder it instead of ending a transaction.
-- *What is SKIP LOCKED for in PostgreSQL 9.5?* — Craig Ringer (type: article). The reasoning behind the feature, and the mistakes in queues that were built without it.
+- [What is SKIP LOCKED for in PostgreSQL 9.5?](https://web.archive.org/web/20190415104617/https://blog.2ndquadrant.com/what-is-select-skip-locked-for-in-postgresql-9-5/) — Craig Ringer (type: article). The reasoning behind the feature, and the mistakes in queues that were built without it.

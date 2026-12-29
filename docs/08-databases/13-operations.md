@@ -1,5 +1,6 @@
 ---
 title: "Most database outages are visible an hour earlier"
+sidebar_label: Operations
 description: "Operate PostgreSQL from its own views: find the queries that use the time, the sessions that block others, and the warnings to alert on; then change schemas on large tables without stopping the service."
 ---
 
@@ -209,4 +210,4 @@ Look at total time in `pg_stat_statements` and at wait events in `pg_stat_activi
 
 - [The Cumulative Statistics System](https://www.postgresql.org/docs/18/monitoring-stats.html) — PostgreSQL 18 (type: documentation). All views and wait events. Skim it once, so that you know what exists.
 - [`ALTER TABLE`, Notes](https://www.postgresql.org/docs/18/sql-altertable.html) — PostgreSQL 18 (type: documentation). Which forms rewrite, and which only scan.
-- *Safe Operations For High Volume PostgreSQL* — Braintree (type: article). A checklist from practice, with the same structure of lock and duration.
+- [Safe Operations For High Volume PostgreSQL](https://web.archive.org/web/20240408201539/https://www.braintreepayments.com/blog/safe-operations-for-high-volume-postgresql/) — Braintree (type: article). A checklist from practice, with the same structure of lock and duration.

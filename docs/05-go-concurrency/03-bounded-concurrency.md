@@ -257,6 +257,6 @@ Predict, then measure:
 
 ## Further reading
 
-- *`golang.org/x/sync/errgroup` and `semaphore`* — source (source). Both are under 200 lines; `errgroup` is Chapter 11's structured-concurrency primitive and worth reading before then.
-- *Little's Law* — Module 01, Chapter 4 of this curriculum, and John D. C. Little, *A Proof for the Queuing Formula L = λW* (paper, 1961). The law holds for any stable system regardless of distribution, which is why the sweep's shape is predictable.
-- *Performance Under Load* — Netflix Technology Blog (article, 2018). Adaptive concurrency limits derived from latency — the answer to "what if the downstream's capacity changes" that Module 10 builds on.
+- [`golang.org/x/sync/errgroup` and `semaphore`](https://pkg.go.dev/golang.org/x/sync) — source (source). Both are under 200 lines; `errgroup` is Chapter 11's structured-concurrency primitive and worth reading before then.
+- *Little's Law* — Module 01, Chapter 4 of this curriculum, and John D. C. Little, [A Proof for the Queuing Formula L = λW](https://doi.org/10.1287/opre.9.3.383) (paper, 1961). The law holds for any stable system regardless of distribution, which is why the sweep's shape is predictable.
+- [Performance Under Load](https://netflixtechblog.medium.com/performance-under-load-3e6fa9a60581) — Netflix Technology Blog (article, 2018). Adaptive concurrency limits derived from latency — the answer to "what if the downstream's capacity changes" that Module 10 builds on.

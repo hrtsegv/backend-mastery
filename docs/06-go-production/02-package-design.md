@@ -1,5 +1,6 @@
 ---
 title: "A package is a dependency boundary, not a folder"
+sidebar_label: Package design
 description: What a dependency direction costs in numbers the compiler already knows — test link sets, cold build time, and the test a design forbids — plus the three ways out of an import cycle and what the standard library's own package graph demonstrates.
 ---
 
@@ -230,7 +231,7 @@ Predict, then measure:
 
 ## Further reading
 
-- *Go Modules Reference — `internal` directories* — Go team (docs). The guarantee, stated precisely, including that it is rooted at the parent of `internal/`.
-- *Organizing a Go module* — Go team (docs). The official position, which is notably more modest about layout than most blog posts.
-- *`database/sql` and `database/sql/driver`* — the Go source (source). The textbook dependency inversion in the standard library: a stable consumer-facing package, a tiny interface package, and drivers that import neither each other nor the pool.
-- *A Philosophy of Software Design*, ch. 4–6 — John Ousterhout (book). Deep vs. shallow modules and information hiding; the best available articulation of why a narrow interface over substantial behaviour is the unit worth designing.
+- [Go Modules Reference — `internal` directories](https://go.dev/doc/go1.4#internalpackages) — Go team (docs). The guarantee, stated precisely, including that it is rooted at the parent of `internal/`.
+- [Organizing a Go module](https://go.dev/doc/modules/layout) — Go team (docs). The official position, which is notably more modest about layout than most blog posts.
+- [`database/sql` and `database/sql/driver`](https://pkg.go.dev/database/sql/driver) — the Go source (source). The textbook dependency inversion in the standard library: a stable consumer-facing package, a tiny interface package, and drivers that import neither each other nor the pool.
+- [A Philosophy of Software Design](https://web.stanford.edu/~ouster/cgi-bin/book.php), ch. 4–6 — John Ousterhout (book). Deep vs. shallow modules and information hiding; the best available articulation of why a narrow interface over substantial behaviour is the unit worth designing.

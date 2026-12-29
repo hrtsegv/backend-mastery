@@ -1,5 +1,6 @@
 ---
 title: "gRPC is HTTP/2 with a calling convention"
+sidebar_label: gRPC
 description: Protobuf decoded byte by byte, the HTTP/2 request a call becomes (path, content-type, grpc-timeout, trailers), deadline propagation measured at 748 of 750 ms, why a cancelled server sees Canceled even past its own deadline, streams at 84× unary, and the REST-or-gRPC decision.
 ---
 
@@ -238,7 +239,7 @@ gRPC questions separate people who have configured it from people who have calle
 
 ## Further reading
 
-- *Protocol Buffers Encoding* — Google (docs). The wire format in full, including packed repeated fields and why field numbers 1–15 are special; short enough to read in one sitting.
-- *gRPC over HTTP/2* (`doc/PROTOCOL-HTTP2.md`) — gRPC (docs). The exact mapping this chapter measured: path, headers, framing, trailers, and `grpc-timeout`'s encoding.
-- *`grpc-go`: `internal/transport/http2_client.go`* — the gRPC source (source). Where the deadline becomes a header and where cancellation becomes `RST_STREAM`, which is the mechanism behind the server seeing `Canceled`.
-- *gRPC Load Balancing* — gRPC blog (blog). Why L4 balancing fails for long-lived multiplexed connections, and what the resolver and balancer plug-in points actually do.
+- [Protocol Buffers Encoding](https://protobuf.dev/programming-guides/encoding/) — Google (docs). The wire format in full, including packed repeated fields and why field numbers 1–15 are special; short enough to read in one sitting.
+- [gRPC over HTTP/2](https://github.com/grpc/grpc/blob/master/doc/PROTOCOL-HTTP2.md) (`doc/PROTOCOL-HTTP2.md`) — gRPC (docs). The exact mapping this chapter measured: path, headers, framing, trailers, and `grpc-timeout`'s encoding.
+- [`grpc-go`: `internal/transport/http2_client.go`](https://github.com/grpc/grpc-go/blob/v1.84.0/internal/transport/http2_client.go) — the gRPC source (source). Where the deadline becomes a header and where cancellation becomes `RST_STREAM`, which is the mechanism behind the server seeing `Canceled`.
+- [gRPC Load Balancing](https://grpc.io/blog/grpc-load-balancing/) — gRPC blog (blog). Why L4 balancing fails for long-lived multiplexed connections, and what the resolver and balancer plug-in points actually do.

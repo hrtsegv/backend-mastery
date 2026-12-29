@@ -1,5 +1,6 @@
 ---
 title: "An API is a promise about what you will not change"
+sidebar_label: API design
 description: Construction shapes measured (all seven cost one allocation, so it is not a performance decision), zero values that work, where generics pay in a signature, and the ten-change compatibility table the compiler decides — including the breaking change nothing catches.
 ---
 
@@ -203,7 +204,7 @@ API design questions are usually posed as "how would you design this client libr
 
 ## Further reading
 
-- *Go Modules Reference — major version suffixes and compatibility* — Go team (docs). The `/vN` rule and what "backward compatible" formally obliges you to.
-- *Keeping Your Modules Compatible* — Jean de Klerk & Jonathan Amsterdam, Go blog (blog). The change-by-change version of this chapter's table, including the zero-width-field trick for structs.
-- *`net/http`'s `Server`, `Transport`, and `bytes.Buffer`* — the Go source (source). Fifteen exported fields, a usable zero value, no constructor, compatible since Go 1: the design this chapter argues for, in the code that proves it works.
-- *Go Proverbs* — Rob Pike (talk). "Accept interfaces, return structs" and "the bigger the interface, the weaker the abstraction", from the people who had to maintain the consequences.
+- [Go Modules Reference — major version suffixes and compatibility](https://go.dev/ref/mod#major-version-suffixes) — Go team (docs). The `/vN` rule and what "backward compatible" formally obliges you to.
+- [Keeping Your Modules Compatible](https://go.dev/blog/module-compatibility) — Jean de Klerk & Jonathan Amsterdam, Go blog (blog). The change-by-change version of this chapter's table, including the zero-width-field trick for structs.
+- [`net/http`'s `Server`, `Transport`, and `bytes.Buffer`](https://pkg.go.dev/net/http#Server) — the Go source (source). Fifteen exported fields, a usable zero value, no constructor, compatible since Go 1: the design this chapter argues for, in the code that proves it works.
+- [Go Proverbs](https://go-proverbs.github.io/) — Rob Pike (talk). "Accept interfaces, return structs" and "the bigger the interface, the weaker the abstraction", from the people who had to maintain the consequences.

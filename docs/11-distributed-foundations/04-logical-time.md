@@ -190,4 +190,4 @@ Without clocks, there is one order that everybody can agree on: what could have 
 
 - [Time, Clocks, and the Ordering of Events in a Distributed System](https://lamport.azurewebsites.net/pubs/time-clocks.pdf) — Leslie Lamport, 1978 (type: paper). Eight pages, easy to read, and the origin of this whole field.
 - [Dynamo: Amazon's Highly Available Key-value Store](https://www.allthingsdistributed.com/files/amazon-dynamo-sosp2007.pdf) — DeCandia et al., SOSP 2007 (type: paper). Section 4.4 for vector clocks and the shopping cart.
-- *Dotted Version Vectors: Logical Clocks for Optimistic Replication* — Preguiça et al., 2010 (type: paper). The repair of the sibling explosion.
+- [Dotted Version Vectors: Logical Clocks for Optimistic Replication](https://arxiv.org/abs/1011.5808) — Preguiça et al., 2010 (type: paper). The repair of the sibling explosion.

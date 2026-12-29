@@ -1,5 +1,6 @@
 ---
 title: "Committed means the log is on disk, not the table"
+sidebar_label: WAL and recovery
 description: "PostgreSQL's write-ahead log in operation: what COMMIT waits for, full-page images and checkpoints measured, a crash that loses acknowledged commits, and restoring to a point in time."
 ---
 
@@ -183,4 +184,4 @@ PostgreSQL 18.7 in Docker, Ryzen 7 5800U, WDC SN530 SSD, ext4. `pgbench` runs in
 
 - [Reliability and the Write-Ahead Log](https://www.postgresql.org/docs/18/wal.html) — PostgreSQL 18 (type: documentation). Short, and worth reading completely.
 - [Continuous Archiving and PITR](https://www.postgresql.org/docs/18/continuous-archiving.html) — PostgreSQL 18 (type: documentation). Includes incremental backups and timelines.
-- *GitLab.com database incident, January 31, 2017* — GitLab (type: postmortem). Five backup methods, and none of them worked when it mattered.
+- [GitLab.com database incident, January 31, 2017](https://about.gitlab.com/blog/postmortem-of-database-outage-of-january-31/) — GitLab (type: postmortem). Five backup methods, and none of them worked when it mattered.

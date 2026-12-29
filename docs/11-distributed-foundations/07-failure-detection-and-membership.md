@@ -182,4 +182,4 @@ A learning detector adapts to the interval and the network, but its probabilitie
 
 - [SWIM: Scalable Weakly-consistent Infection-style Process Group Membership Protocol](https://www.cs.cornell.edu/projects/Quicksilver/public_pdfs/SWIM.pdf) — Das, Gupta, Motivala, 2002 (type: paper). Ten pages, easy to implement.
 - [Lifeguard: Local Health Awareness for More Accurate Failure Detection](https://arxiv.org/abs/1707.00788) — Dadgar, Phillips, Currey, HashiCorp, 2017 (type: paper). The sick observer, measured in real clusters.
-- *The φ Accrual Failure Detector* — Hayashibara et al., 2004 (type: paper). Read the part on the separation of suspicion and reaction, which has aged better than the formula.
+- [The φ Accrual Failure Detector](https://doi.org/10.1109/RELDIS.2004.1353004) — Hayashibara et al., 2004 (type: paper). Read the part on the separation of suspicion and reaction, which has aged better than the formula.

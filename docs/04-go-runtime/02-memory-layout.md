@@ -147,6 +147,6 @@ Layout questions probe whether you can reason about memory rather than recite sy
 
 ## Further reading
 
-- *Go Data Structures* and *Go Data Structures: Interfaces* — Russ Cox (blog, 2009). The canonical description of the slice, string, and interface headers; old but still exactly right about the layouts.
-- *What Every Programmer Should Know About Memory* — Ulrich Drepper (paper, 2007), sections 3 and 6. Cache lines, coherence, and false sharing from the hardware's side; the mechanism behind this chapter's 3.7×.
-- *`unsafe` package documentation and `golang.org/x/tools/go/analysis/passes/fieldalignment`* (docs). `Sizeof`/`Alignof`/`Offsetof` and the analyzer that finds badly ordered structs automatically.
+- [Go Data Structures](https://research.swtch.com/godata) and [Go Data Structures: Interfaces](https://research.swtch.com/interfaces) — Russ Cox (blog, 2009). The canonical description of the slice, string, and interface headers; old but still exactly right about the layouts.
+- [What Every Programmer Should Know About Memory](https://www.akkadia.org/drepper/cpumemory.pdf) — Ulrich Drepper (paper, 2007), sections 3 and 6. Cache lines, coherence, and false sharing from the hardware's side; the mechanism behind this chapter's 3.7×.
+- [`unsafe` package documentation and `golang.org/x/tools/go/analysis/passes/fieldalignment`](https://pkg.go.dev/golang.org/x/tools/go/analysis/passes/fieldalignment) (docs). `Sizeof`/`Alignof`/`Offsetof` and the analyzer that finds badly ordered structs automatically.

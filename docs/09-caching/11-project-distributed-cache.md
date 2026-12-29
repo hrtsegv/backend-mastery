@@ -207,6 +207,6 @@ When a node is added, about 1/*n* of the keys belong to an empty node. That can 
 
 ## Further reading
 
-- *Scaling Memcache at Facebook* — Nishtala et al., NSDI 2013 (type: paper). With this project in mind, read it again completely.
-- *Dynamo: Amazon's Highly Available Key-value Store* — DeCandia et al., SOSP 2007 (type: paper). Section 6.2 on dividing the ring, and why fixed partitions won.
+- [Scaling Memcache at Facebook](https://www.usenix.org/conference/nsdi13/technical-sessions/presentation/nishtala) — Nishtala et al., NSDI 2013 (type: paper). With this project in mind, read it again completely.
+- [Dynamo: Amazon's Highly Available Key-value Store](https://www.allthingsdistributed.com/files/amazon-dynamo-sosp2007.pdf) — DeCandia et al., SOSP 2007 (type: paper). Section 6.2 on dividing the ring, and why fixed partitions won.
 - [Redis cluster specification](https://redis.io/docs/latest/operate/oss_and_stack/reference/cluster-spec/) — Redis (type: specification). `MOVED`, `ASK` and configuration epochs, which are versions of the list.

@@ -1,5 +1,6 @@
 ---
 title: "A reader needs a version and a lifetime"
+sidebar_label: Concurrency in the engine
 description: "Separate page latches from logical isolation, and coordinate immutable read views, sequence visibility and reclamation without a use-after-retirement gap."
 ---
 

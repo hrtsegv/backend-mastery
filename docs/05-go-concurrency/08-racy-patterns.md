@@ -243,6 +243,6 @@ Predict, then measure:
 
 ## Further reading
 
-- *Fixing For Loops in Go 1.22* — The Go Blog (article, 2023). Why the change was made, how it was validated, and how the `go.mod` line gates it.
-- *`cmd/vet`* documentation (docs). The analyzer list; `copylocks`, `waitgroup`, and `loopclosure` are the concurrency ones.
-- *Data Race Detector* — go.dev (documentation). The report format and the list of "typical data races", several of which are in this chapter.
+- [Fixing For Loops in Go 1.22](https://go.dev/blog/loopvar-preview) — The Go Blog (article, 2023). Why the change was made, how it was validated, and how the `go.mod` line gates it.
+- [`cmd/vet`](https://pkg.go.dev/cmd/vet) documentation (docs). The analyzer list; `copylocks`, `waitgroup`, and `loopclosure` are the concurrency ones.
+- [Data Race Detector](https://go.dev/doc/articles/race_detector) — go.dev (documentation). The report format and the list of "typical data races", several of which are in this chapter.

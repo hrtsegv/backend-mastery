@@ -1,5 +1,6 @@
 ---
 title: "A replica is the past, and failover makes it the present"
+sidebar_label: Replication and failover
 description: "PostgreSQL streaming and logical replication: stale reads measured, what synchronous replication costs, replay conflicts, slots that fill the disk, and a failover that loses acknowledged orders."
 ---
 
@@ -206,5 +207,5 @@ Asynchronous replicas are slightly behind, and an immediate read shows it. Route
 
 - [High Availability, Load Balancing, and Replication](https://www.postgresql.org/docs/18/high-availability.html) — PostgreSQL 18 (type: documentation). Sections 26.2 and 26.4 cover this chapter.
 - [Patroni documentation](https://patroni.readthedocs.io/en/latest/) — Patroni (type: documentation). Read "DCS Failsafe Mode" and "Replication modes" with the split-brain drill in mind.
-- *October 21 post-incident analysis* — GitHub, 2018 (type: postmortem). A 43-second network partition, a failover across the continent, and 24 hours of repairing two histories.
-- *Designing Data-Intensive Applications*, first edition, Chapter 5 — Martin Kleppmann (type: book). The guarantees behind "read your own writes" and "time does not run backward".
+- [October 21 post-incident analysis](https://github.blog/news-insights/company-news/oct21-post-incident-analysis/) — GitHub, 2018 (type: postmortem). A 43-second network partition, a failover across the continent, and 24 hours of repairing two histories.
+- [Designing Data-Intensive Applications](https://dataintensive.net/), first edition, Chapter 5 — Martin Kleppmann (type: book). The guarantees behind "read your own writes" and "time does not run backward".

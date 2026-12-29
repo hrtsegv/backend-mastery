@@ -1,5 +1,6 @@
 ---
 title: "More connections move the queue into the database"
+sidebar_label: Connection pooling
 description: "Why PostgreSQL connections are expensive, throughput measured against connection count, what PgBouncer's transaction mode breaks, and how to size pools across many application instances."
 ---
 

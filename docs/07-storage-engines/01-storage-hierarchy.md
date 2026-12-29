@@ -1,5 +1,6 @@
 ---
 title: "Your SSD's bandwidth is not your database's throughput"
+sidebar_label: The storage hierarchy
 description: "Derive storage limits from request size, queue depth, locality and write amplification, and distinguish cached measurements from device measurements."
 ---
 
@@ -82,7 +83,7 @@ Now the opening makes sense. 2,000 updates of 200 bytes is 0.4 MB/s, which is no
 
 **[Approximation]** A magnetic disk pays mechanical positioning costs that sequential streams amortize. Flash eliminates the seek, but not the difference between a large transfer and thousands of small dependent requests. Protocol overhead, controller scheduling and host CPU still matter.
 
-**[Implementation detail — NAND-based SSDs]** NAND is programmed in pages and erased in larger blocks. The flash translation layer maps logical addresses to physical locations. Updating a logical block can require writing elsewhere; reclaiming an erase block may copy still-live pages before erasing it. So overwriting a logical block does not overwrite anything physically: the old copy stays on the flash as garbage until its whole erase block is reclaimed. This mechanism and its management costs are described in [Western Digital's Flash 101](https://documents.westerndigital.com/content/dam/doc-library/en_us/assets/public/western-digital/collateral/white-paper/white-paper-sandisk-flash101-management.pdf).
+**[Implementation detail — NAND-based SSDs]** NAND is programmed in pages and erased in larger blocks. The flash translation layer maps logical addresses to physical locations. Updating a logical block can require writing elsewhere; reclaiming an erase block may copy still-live pages before erasing it. So overwriting a logical block does not overwrite anything physically: the old copy stays on the flash as garbage until its whole erase block is reclaimed. This mechanism and its management costs are described, with worked examples, in [the chapter about SSDs of the OSTEP book](https://pages.cs.wisc.edu/~remzi/OSTEP/file-ssd.pdf).
 
 How much copying depends on how full the reclaimed blocks are. **[Approximation]** If a fraction `u` of the block is still live, the drive copies `u` to free `1 − u`, so each byte you write costs `1 / (1 − u)` bytes of flash writes:
 
@@ -167,5 +168,5 @@ The engine converts a logical workload into a physical one. Budget operations, b
 
 ## Further reading
 
-- [Flash 101 and Flash Management](https://documents.westerndigital.com/content/dam/doc-library/en_us/assets/public/western-digital/collateral/white-paper/white-paper-sandisk-flash101-management.pdf) — Western Digital (type: docs). Physical programming, erasure and management beneath logical block addresses.
+- [Flash-based SSDs](https://pages.cs.wisc.edu/~remzi/OSTEP/file-ssd.pdf) — Remzi and Andrea Arpaci-Dusseau, *Operating Systems: Three Easy Pieces* (type: book chapter, free). Programming, erasing, mapping tables, garbage collection and wear beneath logical block addresses.
 - [Why latency in mainstream data center SSDs matters](https://my.micron.com/about/blog/applications/data-center/why-latency-in-data-center-ssds-matters-and-how-micron-became-best-in-class) — Micron (type: blog). How reads compete with program, erase and reclamation work; product figures are not portable constants.

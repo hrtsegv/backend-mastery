@@ -221,6 +221,6 @@ Predict, then measure:
 
 ## Further reading
 
-- *`golang.org/x/sync/singleflight`* — source (source). Around 200 lines, including the panic and `Goexit` handling this chapter mentions.
-- *Optimal Probabilistic Cache Stampede Prevention* — Vattani, Chierichetti, Lowenstein (paper, VLDB 2015). Early probabilistic refresh as a principled alternative to locking or coalescing; Module 09 uses it.
-- *Scaling Memcache at Facebook* — Nishtala et al. (paper, NSDI 2013). Leases as the production answer to both stale sets and thundering herds, at very large scale.
+- [`golang.org/x/sync/singleflight`](https://pkg.go.dev/golang.org/x/sync/singleflight) — source (source). Around 200 lines, including the panic and `Goexit` handling this chapter mentions.
+- [Optimal Probabilistic Cache Stampede Prevention](https://www.vldb.org/pvldb/vol8/p886-vattani.pdf) — Vattani, Chierichetti, Lowenstein (paper, VLDB 2015). Early probabilistic refresh as a principled alternative to locking or coalescing; Module 09 uses it.
+- [Scaling Memcache at Facebook](https://www.usenix.org/conference/nsdi13/technical-sessions/presentation/nishtala) — Nishtala et al. (paper, NSDI 2013). Leases as the production answer to both stale sets and thundering herds, at very large scale.

@@ -1,5 +1,6 @@
 ---
 title: "Layout changes which bytes the engine must touch"
+sidebar_label: Encoding and compression
 description: "Measure fixed and variable encodings, prefix compression and row/column organization while preserving comparators, bounded decoding and block-level access."
 ---
 

@@ -1,5 +1,6 @@
 ---
 title: "Your dependency list is not what you run"
+sidebar_label: Dependencies and supply chain
 description: MVS selecting v0.40.0 while v0.42.0 exists, go.sum as a verification database rather than a lock file, 46 modules and 111 external packages from one import, and govulncheck reporting different findings for two programs on the identical vulnerable version.
 ---
 
@@ -200,7 +201,7 @@ This topic rewards precision about mechanism. The highest-signal answer is being
 
 ## Further reading
 
-- *Go Modules Reference — minimal version selection, `go.sum`, and the checksum database* — Go team (docs). The specification for everything in this chapter, including the pruning rules for `go 1.17+` modules.
-- *Go Modules: v2 and Beyond* and *Keeping Your Modules Compatible* — Go blog (blog). The consumer-side counterpart to Chapter 3's compatibility table.
-- *`govulncheck` documentation and the Go vulnerability database* — Go team (docs). What reachability analysis does, what `-mode=binary` answers, and the data model behind a GO-ID.
-- *Transparent Logs for Skeptical Clients* — Russ Cox (blog). How `sum.golang.org` can be trusted without trusting it, which is the reasoning behind the whole checksum design.
+- [Go Modules Reference — minimal version selection, `go.sum`, and the checksum database](https://go.dev/ref/mod#minimal-version-selection) — Go team (docs). The specification for everything in this chapter, including the pruning rules for `go 1.17+` modules.
+- [Go Modules: v2 and Beyond](https://go.dev/blog/v2-go-modules) and [Keeping Your Modules Compatible](https://go.dev/blog/module-compatibility) — Go blog (blog). The consumer-side counterpart to Chapter 3's compatibility table.
+- [`govulncheck` documentation and the Go vulnerability database](https://go.dev/doc/security/vuln/) — Go team (docs). What reachability analysis does, what `-mode=binary` answers, and the data model behind a GO-ID.
+- [Transparent Logs for Skeptical Clients](https://research.swtch.com/tlog) — Russ Cox (blog). How `sum.golang.org` can be trusted without trusting it, which is the reasoning behind the whole checksum design.

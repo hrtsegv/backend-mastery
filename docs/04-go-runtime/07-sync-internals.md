@@ -227,6 +227,6 @@ Fastest to slowest, aggregate on 16 cores: **sharded counter 1.08 ns**, unconten
 
 ## Further reading
 
-- *`internal/sync/mutex.go`* — the Go source (source). Eighty lines of comment explaining barging and starvation mode; the best short piece of writing on lock fairness trade-offs in the standard library.
-- *`sync/pool.go`* and *`sync/rwmutex.go`* — the Go source (source). `poolCleanup` and the `rwmutexMaxReaders` trick are each about ten lines and each explain an entire class of production surprise.
-- *The Go Memory Model* — go.dev (specification). What `Lock`/`Unlock` guarantee about visibility, which Chapter 8 takes apart.
+- [`internal/sync/mutex.go`](https://github.com/golang/go/blob/go1.26.6/src/internal/sync/mutex.go) — the Go source (source). Eighty lines of comment explaining barging and starvation mode; the best short piece of writing on lock fairness trade-offs in the standard library.
+- [`sync/pool.go`](https://github.com/golang/go/blob/go1.26.6/src/sync/pool.go) and [`sync/rwmutex.go`](https://github.com/golang/go/blob/go1.26.6/src/sync/rwmutex.go) — the Go source (source). `poolCleanup` and the `rwmutexMaxReaders` trick are each about ten lines and each explain an entire class of production surprise.
+- [The Go Memory Model](https://go.dev/ref/mem) — go.dev (specification). What `Lock`/`Unlock` guarantee about visibility, which Chapter 8 takes apart.

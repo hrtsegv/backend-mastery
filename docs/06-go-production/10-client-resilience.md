@@ -1,5 +1,6 @@
 ---
 title: "Judge a retry policy on four numbers, not one"
+sidebar_label: Client resilience
 description: Eight strategies against one injected fault — retries buying 4–5 points of success for 4× the p99, a budget cutting amplification to 1.06×, a circuit breaker doing worse than no retry at all, hedging cutting p99 to a third for 5% more load, and why a retried timeout needs an idempotency key.
 ---
 
@@ -211,7 +212,7 @@ The **worst success rate is the circuit breaker** (75.3%) — worse than adding 
 
 ## Further reading
 
-- *Timeouts, retries, and backoff with jitter* — Marc Brooker, Amazon Builders' Library (blog). The clearest treatment of jitter and budgets, and of why retries are a capacity decision.
-- *Site Reliability Engineering*, ch. 22 "Addressing Cascading Failures" — Google (book). Retry amplification and metastable failure at fleet scale, with the per-client and server-side budget patterns.
-- *The Tail at Scale* — Dean & Barroso, CACM 2013 (paper). Where hedged requests come from, including the tied-request refinement that bounds the duplicate work.
-- *gRPC retry policy and `retryThrottling`* — gRPC (docs). A production budget implementation with its parameters named, worth copying rather than inventing.
+- [Timeouts, retries, and backoff with jitter](https://aws.amazon.com/builders-library/timeouts-retries-and-backoff-with-jitter/) — Marc Brooker, Amazon Builders' Library (blog). The clearest treatment of jitter and budgets, and of why retries are a capacity decision.
+- [Site Reliability Engineering](https://sre.google/sre-book/addressing-cascading-failures/), ch. 22 "Addressing Cascading Failures" — Google (book). Retry amplification and metastable failure at fleet scale, with the per-client and server-side budget patterns.
+- [The Tail at Scale](https://research.google/pubs/the-tail-at-scale/) — Dean & Barroso, CACM 2013 (paper). Where hedged requests come from, including the tied-request refinement that bounds the duplicate work.
+- [gRPC retry policy and `retryThrottling`](https://grpc.io/docs/guides/retry/) — gRPC (docs). A production budget implementation with its parameters named, worth copying rather than inventing.

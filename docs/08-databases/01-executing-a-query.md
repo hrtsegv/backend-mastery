@@ -1,5 +1,6 @@
 ---
 title: "Your 0.3 ms query spends 0.02 ms finding the row"
+sidebar_label: Executing a query
 description: "Follow one SQL query through the connection, parser, planner, executor and buffer cache, measure where its time goes, and see why round trips and commits dominate small queries."
 ---
 

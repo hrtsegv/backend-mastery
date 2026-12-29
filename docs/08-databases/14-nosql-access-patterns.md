@@ -1,5 +1,6 @@
 ---
 title: "NoSQL moves the join from the query to the write"
+sidebar_label: NoSQL access patterns
 description: "Key-value, document, wide-column and graph stores through their access patterns: partition keys, single-table design, quorums, last-write-wins and tombstones shown on Cassandra, and PostgreSQL versus DynamoDB."
 ---
 
@@ -212,7 +213,7 @@ NoSQL stores answer questions that one partition can answer, so the questions de
 
 ## Further reading
 
-- *Dynamo: Amazon's Highly Available Key-value Store* — DeCandia et al., SOSP 2007 (type: paper). The origin of this family. Read it before Module 12.
+- [Dynamo: Amazon's Highly Available Key-value Store](https://www.allthingsdistributed.com/files/amazon-dynamo-sosp2007.pdf) — DeCandia et al., SOSP 2007 (type: paper). The origin of this family. Read it before Module 12.
 - [Cassandra: Dynamo](https://cassandra.apache.org/doc/5.0/cassandra/architecture/dynamo.html) — Apache Cassandra 5.0 (type: documentation). What was adopted from the paper, and what was simplified.
 - [Partition key design](https://docs.aws.amazon.com/amazondynamodb/latest/developerguide/bp-partition-key-design.html) — AWS (type: documentation). Limits for one key, and how to split a hot one.
-- *Amazon DynamoDB: A Scalable, Predictably Performant, and Fully Managed NoSQL Database Service* — Elhemali et al., USENIX ATC 2022 (type: paper). How the managed service differs from the 2007 design, including its use of leaders.
+- [Amazon DynamoDB: A Scalable, Predictably Performant, and Fully Managed NoSQL Database Service](https://www.usenix.org/conference/atc22/presentation/elhemali) — Elhemali et al., USENIX ATC 2022 (type: paper). How the managed service differs from the 2007 design, including its use of leaders.

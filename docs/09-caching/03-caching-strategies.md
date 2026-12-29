@@ -1,5 +1,6 @@
 ---
 title: "A caching strategy is a promise about writes"
+sidebar_label: Caching strategies
 description: "Cache-aside, read-through, write-through, write-around and write-back compared with a real Redis and PostgreSQL: database load, latency, outdated answers, and what is lost when the cache dies."
 ---
 
@@ -163,6 +164,6 @@ Read paths look alike. The strategies differ in the moment at which a write coun
 
 ## Further reading
 
-- *Scaling Memcache at Facebook* — Nishtala et al., NSDI 2013 (type: paper). Section 2 explains why they chose to delete and not to update.
+- [Scaling Memcache at Facebook](https://www.usenix.org/conference/nsdi13/technical-sessions/presentation/nishtala) — Nishtala et al., NSDI 2013 (type: paper). Section 2 explains why they chose to delete and not to update.
 - [Caching Best Practices](https://aws.amazon.com/caching/best-practices/) — AWS (type: article). A short comparison of lazy caching and write-through from the view of an operator.
 - [Client-side caching reference](https://redis.io/docs/latest/develop/reference/client-side-caching/) — Redis (type: documentation). What the server can do to help with invalidation.

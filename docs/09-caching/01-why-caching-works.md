@@ -1,5 +1,6 @@
 ---
 title: "From 99% to 95% is five times the load"
+sidebar_label: Why caching works
 description: "Why caches work and how to calculate their effect: locality, reuse distance and miss-ratio curves, the load a hit ratio hides from the database, and why the p99 often does not improve."
 ---
 
@@ -141,6 +142,6 @@ Caches work because requests repeat, and the reuse distance tells you how much a
 
 ## Further reading
 
-- *A large scale analysis of hundreds of in-memory cache clusters at Twitter* — Yang, Yue and Rashmi, OSDI 2020 (type: paper). Section 4.1 shows how low real miss ratios are, and how they jump.
-- *Evaluation Techniques for Storage Hierarchies* — Mattson et al., IBM Systems Journal, 1970 (type: paper). The origin of the reuse distance, which the paper calls "stack distance".
-- *Systems Performance*, second edition — Gregg (type: book). Chapter 2 introduces hit ratios and working sets for operating systems, with the same arithmetic.
+- [A large scale analysis of hundreds of in-memory cache clusters at Twitter](https://www.usenix.org/conference/osdi20/presentation/yang) — Yang, Yue and Rashmi, OSDI 2020 (type: paper). Section 4.1 shows how low real miss ratios are, and how they jump.
+- [Evaluation Techniques for Storage Hierarchies](https://doi.org/10.1147/sj.92.0078) — Mattson et al., IBM Systems Journal, 1970 (type: paper). The origin of the reuse distance, which the paper calls "stack distance".
+- [Systems Performance](https://www.brendangregg.com/systems-performance-2nd-edition-book.html), second edition — Gregg (type: book). Chapter 2 introduces hit ratios and working sets for operating systems, with the same arithmetic.

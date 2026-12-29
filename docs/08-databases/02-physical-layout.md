@@ -1,5 +1,6 @@
 ---
 title: "An UPDATE writes a new row and leaves the old one behind"
+sidebar_label: Physical layout
 description: "How PostgreSQL stores rows: pages, line pointers, tuple headers, alignment and TOAST, and why heap-only updates and fillfactor decide what an UPDATE costs."
 ---
 
@@ -208,4 +209,4 @@ Rows live in 8 KB pages behind line pointers, each with 28 bytes of overhead. An
 
 - [Database Page Layout](https://www.postgresql.org/docs/18/storage-page-layout.html) and [TOAST](https://www.postgresql.org/docs/18/storage-toast.html) — PostgreSQL 18 (type: documentation). The exact fields and limits.
 - [README.HOT](https://github.com/postgres/postgres/blob/REL_18_STABLE/src/backend/access/heap/README.HOT) — PostgreSQL 18 (type: source notes). Read it for the redirect and pruning cases, with diagrams.
-- *Why Uber Engineering Switched from Postgres to MySQL* — Uber (type: article). A real case built on exactly this chapter's costs. Read it critically, because it says little about HOT.
+- [Why Uber Engineering Switched from Postgres to MySQL](https://www.uber.com/en-US/blog/postgres-to-mysql-migration/) — Uber (type: article). A real case built on exactly this chapter's costs. Read it critically, because it says little about HOT.

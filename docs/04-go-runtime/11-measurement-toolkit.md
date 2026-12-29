@@ -284,6 +284,6 @@ Predict, then measure:
 
 ## Further reading
 
-- *Profiling Go Programs* — The Go Blog (article). The original worked example; dated in its API but the method is exactly right.
-- *`runtime/metrics`* and *`runtime/pprof`* package documentation (docs). The metric names are stable and versioned; skim the list once so you know what exists.
-- *Go execution tracer* documentation and the `go tool trace` UI (docs). Read after Chapter 5; the vocabulary is what makes the views legible.
+- [Profiling Go Programs](https://go.dev/blog/pprof) — The Go Blog (article). The original worked example; dated in its API but the method is exactly right.
+- [`runtime/metrics`](https://pkg.go.dev/runtime/metrics) and [`runtime/pprof`](https://pkg.go.dev/runtime/pprof) package documentation (docs). The metric names are stable and versioned; skim the list once so you know what exists.
+- [Go execution tracer](https://pkg.go.dev/runtime/trace) documentation and the `go tool trace` UI (docs). Read after Chapter 5; the vocabulary is what makes the views legible.

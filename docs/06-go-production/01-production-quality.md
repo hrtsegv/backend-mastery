@@ -1,5 +1,6 @@
 ---
 title: "Production quality is a set of defaults, not a degree of care"
+sidebar_label: Production quality
 description: Two variants of one service, same code and same work, under one injected dependency fault — what collapses, what the collapse looks like from inside the service, and the twelve requirements that form this module's spine.
 ---
 
@@ -195,7 +196,7 @@ Predict, then measure:
 
 ## Further reading
 
-- *Timeouts, retries and backoff with jitter* — Marc Brooker / Amazon Builders' Library (blog). The clearest short treatment of why jitter and budgets exist; Chapter 10 measures what it describes.
-- *Site Reliability Engineering*, ch. 21 "Handling Overload" and ch. 22 "Addressing Cascading Failures" — Google (book). The failure shapes in this chapter, at fleet scale, with the vocabulary (shedding, criticality, retry budgets) the industry adopted.
-- *`net/http/transport.go`: `shouldRetryRequest`, `tryPutIdleConn`, and the cancellation paths* — the Go source (source). Where the one-connection-per-abandoned-request result comes from; read it after `reuseprobe` makes you want an explanation.
-- *The Tail at Scale* — Dean & Barroso, CACM 2013 (paper). Why a service's own latency distribution is dominated by its dependencies' tails, which is the premise of the whole module.
+- [Timeouts, retries and backoff with jitter](https://aws.amazon.com/builders-library/timeouts-retries-and-backoff-with-jitter/) — Marc Brooker / Amazon Builders' Library (blog). The clearest short treatment of why jitter and budgets exist; Chapter 10 measures what it describes.
+- [Site Reliability Engineering](https://sre.google/sre-book/addressing-cascading-failures/), ch. 21 "Handling Overload" and ch. 22 "Addressing Cascading Failures" — Google (book). The failure shapes in this chapter, at fleet scale, with the vocabulary (shedding, criticality, retry budgets) the industry adopted.
+- [`net/http/transport.go`: `shouldRetryRequest`, `tryPutIdleConn`, and the cancellation paths](https://github.com/golang/go/blob/go1.26.6/src/net/http/transport.go) — the Go source (source). Where the one-connection-per-abandoned-request result comes from; read it after `reuseprobe` makes you want an explanation.
+- [The Tail at Scale](https://research.google/pubs/the-tail-at-scale/) — Dean & Barroso, CACM 2013 (paper). Why a service's own latency distribution is dominated by its dependencies' tails, which is the premise of the whole module.

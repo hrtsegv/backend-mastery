@@ -1,5 +1,6 @@
 ---
 title: "Coverage measures execution; only an assertion measures behaviour"
+sidebar_label: Testing in Go
 description: A 17-case table test and 35 million fuzz executions both missed a boundary bug that 24 enumerated cases found instantly — why coverage-guided search has no gradient toward a scalar, what 75% coverage from a suite asserting nothing looks like, and fakes, golden files and integration tests that stay fast.
 ---
 
@@ -271,7 +272,7 @@ Testing questions are a good place to be specific and unfashionable. The stronge
 
 ## Further reading
 
-- *Go Fuzzing* — Go team (docs). How the engine works, including that it is coverage-guided and how the corpus in `testdata/fuzz/` becomes regression tests.
-- *`testing` package documentation — `T.Run`, `T.Cleanup`, `Short`, `B.Loop`* — Go team (docs). Short, and the semantics that make subtests and cleanup composable.
-- *Testing on the Toilet: Test Behavior, Not Implementation* — Google (blog). The one-page version of the fakes-over-mocks argument.
-- *`testcontainers-go`* (docs). The ergonomic way to get a real dependency per package, with the lifecycle hooks that keep startup out of each test.
+- [Go Fuzzing](https://go.dev/doc/security/fuzz/) — Go team (docs). How the engine works, including that it is coverage-guided and how the corpus in `testdata/fuzz/` becomes regression tests.
+- [`testing` package documentation — `T.Run`, `T.Cleanup`, `Short`, `B.Loop`](https://pkg.go.dev/testing) — Go team (docs). Short, and the semantics that make subtests and cleanup composable.
+- [Testing on the Toilet: Test Behavior, Not Implementation](https://testing.googleblog.com/2013/08/testing-on-toilet-test-behavior-not.html) — Google (blog). The one-page version of the fakes-over-mocks argument.
+- [`testcontainers-go`](https://golang.testcontainers.org/) (docs). The ergonomic way to get a real dependency per package, with the lifecycle hooks that keep startup out of each test.

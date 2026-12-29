@@ -1,5 +1,6 @@
 ---
 title: "The acknowledgment belongs after the log"
+sidebar_label: The write-ahead log
 description: "Design framed log records, group commit and conservative prefix recovery, including short writes, torn tails, segment rotation and uncertain outcomes."
 ---
 

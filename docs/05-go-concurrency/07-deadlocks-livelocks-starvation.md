@@ -211,6 +211,6 @@ Deadlock questions separate people who can recite the four conditions from peopl
 
 ## Further reading
 
-- *System Deadlocks* — E. G. Coffman, M. J. Elphick, A. Shoshani (paper, ACM Computing Surveys, 1971). The four conditions, from the source.
-- *`runtime/proc.go`: `checkdead`* and *`runtime/time.go`: `needsAdd`* — the Go source (source). Thirty lines between them explain every row of the detection table.
+- [System Deadlocks](https://doi.org/10.1145/356586.356588) — E. G. Coffman, M. J. Elphick, A. Shoshani (paper, ACM Computing Surveys, 1971). The four conditions, from the source.
+- [`runtime/proc.go`: `checkdead`](https://github.com/golang/go/blob/go1.26.6/src/runtime/proc.go) and [`runtime/time.go`: `needsAdd`](https://github.com/golang/go/blob/go1.26.6/src/runtime/time.go) — the Go source (source). Thirty lines between them explain every row of the detection table.
 - *Exponential Backoff and Jitter* — Marc Brooker, AWS Architecture Blog (article, 2015). Simulations of exactly this chapter's livelock and the jitter variants; [Module 6](../06-go-production/10-client-resilience.md) builds on it.

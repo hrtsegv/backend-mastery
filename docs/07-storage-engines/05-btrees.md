@@ -1,5 +1,6 @@
 ---
 title: "A B-tree is a page update protocol"
+sidebar_label: B-trees
 description: "Derive fanout, splits and page rewrite costs, then compare WAL-backed in-place changes with copy-on-write root publication."
 ---
 

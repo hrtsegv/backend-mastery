@@ -10,7 +10,7 @@
   --ifm-color-primary-light: #226999;
   --ifm-color-primary-lighter: #246da0;
   --ifm-color-primary-lightest: #2a7cb5;
-  --ifm-code-font-size: 92%;
+  --ifm-code-font-size: 86%;
   --ifm-font-family-monospace: "JetBrains Mono", "Cascadia Code", "Fira Code", Consolas, monospace;
   --docusaurus-highlighted-code-line-bg: rgba(0, 0, 0, 0.08);
 }
@@ -29,6 +29,16 @@
 .markdown {
   --ifm-h2-font-size: 1.6rem;
   --ifm-h3-font-size: 1.25rem;
+}
+
+/* Code blocks need width more than the table of contents does. */
+@media (min-width: 997px) {
+  [class*="docItemCol"] {
+    max-width: 80% !important;
+  }
+  [class*="docItemCol"] + .col--3 {
+    --ifm-col-width: 20%;
+  }
 }
 
 /* Module status badge used in module index pages:

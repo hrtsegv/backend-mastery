@@ -5,7 +5,7 @@ description: Why caching works and what it costs — hit-ratio arithmetic, place
 
 # 09 · Caching
 
-<span class="status status--draft">draft</span> · Stage 3 · Size M · Prerequisites: [06](../06-go-production/index.md), [08](../08-databases/index.md)
+<span class="status status--draft">draft</span> · Stage 3 · Size M · Prerequisites: [06](../06-go-production/index.md); recommended: [08](../08-databases/index.md)
 
 ## Why this module exists
 

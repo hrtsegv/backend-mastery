@@ -180,4 +180,4 @@ Start with cores of work, and multiply by one factor at a time: peak, event, gro
 
 - [Horizontal Pod Autoscaling](https://kubernetes.io/docs/concepts/workloads/autoscaling/horizontal-pod-autoscale/) — Kubernetes (type: documentation). The formula, and the rules for pods that are not ready.
 - [Static stability using Availability Zones](https://aws.amazon.com/builders-library/static-stability-using-availability-zones/) — Amazon Builders' Library (type: article). Why the reserve must already be running.
-- *Systems Performance*, 2nd ed. — Brendan Gregg (type: book). Section 2.7 on capacity planning.
+- [Systems Performance](https://www.brendangregg.com/systems-performance-2nd-edition-book.html), 2nd ed. — Brendan Gregg (type: book). Section 2.7 on capacity planning.

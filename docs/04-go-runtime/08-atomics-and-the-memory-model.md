@@ -244,6 +244,6 @@ Eight goroutines × 200,000 plain increments returned **631,324 of 1,600,000 —
 
 ## Further reading
 
-- *The Go Memory Model* — go.dev/ref/mem (specification). Short, precise, and the source of every quoted guarantee above. Read it once properly; it pays for itself.
-- *Data Race Detector* — go.dev (documentation). How ThreadSanitizer's vector clocks work, and the explicit statement of its false-negative behaviour.
-- *`sync/atomic`* package documentation and *`internal/sync`* source (source/docs). The typed wrappers, `align64`, and why the function forms have an alignment requirement the types do not.
+- [The Go Memory Model](https://go.dev/ref/mem) — go.dev/ref/mem (specification). Short, precise, and the source of every quoted guarantee above. Read it once properly; it pays for itself.
+- [Data Race Detector](https://go.dev/doc/articles/race_detector) — go.dev (documentation). How ThreadSanitizer's vector clocks work, and the explicit statement of its false-negative behaviour.
+- [`sync/atomic`](https://pkg.go.dev/sync/atomic) package documentation and [`internal/sync`](https://github.com/golang/go/tree/go1.26.6/src/internal/sync) source (source/docs). The typed wrappers, `align64`, and why the function forms have an alignment requirement the types do not.

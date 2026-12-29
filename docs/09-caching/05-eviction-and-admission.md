@@ -1,5 +1,6 @@
 ---
 title: "No eviction policy wins everywhere, and LRU has a cliff"
+sidebar_label: Eviction and admission
 description: "FIFO, LRU, LFU, SIEVE, ARC, W-TinyLFU and Redis's sampled LRU compared on synthetic workloads and recorded traces, against the theoretical optimum. Then admission, the cost of a hit, bytes per entry, and garbage collection."
 ---
 
@@ -195,7 +196,7 @@ Policies guess the future from recency, from frequency, or from both. On most re
 
 ## Further reading
 
-- *TinyLFU: A Highly Efficient Cache Admission Policy* — Einziger, Friedman and Manes, 2015 (type: paper). Section 3 explains the sketch and the aging, Section 4 the window.
-- *SIEVE is Simpler than LRU* — Zhang et al., NSDI 2024 (type: paper). Short, and a good example of what one bit can do.
+- [TinyLFU: A Highly Efficient Cache Admission Policy](https://arxiv.org/abs/1512.00727) — Einziger, Friedman and Manes, 2015 (type: paper). Section 3 explains the sketch and the aging, Section 4 the window.
+- [SIEVE is Simpler than LRU](https://www.usenix.org/conference/nsdi24/presentation/zhang-yazhuo) — Zhang et al., NSDI 2024 (type: paper). Short, and a good example of what one bit can do.
 - [Key eviction](https://redis.io/docs/latest/develop/reference/eviction/) — Redis (type: documentation). With pictures of how sampling compares with exact LRU.
 - [`evict.c`](https://github.com/redis/redis/blob/8.12.2/src/evict.c) — Redis (type: source code). Read `evictionPoolPopulate`.

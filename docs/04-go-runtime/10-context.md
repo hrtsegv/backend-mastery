@@ -236,6 +236,6 @@ Predict, then measure:
 
 ## Further reading
 
-- *`context/context.go`* — the Go source (source). Around 800 lines, most of it comments; `propagateCancel`, `parentCancelCtx`, and `cancelCtx.cancel` are the three functions this chapter is about.
-- *Go Concurrency Patterns: Context* — The Go Blog (article). The original motivation and the cancellation-tree model; older than the current API but still the clearest statement of the intent.
-- *`golang.org/x/sync/errgroup`* — package documentation (docs). What to use when you need errors and cancellation to travel *up* as well as down, which `context` deliberately does not do.
+- [`context/context.go`](https://github.com/golang/go/blob/go1.26.6/src/context/context.go) — the Go source (source). Around 800 lines, most of it comments; `propagateCancel`, `parentCancelCtx`, and `cancelCtx.cancel` are the three functions this chapter is about.
+- [Go Concurrency Patterns: Context](https://go.dev/blog/context) — The Go Blog (article). The original motivation and the cancellation-tree model; older than the current API but still the clearest statement of the intent.
+- [`golang.org/x/sync/errgroup`](https://pkg.go.dev/golang.org/x/sync/errgroup) — package documentation (docs). What to use when you need errors and cancellation to travel *up* as well as down, which `context` deliberately does not do.

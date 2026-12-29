@@ -214,6 +214,6 @@ At **99% reads**: confinement **1.6 ns**, copy-on-write **30.6 ns**, monitor **8
 
 ## Further reading
 
-- *Share Memory By Communicating* — The Go Blog (article, 2010). Short; read it for what it actually recommends, which is ownership transfer.
-- *Monitors: An Operating System Structuring Concept* — C. A. R. Hoare (paper, 1974). The origin of the monitor pattern; the idea of binding the lock to the data it guards is the part that survived.
-- *Java Concurrency in Practice*, chapters 2–4 — Goetz et al. (book, 2006). The clearest treatment of confinement, immutability, and "guarded by" as design disciplines; the language is Java, the reasoning is universal.
+- [Share Memory By Communicating](https://go.dev/blog/codelab-share) — The Go Blog (article, 2010). Short; read it for what it actually recommends, which is ownership transfer.
+- [Monitors: An Operating System Structuring Concept](https://doi.org/10.1145/355620.361161) — C. A. R. Hoare (paper, 1974). The origin of the monitor pattern; the idea of binding the lock to the data it guards is the part that survived.
+- [Java Concurrency in Practice](https://jcip.net/), chapters 2–4 — Goetz et al. (book, 2006). The clearest treatment of confinement, immutability, and "guarded by" as design disciplines; the language is Java, the reasoning is universal.

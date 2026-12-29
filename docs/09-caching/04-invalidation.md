@@ -1,5 +1,6 @@
 ---
 title: "Delete the key after the write, and it can still be wrong for an hour"
+sidebar_label: Invalidation
 description: "The race between a slow reader and a writer, measured for six protocols: set or delete, before or after, delayed double deletes, leases and versions. Also failed deletions, lagging replicas and derived keys."
 ---
 
@@ -177,6 +178,6 @@ A slow reader can store an old value after the writer has deleted the key. Delet
 
 ## Further reading
 
-- *Scaling Memcache at Facebook* — Nishtala et al., NSDI 2013 (type: paper). Section 3.2.1 on leases is one page long. Section 5 shows what changes with several regions and replicas.
+- [Scaling Memcache at Facebook](https://www.usenix.org/conference/nsdi13/technical-sessions/presentation/nishtala) — Nishtala et al., NSDI 2013 (type: paper). Section 3.2.1 on leases is one page long. Section 5 shows what changes with several regions and replicas.
 - [SET](https://redis.io/docs/latest/commands/set/) — Redis (type: documentation). The options `IFEQ` and `IFNE`, and the version that introduced them.
 - [RFC 9111, HTTP Caching](https://www.rfc-editor.org/rfc/rfc9111) (type: specification). Section 4.4 on invalidation shows how little HTTP promises here.

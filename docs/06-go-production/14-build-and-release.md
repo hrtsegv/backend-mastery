@@ -1,5 +1,6 @@
 ---
 title: "The artifact should be able to tell you what it is"
+sidebar_label: Build and release
 description: Reproducibility decided by comparing hashes (-trimpath is the difference), -s -w saving 31% and your stack traces, static versus dynamic linking and what breaks a scratch image, cross-compilation as two variables, and base images spanning 22×.
 ---
 
@@ -245,7 +246,7 @@ Build and release questions are a quick way to show operational experience. The 
 
 ## Further reading
 
-- *`go` command documentation — build flags, `-trimpath`, `-buildvcs`, and `GOFLAGS`* — Go team (docs). The precise semantics of every flag used here.
-- *`runtime/debug.ReadBuildInfo` and `go version -m`* — Go team (docs). What is embedded, what is not, and the `BuildSetting` keys worth reading at startup.
-- *Distroless container images* — GoogleContainerTools (docs). What each variant contains, which is the information the image-size table above does not give you.
-- *`ko`* (docs). Building reproducible container images for Go without a Dockerfile, including digest-pinned bases — the tool to reach for when image reproducibility becomes the requirement.
+- [`go` command documentation — build flags, `-trimpath`, `-buildvcs`, and `GOFLAGS`](https://pkg.go.dev/cmd/go#hdr-Compile_packages_and_dependencies) — Go team (docs). The precise semantics of every flag used here.
+- [`runtime/debug.ReadBuildInfo` and `go version -m`](https://pkg.go.dev/runtime/debug#ReadBuildInfo) — Go team (docs). What is embedded, what is not, and the `BuildSetting` keys worth reading at startup.
+- [Distroless container images](https://github.com/GoogleContainerTools/distroless) — GoogleContainerTools (docs). What each variant contains, which is the information the image-size table above does not give you.
+- [`ko`](https://ko.build/) (docs). Building reproducible container images for Go without a Dockerfile, including digest-pinned bases — the tool to reach for when image reproducibility becomes the requirement.

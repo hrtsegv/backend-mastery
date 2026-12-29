@@ -181,7 +181,7 @@ Predict, then measure:
 1. Change the CPU loop's check interval from 10⁶ to 10³ and to 10⁹. Predict the cancellation latency for each, then run. Separately benchmark the loop without cancellation at each interval and compute the overhead.
 2. Add a row for `sync.Cond.Wait`. Predict the result from what you know about `Cond` (Module 04, Chapter 7), then write the cancellable version. What does `Cond` force you to do that a channel does not?
 3. Add the `WaitGroup` workaround from this chapter as a row. It will report a prompt return. Now count goroutines before and after and confirm the leak it leaves behind.
-4. Add a row for `database/sql`'s `QueryContext` against PostgreSQL in the lab (`docker run postgres:16`) with `SELECT pg_sleep(60)`. Predict whether cancellation reaches the *server*, not just the client. Then check `pg_stat_activity` while it runs, and explain what you see.
+4. Add a row for `database/sql`'s `QueryContext` against PostgreSQL in the lab (`docker run postgres:18`) with `SELECT pg_sleep(60)`. Predict whether cancellation reaches the *server*, not just the client. Then check `pg_stat_activity` while it runs, and explain what you see.
 5. In the `net.Conn.Read + AfterFunc` row, after the cancelled read, call `SetReadDeadline(time.Time{})` and try to read again. Run it 10,000 times. Does it ever fail? Explain the race described above.
 
 ## Exercises
@@ -236,6 +236,6 @@ Predict, then measure:
 
 ## Further reading
 
-- *`context.AfterFunc`* and *`golang.org/x/sync/semaphore`* — package documentation (docs). Short; the concurrency guarantees are stated precisely, including the ones this chapter warns about.
-- *Contexts and structs* — The Go Blog (article). The case against storing a context in a struct, with the one exception.
-- *`net/http/transport.go`* — the Go source (source). How the client watches a request's context and what it does to the connection when it fires; the reference implementation of "make a deaf operation listen".
+- [`context.AfterFunc`](https://pkg.go.dev/context#AfterFunc) and [`golang.org/x/sync/semaphore`](https://pkg.go.dev/golang.org/x/sync/semaphore) — package documentation (docs). Short; the concurrency guarantees are stated precisely, including the ones this chapter warns about.
+- [Contexts and structs](https://go.dev/blog/context-and-structs) — The Go Blog (article). The case against storing a context in a struct, with the one exception.
+- [`net/http/transport.go`](https://github.com/golang/go/blob/go1.26.6/src/net/http/transport.go) — the Go source (source). How the client watches a request's context and what it does to the connection when it fires; the reference implementation of "make a deaf operation listen".

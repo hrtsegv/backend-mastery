@@ -1,5 +1,6 @@
 ---
 title: "Instrumentation is cheap; the wrong instrumentation is expensive"
+sidebar_label: Observability baseline
 description: The whole baseline measured at 1.88 µs and 9 allocations per request (~1.9% of a core at 10k rps), why an unsampled span still costs 278 ns, why a disabled log line still pays for its arguments, ~250 bytes per metric series, and the p50 that falls to 1.6 ms during an outage.
 ---
 
@@ -225,7 +226,7 @@ Observability questions reward specificity about *what you record and why*, not 
 
 ## Further reading
 
-- *`log/slog` package documentation* — Go team (docs). `LogAttrs`, `LogValuer`, `Enabled`, and the handler contract; short, and it explains every number in the slog table.
-- *OpenTelemetry Go: sampling and the tracer SDK* — OpenTelemetry (docs). What a sampler decides and when, which is why an unsampled span is not free.
-- *The RED Method* — Tom Wilkie, Weaveworks (blog). Rate, errors, duration as the minimum service-level set, and why it is per-service rather than per-resource.
-- *Prometheus: naming and cardinality guidance* — Prometheus (docs). The bounded-label rule stated by the people who have to store the result.
+- [`log/slog` package documentation](https://pkg.go.dev/log/slog) — Go team (docs). `LogAttrs`, `LogValuer`, `Enabled`, and the handler contract; short, and it explains every number in the slog table.
+- [OpenTelemetry Go: sampling and the tracer SDK](https://opentelemetry.io/docs/languages/go/sampling/) — OpenTelemetry (docs). What a sampler decides and when, which is why an unsampled span is not free.
+- [The RED Method](https://grafana.com/blog/the-red-method-how-to-instrument-your-services/) — Tom Wilkie, Weaveworks (blog). Rate, errors, duration as the minimum service-level set, and why it is per-service rather than per-resource.
+- [Prometheus: naming and cardinality guidance](https://prometheus.io/docs/practices/naming/) — Prometheus (docs). The bounded-label rule stated by the people who have to store the result.

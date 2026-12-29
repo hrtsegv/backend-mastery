@@ -162,6 +162,6 @@ With equal servers, any algorithm is good enough. The difference appears with a 
 
 ## Further reading
 
-- *The Power of Two Choices in Randomized Load Balancing* — Michael Mitzenmacher, IEEE TPDS 2001 (type: paper). The theory, and a readable introduction.
+- [The Power of Two Choices in Randomized Load Balancing](https://www.eecs.harvard.edu/~michaelm/postscripts/tpds2001.pdf) — Michael Mitzenmacher, IEEE TPDS 2001 (type: paper). The theory, and a readable introduction.
 - [Load is not what you should balance: Introducing Prequal](https://arxiv.org/abs/2312.10172) — Wydrowski et al., NSDI 2024 (type: paper). Why equal CPU load is the wrong goal, and how probing works.
 - [Load Balancing in the Datacenter](https://sre.google/sre-book/load-balancing-datacenter/) — Site Reliability Engineering, Google (type: book chapter). Subsetting and sinkholing.

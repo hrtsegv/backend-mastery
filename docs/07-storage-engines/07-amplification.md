@@ -1,5 +1,6 @@
 ---
 title: "Choose the work you can afford to amplify"
+sidebar_label: Amplification
 description: "Compare B-tree and LSM costs using explicit measurement boundaries, sustained workloads and a budget for read, write and space amplification."
 ---
 

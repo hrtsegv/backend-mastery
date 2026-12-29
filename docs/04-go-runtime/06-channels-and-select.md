@@ -194,6 +194,6 @@ Measured order, cheapest first: (d) `select` with `default` **8.7 ns**, because 
 
 ## Further reading
 
-- *The Go Memory Model* — go.dev (specification). The happens-before edges that channel operations create; Chapter 8 builds on it directly.
-- *`runtime/chan.go` and `runtime/select.go`* — the Go source (source). `chansend`, `send`/`sendDirect`, and `selectgo`; ~900 readable lines that contain everything in this chapter.
-- *Go Concurrency Patterns: Pipelines and cancellation* — The Go Blog (article). The canonical patterns; read it now for the shapes, and revisit after Chapter 10 for how `context` replaced half of it.
+- [The Go Memory Model](https://go.dev/ref/mem) — go.dev (specification). The happens-before edges that channel operations create; Chapter 8 builds on it directly.
+- [`runtime/chan.go` and `runtime/select.go`](https://github.com/golang/go/blob/go1.26.6/src/runtime/chan.go) — the Go source (source). `chansend`, `send`/`sendDirect`, and `selectgo`; ~900 readable lines that contain everything in this chapter.
+- [Go Concurrency Patterns: Pipelines and cancellation](https://go.dev/blog/pipelines) — The Go Blog (article). The canonical patterns; read it now for the shapes, and revisit after Chapter 10 for how `context` replaced half of it.

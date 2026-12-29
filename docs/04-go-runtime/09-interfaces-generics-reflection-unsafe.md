@@ -197,6 +197,6 @@ Predict, then measure:
 
 ## Further reading
 
-- *Generics implementation — GC Shape Stenciling* — Go design documents (design doc). The dictionary design and the alternatives that were rejected; short, and it makes the symbol names above obvious.
-- *`runtime/iface.go`* — the Go source (source). `convT64` and `staticuint64s` are twenty lines and explain half of this chapter's allocation results.
-- *`unsafe` package documentation* — go.dev (documentation). The enumerated valid patterns; the only correct reference for what `unsafe.Pointer` conversions are legal.
+- [Generics implementation — GC Shape Stenciling](https://github.com/golang/proposal/blob/master/design/generics-implementation-gcshape.md) — Go design documents (design doc). The dictionary design and the alternatives that were rejected; short, and it makes the symbol names above obvious.
+- [`runtime/iface.go`](https://github.com/golang/go/blob/go1.26.6/src/runtime/iface.go) — the Go source (source). `convT64` and `staticuint64s` are twenty lines and explain half of this chapter's allocation results.
+- [`unsafe` package documentation](https://pkg.go.dev/unsafe) — go.dev (documentation). The enumerated valid patterns; the only correct reference for what `unsafe.Pointer` conversions are legal.

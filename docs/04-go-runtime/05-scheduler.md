@@ -157,6 +157,6 @@ Scheduler questions are a Go-shop staple: "explain GMP" (and why P exists — pe
 
 ## Further reading
 
-- *Scalable Go Scheduler Design Doc* — Dmitry Vyukov (design doc, 2012). Why P exists and what it solved; short, and the origin of the model in this chapter.
-- *Go's work-stealing scheduler* and *Proposal: Non-cooperative goroutine preemption* — Go design documents (docs). The stealing algorithm and the 1.14 asynchronous-preemption design, including why signals were chosen.
-- *`runtime/proc.go`* — the Go source (source). `schedule`, `findRunnable`, `stealWork`, `sysmon`, and `retake`; the module's source expedition, and readable once you have this chapter's vocabulary.
+- [Scalable Go Scheduler Design Doc](https://docs.google.com/document/d/1TTj4T2JO42uD5ID9e89oa0sLKhJYD0Y_kqxDv3I3XMw/edit) — Dmitry Vyukov (design doc, 2012). Why P exists and what it solved; short, and the origin of the model in this chapter.
+- [Go's work-stealing scheduler](https://rakyll.org/scheduler/) and [Proposal: Non-cooperative goroutine preemption](https://github.com/golang/proposal/blob/master/design/24543-non-cooperative-preemption.md) — Go design documents (docs). The stealing algorithm and the 1.14 asynchronous-preemption design, including why signals were chosen.
+- [`runtime/proc.go`](https://github.com/golang/go/blob/go1.26.6/src/runtime/proc.go) — the Go source (source). `schedule`, `findRunnable`, `stealWork`, `sysmon`, and `retake`; the module's source expedition, and readable once you have this chapter's vocabulary.

@@ -1,5 +1,6 @@
 ---
 title: "Configuration is input, and unvalidated input is a vulnerability"
+sidebar_label: Configuration and secrets
 description: Why a zero value is the most dangerous configuration default, validate-all-at-startup with errors.Join, a measured table of which output paths leak a secret through which redaction method, and reload by pointer swap — 67% of reads saw a torn config when mutated in place.
 ---
 
@@ -237,7 +238,7 @@ The reload: **66% of 1.77M reads** saw a mix of two generations (0 of 2.87M with
 
 ## Further reading
 
-- *`log/slog`: `LogValuer` and `ReplaceAttr`* — Go team (docs). The two mechanisms for keeping values out of logs, and the precise rules for when `LogValue` is consulted — which the table above probes.
-- *The Twelve-Factor App, III. Config* — Adam Wiggins (docs). Worth reading as the source of the convention, and worth reading critically: note what it does not mention.
-- *Why your service should fail fast on bad configuration* — in *Release It!*, ch. on Stability Patterns — Michael Nygard (book). The failure-mode argument for startup validation, with incident narratives.
-- *`atomic.Pointer`* — the Go source and Module 04, chapter 8 (source). Why swapping an immutable snapshot is both correct and effectively free for readers.
+- [`log/slog`: `LogValuer` and `ReplaceAttr`](https://pkg.go.dev/log/slog#LogValuer) — Go team (docs). The two mechanisms for keeping values out of logs, and the precise rules for when `LogValue` is consulted — which the table above probes.
+- [The Twelve-Factor App, III. Config](https://12factor.net/config) — Adam Wiggins (docs). Worth reading as the source of the convention, and worth reading critically: note what it does not mention.
+- *Why your service should fail fast on bad configuration* — in [Release It!](https://pragprog.com/titles/mnee2/release-it-second-edition/), ch. on Stability Patterns — Michael Nygard (book). The failure-mode argument for startup validation, with incident narratives.
+- [`atomic.Pointer`](https://pkg.go.dev/sync/atomic#Pointer) — the Go source and Module 04, chapter 8 (source). Why swapping an immutable snapshot is both correct and effectively free for readers.

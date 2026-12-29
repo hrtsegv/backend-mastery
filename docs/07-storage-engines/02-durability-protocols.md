@@ -1,5 +1,6 @@
 ---
 title: "Durability is an ordering protocol"
+sidebar_label: Durability protocols
 description: "Specify visibility, persistence and acknowledgment separately, and derive a file-publication protocol that survives the declared crash model."
 ---
 

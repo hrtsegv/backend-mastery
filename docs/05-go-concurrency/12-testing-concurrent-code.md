@@ -193,6 +193,6 @@ Predict, then measure:
 
 ## Further reading
 
-- *`testing/synctest`* — package documentation (docs). The bubble, durable blocking, and the isolation rules, stated precisely.
-- *`go.uber.org/goleak`* — source and documentation (source). How a production leak checker filters, retries, and reports; compare it with this lab's twenty lines.
-- *Flaky Tests at Google and How We Mitigate Them* — John Micco, Google Testing Blog (article, 2016). How common flaky tests are at very large scale, and why rerunning them is a cost rather than a fix.
+- [`testing/synctest`](https://pkg.go.dev/testing/synctest) — package documentation (docs). The bubble, durable blocking, and the isolation rules, stated precisely.
+- [`go.uber.org/goleak`](https://pkg.go.dev/go.uber.org/goleak) — source and documentation (source). How a production leak checker filters, retries, and reports; compare it with this lab's twenty lines.
+- [Flaky Tests at Google and How We Mitigate Them](https://testing.googleblog.com/2016/05/flaky-tests-at-google-and-how-we.html) — John Micco, Google Testing Blog (article, 2016). How common flaky tests are at very large scale, and why rerunning them is a cost rather than a fix.

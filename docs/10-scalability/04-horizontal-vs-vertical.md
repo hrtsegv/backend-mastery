@@ -168,6 +168,6 @@ Large machines are no longer disproportionately expensive, and they save you coo
 
 ## Further reading
 
-- *Scalability! But at what COST?* — McSherry, Isard, Murray, HotOS 2015 (type: paper). How many machines various cluster systems need to beat a single thread.
+- [Scalability! But at what COST?](https://www.usenix.org/conference/hotos15/workshop-program/presentation/mcsherry) — McSherry, Isard, Murray, HotOS 2015 (type: paper). How many machines various cluster systems need to beat a single thread.
 - [Amazon EC2 On-Demand Pricing](https://aws.amazon.com/ec2/pricing/on-demand/) — AWS (type: price list). Repeat the table for your region and your year.
 - [Stage 1's chapter on sockets](../02-operating-systems/05-sockets-from-the-kernel-side.md) — this book. The two queues of a listener.

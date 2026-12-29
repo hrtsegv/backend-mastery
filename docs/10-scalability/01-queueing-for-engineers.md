@@ -1,5 +1,6 @@
 ---
 title: "80% busy is calm with 64 workers and painful with one"
+sidebar_label: Queueing for engineers
 description: "Queueing theory for engineers: utilization, variance and the number of servers in one formula, checked in a simulation; pooling, slow requests among fast ones, square-root staffing, and why averages of one minute hide an overload."
 ---
 
@@ -186,6 +187,6 @@ The waiting time is a product of load, variance and service time, and it falls w
 
 ## Further reading
 
-- *Performance Modeling and Design of Computer Systems* — Mor Harchol-Balter (type: book). Chapter 14 covers many servers, Chapter 15 square-root staffing.
-- *The single server queue in heavy traffic* — J. F. C. Kingman, 1961 (type: paper). The origin of the formula, in three pages.
+- [Performance Modeling and Design of Computer Systems](https://www.cs.cmu.edu/~harchol/PerformanceModeling/book.html) — Mor Harchol-Balter (type: book). Chapter 14 covers many servers, Chapter 15 square-root staffing.
+- [The single server queue in heavy traffic](https://doi.org/10.1017/S0305004100036094) — J. F. C. Kingman, 1961 (type: paper). The origin of the formula, in three pages.
 - [The USE Method](https://www.brendangregg.com/usemethod.html) — Brendan Gregg (type: article). See the section on short bursts that averages hide.

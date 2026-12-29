@@ -1,5 +1,6 @@
 ---
 title: "The right columns in the wrong order make a slow index"
+sidebar_label: Indexes in practice
 description: "Design PostgreSQL indexes from queries: column order, partial and covering indexes, GIN and BRIN, index-only scans that depend on VACUUM, skip scan, and what each index costs every write."
 ---
 
@@ -186,4 +187,4 @@ Put equality columns first and the sort or range column last. Judge an index by 
 
 - [Multicolumn Indexes](https://www.postgresql.org/docs/18/indexes-multicolumn.html) and [Index-Only Scans](https://www.postgresql.org/docs/18/indexes-index-only-scans.html) — PostgreSQL 18 (type: documentation). Precise about what narrows a scan and what only filters.
 - [Use The Index, Luke](https://use-the-index-luke.com/) — Markus Winand (type: online book). The best treatment of column order, with examples for several databases.
-- *The Internals of PostgreSQL* — Hironobu Suzuki (type: online book). Chapters 5–7 connect indexes, visibility and HOT.
+- [The Internals of PostgreSQL](https://www.interdb.jp/pg/) — Hironobu Suzuki (type: online book). Chapters 5–7 connect indexes, visibility and HOT.

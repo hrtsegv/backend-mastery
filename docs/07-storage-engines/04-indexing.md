@@ -1,5 +1,6 @@
 ---
 title: "An index buys fewer reads with more state"
+sidebar_label: Indexing
 description: "Compare hash and ordered indexes by cardinality, range work, memory footprint and the rules needed to rebuild or replace them."
 ---
 

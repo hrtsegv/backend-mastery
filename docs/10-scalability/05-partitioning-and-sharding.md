@@ -165,4 +165,4 @@ The number of partitions is a promise, and the hottest key decides whether it is
 
 - [Best practices for designing partition keys](https://docs.aws.amazon.com/amazondynamodb/latest/developerguide/bp-partition-key-design.html) — AWS (type: documentation). Limits per partition, and salting under the name "write sharding".
 - [Workload isolation using shuffle-sharding](https://aws.amazon.com/builders-library/workload-isolation-using-shuffle-sharding/) — Colm MacCárthaigh, Amazon Builders' Library (type: article). With the calculation for Route 53.
-- *Designing Data-Intensive Applications* — Martin Kleppmann (type: book). The chapter on partitioning covers secondary indexes and rebalancing.
+- [Designing Data-Intensive Applications](https://dataintensive.net/) — Martin Kleppmann (type: book). The chapter on partitioning covers secondary indexes and rebalancing.

@@ -1,5 +1,6 @@
 ---
 title: "Every cache tier is one more place where the old value lives"
+sidebar_label: Cache placement
 description: "Browser, CDN, process, Redis and the database's own memory: measured latency, what decoding and batching cost, private data in shared caches, copies that disagree between instances, and invalidation messages."
 ---
 

@@ -1,5 +1,6 @@
 ---
 title: "One idle transaction can slow a table it no longer reads"
+sidebar_label: MVCC
 description: "Transactions and MVCC in PostgreSQL: row versions, snapshots and the visibility rule, what VACUUM can and cannot remove, bloat measured under an old snapshot, freezing and wraparound."
 ---
 
@@ -215,5 +216,5 @@ Every write creates a version, and a snapshot decides which versions you see. `V
 ## Further reading
 
 - [Routine Vacuuming](https://www.postgresql.org/docs/18/routine-vacuuming.html) — PostgreSQL 18 (type: documentation). The most useful chapter of the manual for operating a database.
-- *An Empirical Evaluation of In-Memory Multi-Version Concurrency Control* — Wu et al., VLDB 2017 (type: paper). Compares the design choices: where versions are stored and who cleans them up.
-- *Transaction ID Wraparound in Postgres* — Sentry (type: postmortem). How a real service stopped accepting writes, and how long the recovery took.
+- [An Empirical Evaluation of In-Memory Multi-Version Concurrency Control](https://www.vldb.org/pvldb/vol10/p781-Wu.pdf) — Wu et al., VLDB 2017 (type: paper). Compares the design choices: where versions are stored and who cleans them up.
+- [Transaction ID Wraparound in Postgres](https://blog.sentry.io/transaction-id-wraparound-in-postgres/) — Sentry (type: postmortem). How a real service stopped accepting writes, and how long the recovery took.
