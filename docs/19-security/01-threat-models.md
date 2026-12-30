@@ -102,7 +102,7 @@ The lab tries every set of controls (50,388 sets of seven) and counts the ways t
 | 6 | 2 | 5 |
 | 7 | **0** | **4** |
 
-The best seven are: the owner check, the filter for outgoing requests, a sandbox for the PDF tool, admin rights for an hour, a pipeline without lasting secrets, confirmed changes of account numbers, limits in the admin API. **Three of these have a zero in the table above** or remove a single way. They close the *last* open way, and nobody sees their value as long as others are open.
+The best seven are: the owner check, the filter for outgoing requests, a sandbox for the PDF tool, admin rights for an hour, a pipeline without lasting secrets, confirmed changes of account numbers, limits in the admin API. **Four of these remove no way at all in the table above**, or only a single one. They close the *last* open way, and nobody sees their value as long as others are open.
 
 Two things follow for your planning:
 

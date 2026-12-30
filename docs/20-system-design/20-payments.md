@@ -115,7 +115,7 @@ flowchart LR
 
 **The load:** 200,000 per day are 2.3 per second, perhaps 10 in the evening. One PostgreSQL with a standby. The numbers are small for nearly every company, and nobody believes it.
 
-**What's missing on purpose:** who's owed how much at which moment? That needs *accounts*, a ledger. You'll design one yourself in the grand checkpoint of [Stage 6](../00-orientation/04-milestones.md). Here, a table of payments, one of payouts, and corrections as new rows are enough.
+**What's missing on purpose:** who's owed how much at which moment? That needs *accounts*, a ledger. That's a design of its own, and a good exercise for afterwards. Here, a table of payments, one of payouts, and corrections as new rows are enough.
 
 | Rejected | Because | What would change our mind |
 |---|---|---|
@@ -199,4 +199,4 @@ go run ./20-system-design/matchlab     # 1 s
 
 - Stripe, [*Receive Stripe events in your webhook endpoint*](https://docs.stripe.com/webhooks) (type: documentation). Repeats, order, and how long they try. Read it as a list of failures that you have to expect.
 - Stripe, [*Payout reconciliation report*](https://docs.stripe.com/reports/payout-reconciliation) (type: documentation). How the list looks that you compare with your own.
-- Kleppmann, [*Accounting for Computer Scientists*](https://martin.kleppmann.com/2011/03/07/accounting-for-computer-scientists.html), 2011 (type: blog post). Accounts as a graph. A good preparation for the ledger of the grand checkpoint.
+- Kleppmann, [*Accounting for Computer Scientists*](https://martin.kleppmann.com/2011/03/07/accounting-for-computer-scientists.html), 2011 (type: blog post). Accounts as a graph. A good start if you want to design the missing ledger.

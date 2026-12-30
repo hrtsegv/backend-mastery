@@ -33,15 +33,15 @@ For the lab, I wrote down 60 things that somebody might type: `cache stampede`, 
 | | A right chapter is first | Among the first three | Moved up | Moved down |
 |---|---:|---:|---:|---:|
 | Count the words | 15 | 23 | | |
-| **Rare words count more** | **33** | 44 | **41** | 3 |
-| BM25 | 34 | 41 | 15 | 15 |
-| + words in the title count 5 times | 32 | 41 | 4 | 4 |
+| **Rare words count more** | **33** | 45 | **42** | 3 |
+| BM25 | 32 | 42 | 15 | 16 |
+| + words in the title count 5 times | 32 | 42 | 3 | 4 |
 | + endings cut off (*restarts* = *restarted*) | 34 | 45 | 10 | 12 |
 | **+ the three best sections of a chapter** | **38** | 49 | **18** | 6 |
 | + 16 synonyms | 39 | 51 | 6 | 3 |
 | *PostgreSQL's own ranking* | *30* | *39* | | |
 
-**One rule does most of the work.** In `what happens when redis is lost`, the word *is* appears everywhere and says nothing. *Redis* says nearly everything. If you count words, *is* wins. If a word counts more the rarer it is, the right chapter moves up in 41 of 60 searches.
+**One rule does most of the work.** In `what happens when redis is lost`, the word *is* appears everywhere and says nothing. *Redis* says nearly everything. If you count words, *is* wins. If a word counts more the rarer it is, the right chapter moves up in 42 of 60 searches.
 
 **Then come three recipes that you'll find in every book, and they do nothing.** Together, they gain one question. BM25 makes long texts pay for their length, but these chapters are all about equally long. (It also stops counting a word after a few repetitions. That's the second experiment.) The title counts five times, but this book's titles are little stories. They aren't bad ideas. They're answers to a problem that this corpus doesn't have. **What helped others doesn't have to help you.**
 
@@ -50,7 +50,7 @@ For the lab, I wrote down 60 things that somebody might type: `cache stampede`, 
 And look at the last column. Every step made something *worse*. Without a list, you'd hear only about these.
 
 :::note[How much is chance?]
-With 60 questions, 33 or 34 is the same. Don't compare the totals, count the movements: 41 up and 3 down isn't chance, 15 and 15 is. And I know the words of this book, because I wrote it. For a stranger, all numbers would be lower.
+With 60 questions, 33 or 34 is the same. Don't compare the totals, count the movements: 42 up and 3 down isn't chance, 15 and 16 is. And I know the words of this book, because I wrote it. For a stranger, all numbers would be lower.
 :::
 
 ## Half of the list stays closed
@@ -68,7 +68,7 @@ With only one list, I'd have reported a success. **Improve with one half, and ch
 
 ## What it costs
 
-| 4.4 MB of text in 3,669 sections | |
+| 4.5 MB of text in 3,669 sections | |
 |---|---:|
 | Index: which word is where, with positions | 1.6 MB, 36% of the text |
 | Building it, one core | 19 MB per second |
@@ -92,8 +92,8 @@ A person may see the documents of 2 of 50 teams. The simple way is to search fir
 |---|---:|
 | Results that are left, of 10 | 0.3 |
 | **Searches that show an empty page** | **43 of 60** |
-| Results to look at until a page is full | up to 639 |
-| "2,306 results found", but this person may know about | 80 |
+| Results to look at until a page is full | up to 610 |
+| "2,309 results found", but this person may know about | 81 |
 
 The empty page is a bug that you'd notice. The last line is one that you wouldn't. Whoever types `layoffs` and reads "14 results found, 0 shown" has learned enough.
 

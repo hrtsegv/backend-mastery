@@ -1,6 +1,6 @@
 ---
 title: "The profile was empty, and the broker was at its limit"
-sidebar_label: "P4.1: Observability and performance"
+sidebar_label: "P4.3: Observability and performance"
 description: "Phase 6 of the capstone: six numbers become metrics, a batch gets a timetable, and seven changes are measured one after the other, including the one that did nothing. Then the question of which load test tells the truth, and one reader of last week's data who takes the disk away from everybody else."
 ---
 

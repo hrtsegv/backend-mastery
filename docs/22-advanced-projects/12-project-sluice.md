@@ -245,7 +245,7 @@ The reference broker is in the files ending with `_test.go`. Don't open them bef
 
 ## Testing
 
-- `go test -race ./...`, each level with 200 seeds per change, and 5,000 before you call a phase finished.
+- `go test -race -timeout 30m ./...`, each level with 200 seeds per change, and 5,000 before you call a phase finished. (Go's normal limit is 10 minutes, and the tests of the bench alone need 11 with the race detector.)
 - **Planted errors of your own**, two per phase. If the bench doesn't find one of them, find out why before you go on.
 - **Property tests for the formats** ([Module 18](../18-testing/05-properties-and-models.md)): what's encoded can be decoded, and any bytes at all lead to an error and not to a panic. That's a fuzz test, both for files and for the wire.
 - **Real processes.** The bench knows nothing about your loop, your sockets and your client. Three processes, a producer that numbers its records, and `kill -9` in a loop. `sluice check` reads everything at the end and compares.

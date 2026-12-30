@@ -103,7 +103,7 @@ The repair is one line *before* it, in the same transaction: `SELECT FROM relay 
 
 ### Two borders
 
-- **How long does the broker remember?** An hour, if you've built it as in phase 5. If the relay is away for longer, the broker has forgotten producer 7. It expects number 0 and gets 48,113, so it says `ErrGap`, for ever. Think about that now, and not on that night: [exercise 2](#exercises).
+- **How long does the broker remember?** A day, if you've built it as in phase 5. If the relay is away for longer, the broker has forgotten producer 7. It expects number 0 and gets 48,113, so it says `ErrGap`, for ever. Think about that now, and not on that night: [exercise 2](#exercises).
 - **What's the row good for after that?** Delete everything below the last confirmed number, a few hundred rows at a time. But never the row in `relay`.
 
 ## Milestone 9b: the position lives next to the result
@@ -200,7 +200,7 @@ go run ./22-advanced-projects/relaylab -pg   # 15 s, needs Docker
 ## Exercises
 
 1. **Debugging.** The view is right in all branches but one, there it's one too low. All consumers have run without an error. The position has never moved backwards. In the outbox and in the log, there's one row for each event. Name two possible causes, and the query with which you'd tell them apart.
-2. **Design.** The relay was away for three hours, and the broker has forgotten it. Write down the steps with which it begins again, without losing or doubling anything. Which additional column does `relay` need?
+2. **Design.** The relay was away for three days, and the broker has forgotten it. Write down the steps with which it begins again, without losing or doubling anything. Which additional column does `relay` need?
 3. **Reasoning.** "We read the database's log with Debezium. Then we don't need an outbox, no numbers and no relay." What's right about that, and which of the problems of this chapter are still there?
 4. **Decision.** The product owner wants the page to be "live": an order has to be visible in less than a second. What do you measure, what do you promise, and what does the page show when it's worse?
 

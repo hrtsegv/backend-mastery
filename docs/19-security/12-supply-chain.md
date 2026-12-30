@@ -1,7 +1,7 @@
 ---
 title: "We never changed the version, and got different code"
 sidebar_label: Supply chain
-description: "Whose code runs, when, and with which rights? Eight Go commands and two npm commands with a foreign library, measured. Four ways to pin a version, and which of them notices that somebody has exchanged it. 64 modules in this course's labs, 58 packages that can use the network."
+description: "Whose code runs, when, and with which rights? Eight Go commands and two npm commands with a foreign library, measured. Four ways to pin a version, and which of them notices that somebody has exchanged it. 73 modules in this course's labs, 58 packages that can use the network."
 ---
 
 # We never changed the version, and got different code
@@ -47,11 +47,11 @@ Everything. There's no wall in a Go program between your code and that of others
 |---|---:|---:|---:|---:|---:|
 | `tokenlab` (one JWT library) | 1 | 1 | 0 | 0 | 0 |
 | `rlslab` (pgx) | 6 | 30 | 3 | 3 | 0 |
-| All labs together | 64 | 372 | 58 | 52 | 50 |
+| All labs together | 73 | 419 | 58 | 56 | 52 |
 
 The first row is a good argument for `golang-jwt`: one package, no network, no files. That's something you can look at *before* you choose a library.
 
-The last row is a normal Go project. 64 modules, written by people you don't know. You trust each of their laptops. The question isn't "do we trust this company?", but "what happens to us if *one* of the 64 is taken over?".
+The last row is a normal Go project. 73 modules, written by people you don't know. You trust each of their laptops. The question isn't "do we trust this company?", but "what happens to us if *one* of the 73 is taken over?".
 
 ## Four ways to pin a version
 
@@ -160,7 +160,7 @@ go run ./19-security/chainlab     # about 5 seconds, needs git
 
 ## Exercises
 
-1. **Calculation.** 64 modules, each with a chance of 0.1% per year to be taken over. How likely is it that it happens to at least one in five years? What does the number become with 1,400 packages, as in an average JavaScript project?
+1. **Calculation.** 73 modules, each with a chance of 0.1% per year to be taken over. How likely is it that it happens to at least one in five years? What does the number become with 1,400 packages, as in an average JavaScript project?
 2. **Incident.** 09:00: a library that you use was malicious in version 2.3.1, published yesterday at 15:00. Write down the questions that you need answered by 10:00, in order, and where you get each answer.
 3. **Decision.** A colleague wants to add a library for exponential backoff (one function, 200 lines, three dependencies of its own). Yes or no? Write the answer for the pull request, in a friendly way.
 4. **Design.** The pipeline of a public Go project: tests for pull requests by strangers, releases by you. Which jobs are there, which rights and secrets does each have, and what separates them?

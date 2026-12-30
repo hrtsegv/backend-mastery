@@ -12,7 +12,7 @@ At 14:03, payments fail. Five services that call each other try again and again,
 
 At half past two, an engineer searches for errors. The newest line in the results is from 14:08. Everything that they've tried since then isn't there yet, so they try things blindly. At 14:50, somebody remembers that certificates can expire. The outage is over.
 
-The line that said so had been written at 14:15, by a service that was perfectly healthy: `certificate of payments-db is no longer valid`. It arrived at 15:05. The last lines came at five past nine in the evening. Nothing was lost.
+The line that said so had been written at 14:15, by a service that was perfectly healthy: `certificate of payments-db is no longer valid`. It arrived at 15:03. The last lines came at five past nine in the evening. Nothing was lost.
 
 :::note[Attempt first]
 Take 45 minutes and an empty [design sheet](./01-the-design-method.md#the-design-sheet). 1,000 services write 10 TB of lines per day. 500 engineers search about 10,000 times a day, and lines are kept for 30 days. [Module 15](../15-observability/02-structured-logging.md) has shown what a good line looks like, and that there are three kinds of stores for it. Design the way from the process to the store, the form in which the lines are kept, how a search works, and what happens when ten times as much arrives.

@@ -1,6 +1,6 @@
 ---
 title: "We pulled the plug a hundred times, and it wasn't the plug"
-sidebar_label: "P4.2: Chaos and verification"
+sidebar_label: "P4.3: Chaos and verification"
 description: "Phase 7 of the capstone: real processes, real accidents, and a history that's compared in the end. Which accident finds which mistake, why kill -9 can't find the most expensive one, how many attempts chance needs, and what to write into a runbook."
 ---
 
@@ -23,7 +23,7 @@ I repeated both nights with the finished broker. All disks lie: `Sync` says "don
 
 *(Three brokers, four partitions, 400 batches of two records per second, 70 seconds per run. The second line is one of three runs. In another one, all 8,166 records were gone, and in the third, the cluster didn't come back at all.)*
 
-**119 green nights, and a broker that has never written anything to a disk.** It would have passed a thousand of them, too.
+**119 accidents, all green, and a broker that has never made sure that anything is on a disk.** It would have passed a thousand of them, too.
 
 :::tip[Predict first]
 There are 16 planted errors in a broker, for example "confirms before the `Sync`" or "elects somebody who isn't in sync". And there are nine kinds of accidents: `kill -9`, loss of power, a cut network, a slow disk, and so on. (a) Which of the nine finds the most errors? (b) Is there an error that none of the nine finds within a minute? (c) An error only shows when the accident falls into a window of 1 ms after a batch, and there are 50 batches per second. How many random accidents do you need to hit it with 95% certainty?

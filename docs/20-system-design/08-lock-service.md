@@ -174,7 +174,7 @@ One installation per region, with five machines, so two may fail. The interface 
 
 ## What breaks this design?
 
-- **The storage doesn't check.** Then "works on" is dangerous, and you're back in the row above. Many storages can't compare tokens: a mail server, a printer, somebody else's API.
+- **The storage doesn't check.** Then "works on" is dangerous, and you're back in the row above. Many stores can't compare tokens: a mail server, a printer, somebody else's API.
 - **`Unsure` is ignored.** It's the state that nobody tests, since it hardly ever happens. The planned outage is the test.
 - **The proxy is a common fate.** If it dies, 1,000 sessions end at once. It needs a second one, and the sessions have to survive the move.
 - **Locks that nobody gives back.** A lease is renewed by a goroutine that runs happily, while the work beside it has been stuck for an hour. Renew only if the *work* makes progress.
