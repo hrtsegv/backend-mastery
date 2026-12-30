@@ -60,7 +60,7 @@ Most labs are simulations, calculations or complete searches. Commands and runni
 | `safetylab` | The shortest way into trouble for nine missing rules. Chance never finds one of them |
 | `memberlab` | Two majorities without a common server |
 | `readlab` | Six ways to read, their costs, and the old values they return |
-| `etcdlab` | A real etcd: 1.6 ms for a write, 1.2 to 1.4 s without a leader after a crash |
+| `etcdlab` | A real etcd: 1.6 ms for a write, 1.2 to 1.6 s without a leader after a crash |
 | `preparelab` | Real PostgreSQL: a prepared transaction holds its locks across a restart |
 | `commitlab` | Percolator without one of its rules, and the round trips of five designs |
 | `sagalab` | Without one of six protections, 3 to 49 ways to end wrongly |

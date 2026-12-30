@@ -44,7 +44,8 @@ sequenceDiagram
 ```text
 someone reads         balance 100
 someone writes        error: canceling statement due to lock timeout
-VACUUM reports        tuples: 0 removed, 20000 remain, 10000 are dead but not yet removable
+VACUUM reports        tuples: 0 removed, 20000 remain,
+                      10000 are dead but not yet removable
 ```
 
 After a restart of the server:
@@ -178,8 +179,10 @@ Distributed transactions work, and there are good databases that offer them. Bef
 ```bash
 cd projects/labs
 (cd 13-consensus-and-coordination && docker compose up -d --wait postgres)
-go run ./13-consensus-and-coordination/preparelab      # 5 seconds, restarts its own container
-go run ./13-consensus-and-coordination/commitlab       # 1 second, no server needed
+# 5 seconds, restarts its own container
+go run ./13-consensus-and-coordination/preparelab
+# 1 second, no server needed
+go run ./13-consensus-and-coordination/commitlab
 (cd 13-consensus-and-coordination && docker compose down -v)
 ```
 

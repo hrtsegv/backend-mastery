@@ -28,7 +28,7 @@ Afterwards it may delete the log up to there. Each server does this on its own, 
 
 Too often costs disk bandwidth, too rarely costs time at the restart and space. A simple rule: when the log is larger than the last snapshot, times a factor. Then the snapshots cost, at most, a constant share of the writes.
 
-etcd goes by the number of entries: a snapshot of the log's position every 10,000 entries, and it keeps 5,000 more for slow followers **[Implementation detail: etcd 3.7]**. The reserve is important. A follower that is 4,000 entries behind gets these. One that is 6,000 behind needs *everything*.
+etcd goes by the number of entries: a snapshot of the log's position every 10,000 entries, and it keeps 5,000 more for slow followers **[Implementation detail: etcd 3.7]**. The reserve is important. A follower that is 4,000 entries behind gets these. One that is further behind than the log reaches back needs *everything*.
 
 ### While it's being written
 
@@ -78,11 +78,13 @@ This method is in Ongaro's dissertation, with a proof on paper. About a year lat
 
 ```text
 1. S1 becomes the leader of term 1, with the votes of S1 S3 S4
-2. S1 appends a new list to its log: {1 2 3}        (removes 4, nobody has got it yet)
+2. S1 appends a new list to its log: {1 2 3}  (removes 4, nobody has it yet)
 3. S2 becomes the leader of term 2, with the votes of S2 S3 S4
-4. S1 becomes the leader of term 3, with the votes of S1 S3   ← majority of ITS list {1 2 3}
-5. S2 appends a new list to its log: {1 2 4}        (removes 3)
-6. S2 becomes the leader of term 3, with the votes of S2 S4   ← majority of ITS list {1 2 4}
+4. S1 becomes the leader of term 3, with the votes of S1 S3
+   ← majority of ITS list {1 2 3}
+5. S2 appends a new list to its log: {1 2 4}  (removes 3)
+6. S2 becomes the leader of term 3, with the votes of S2 S4
+   ← majority of ITS list {1 2 4}
    → term 3 has two leaders
 ```
 

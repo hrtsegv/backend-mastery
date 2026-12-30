@@ -21,9 +21,9 @@ What does each of these do to the trace of an order: (a) `http.NewRequest` inste
 A **span** is a record of one piece of work: a name, a start, an end, attributes, and three IDs.
 
 ```text
-trace_id        4bf92f3577b34da6a3ce929d0e0e4736     the same in all spans of the order
-span_id         00f067aa0ba902b7                     this span
-parent_span_id  b7ad6b7169203331                     who called me. Empty: I'm the root
+trace_id        4bf92f3577b34da6a3ce929d0e0e4736  the same in all spans
+span_id         00f067aa0ba902b7                  this span
+parent_span_id  b7ad6b7169203331                  who called me. Empty: root
 ```
 
 There's no "trace" anywhere as an object. Each service sends its spans independently, at a different time, and the storage puts together what has the same `trace_id`. It builds the tree from the parent IDs. That has consequences:
@@ -38,7 +38,8 @@ Between services, it's in an HTTP header that the W3C has standardized (**[Guara
 
 ```text
 traceparent: 00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-01
-             version       trace_id                parent span      flags (01 = is being recorded)
+             version       trace_id                parent span      flags
+                                                      (01 = is being recorded)
 ```
 
 Inside a Go process, it's in the `context.Context`, and *nowhere else*. Go has no variables that belong to a goroutine, so nothing happens automatically. So the thread is only as strong as the weakest function that doesn't pass on its `ctx`.
@@ -86,9 +87,11 @@ The two lines with `receipt` are the most frequent case in Go. After the answer,
 What you want is the content of the context without its end. Go has had that since 1.21:
 
 ```go
-ctx := context.WithoutCancel(r.Context()) // keeps the trace, loses cancellation and deadline
+// keeps the trace, loses cancellation and deadline
+ctx := context.WithoutCancel(r.Context())
 go func() {
-    ctx, cancel := context.WithTimeout(ctx, 10*time.Second) // so it needs a limit of its own
+    // so it needs a limit of its own
+    ctx, cancel := context.WithTimeout(ctx, 10*time.Second)
     defer cancel()
     sendReceipt(ctx)
 }()

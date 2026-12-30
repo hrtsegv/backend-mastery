@@ -84,15 +84,18 @@ Failed bookings: 0, before and during. All four instances of `booking` look abou
 
 ```text
  start    length
-     0     8,601 ms   booking   GET /lists/{train}      client.name=crew-app  client.version=5.0
-     1     8,600 ms   booking     HTTP GET  → seats     http.response.body.size=3145728
+     0     8,601 ms   booking   GET /lists/{train}
+                                  client.name=crew-app  client.version=5.0
+     1     8,600 ms   booking     HTTP GET  → seats
+                                    http.response.body.size=3145728
      2       180 ms   seats         GET /lists/{train}
 ```
 
 **4. Changes of the day**
 
 ```text
-08:55  crew-app 5.0   rollout to 50% of the tablets ("list is there at once when the train departs")
+08:55  crew-app 5.0   rollout to 50% of the tablets
+                       ("list is there at once when the train departs")
 09:05  seats   3.12   new index for seat maps
 ```
 
@@ -121,7 +124,8 @@ var seats = &http.Client{Transport: otelhttp.NewTransport(&http.Transport{
 })}
 
 func (s *Server) trainList(w http.ResponseWriter, r *http.Request) {
-	req, _ := http.NewRequestWithContext(r.Context(), "GET", s.seatsURL+r.URL.Path, nil)
+	req, _ := http.NewRequestWithContext(r.Context(), "GET",
+		s.seatsURL+r.URL.Path, nil)
 	resp, err := seats.Do(req)
 	if err != nil { http.Error(w, "seats", http.StatusBadGateway); return }
 	defer resp.Body.Close()
@@ -200,15 +204,18 @@ So: (b) this week, with a limit, and (d) afterwards.
 ```yaml
 - record: booking:slow:ratio_rate1h
   expr: |
-    1 - sum(rate(http_request_duration_seconds_bucket{route="POST /bookings",le="0.3"}[1h]))
+    1 - sum(rate(http_request_duration_seconds_bucket{
+          route="POST /bookings",le="0.3"}[1h]))
       / sum(rate(http_request_duration_seconds_count{route="POST /bookings"}[1h]))
 # the same for 5m, 30m and 6h
 
 - alert: BookingsSlow
   expr: |
-    (booking:slow:ratio_rate1h > 14.4 * 0.01 and booking:slow:ratio_rate5m > 14.4 * 0.01)
+    (booking:slow:ratio_rate1h > 14.4 * 0.01
+      and booking:slow:ratio_rate5m > 14.4 * 0.01)
     or
-    (booking:slow:ratio_rate6h > 6 * 0.01 and booking:slow:ratio_rate30m > 6 * 0.01)
+    (booking:slow:ratio_rate6h > 6 * 0.01
+      and booking:slow:ratio_rate30m > 6 * 0.01)
   labels: { severity: page }
 ```
 

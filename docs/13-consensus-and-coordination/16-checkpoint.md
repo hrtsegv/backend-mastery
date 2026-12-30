@@ -48,7 +48,8 @@ For each: is it **normal**, or does it prove an **error in the implementation**?
     S3  LEADER    term 3  commit 2   1 3
 
 7   S2 at 12:00:01  follower  term 5  voted for S3   1 1 4
-    S2 at 12:00:09  follower  term 4  voted for S1   1 1 4      (restarted at 12:00:05)
+    S2 at 12:00:09  follower  term 4  voted for S1   1 1 4
+       (restarted at 12:00:05)
 
 8   S1  LEADER    term 3  commit 3   1 3 3
     S2  follower  term 3  commit 3   1 3 3
@@ -115,8 +116,10 @@ S2 10:00:28.5  term 8  index 4790: Expire session=A → payouts: owner B, token 
 10:00:26.7  KeepAlive ok, lease until 10:00:36.7
 10:00:29.3  GET payouts.csv → version 17, 40000 lines
 10:00:29.7  KeepAlive sent
-10:00:32.0  lease until 10:00:36.7: ok. PUT token 4711, 41310 lines → 200, version 18
-10:00:35.8  lease until 10:00:36.7: ok. PUT token 4711, 42210 lines → 412 token too old
+10:00:32.0  lease until 10:00:36.7: ok. PUT token 4711, 41310 lines
+            → 200, version 18
+10:00:35.8  lease until 10:00:36.7: ok. PUT token 4711, 42210 lines
+            → 412 token too old
 10:00:35.9  lock lost, stopping
 ```
 
@@ -316,7 +319,8 @@ func (n *Node) onAppend(from int, m appendRequest) {
 	}
 	n.becomeFollower(m.Term)
 	if m.Prev > n.last() || n.termAt(m.Prev) != m.PrevTerm {
-		n.send(from, appendReply{Term: n.term, Match: min(n.last(), m.Prev-1)})
+		match := min(n.last(), m.Prev-1)
+		n.send(from, appendReply{Term: n.term, Match: match})
 		return
 	}
 	n.log = append(n.log[:m.Prev], m.Entries...)

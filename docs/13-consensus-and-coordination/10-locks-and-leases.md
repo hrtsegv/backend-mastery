@@ -174,7 +174,7 @@ How long should a TTL be? A short one frees the lock quickly after a crash. A lo
 
 ```bash
 cd projects/labs
-go run ./13-consensus-and-coordination/redlocklab      # 11 seconds, no server needed
+go run ./13-consensus-and-coordination/redlocklab  # 11 s, no server needed
 (cd 13-consensus-and-coordination && docker compose up -d --wait e1 e2 e3)
 go run ./13-consensus-and-coordination/locklab         # 9 seconds
 (cd 13-consensus-and-coordination && docker compose down -v)

@@ -88,7 +88,8 @@ The formula is off by less than 10%, for a system with 16 clients, a real databa
 ```go
 b.Queue("BEGIN")
 b.Queue("INSERT INTO orders …")
-b.Queue("UPDATE products SET stock = stock - 1 WHERE id = $1")  // a CHECK (stock >= 0) refuses the last one
+// a CHECK (stock >= 0) refuses the last one
+b.Queue("UPDATE products SET stock = stock - 1 WHERE id = $1")
 b.Queue("COMMIT")
 conn.SendBatch(ctx, b)
 ```

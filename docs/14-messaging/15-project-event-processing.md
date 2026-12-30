@@ -84,7 +84,7 @@ type Aggregate[S any] interface {
 }
 
 type Pipeline struct {
-	Name       string        // "sales". Positions, state and results belong to it
+	Name       string        // "sales". Owns positions, state, results
 	Version    int           // a new version is a new run with its own results
 	Window     time.Duration // fixed windows
 	Tolerance  time.Duration // watermark = newest time − Tolerance

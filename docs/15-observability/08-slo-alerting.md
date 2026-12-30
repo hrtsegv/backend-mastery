@@ -95,9 +95,11 @@ As a rule for Prometheus:
 ```yaml
 - alert: ShopErrorBudgetFast
   expr: |
-    (shop:buy_errors:ratio_rate1h > 14.4 * 0.001 and shop:buy_errors:ratio_rate5m > 14.4 * 0.001)
+    (shop:buy_errors:ratio_rate1h > 14.4 * 0.001
+      and shop:buy_errors:ratio_rate5m > 14.4 * 0.001)
     or
-    (shop:buy_errors:ratio_rate6h > 6 * 0.001 and shop:buy_errors:ratio_rate30m > 6 * 0.001)
+    (shop:buy_errors:ratio_rate6h > 6 * 0.001
+      and shop:buy_errors:ratio_rate30m > 6 * 0.001)
   labels: { severity: page }
   annotations:
     summary: "Orders fail: {{ $value | humanizePercentage }} in the last hours. ..."
@@ -180,7 +182,8 @@ cd projects/labs
 go run ./15-observability/burnlab       # less than a second, no server needed
 
 cd 15-observability
-docker run --rm -v ./stack:/rules --entrypoint promtool prom/prometheus:v3.17.0 test rules /rules/rules_test.yaml
+docker run --rm -v ./stack:/rules --entrypoint promtool \
+  prom/prometheus:v3.17.0 test rules /rules/rules_test.yaml
 ```
 
 1. Invent a fault that none of the last three rules reports, but which uses more than half of the budget. Is that a mistake in the rules?

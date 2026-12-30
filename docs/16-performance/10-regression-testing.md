@@ -86,7 +86,8 @@ Time is the noisiest quantity that you can measure. Much of what makes programs 
 
 ```go
 func TestRender_Allocs(t *testing.T) {
-	if n := testing.AllocsPerRun(100, func() { render(io.Discard, orders) }); n > 2 {
+	n := testing.AllocsPerRun(100, func() { render(io.Discard, orders) })
+	if n > 2 {
 		t.Errorf("%.0f allocations, allowed are 2", n)
 	}
 }
@@ -154,7 +155,7 @@ Divide a budget for a chain among its members *before* they're built: 250 ms for
 ```bash
 cd projects/labs
 go run ./16-performance/gatelab           # 40 seconds, no server needed
-go run ./16-performance/gatelab -clock    # 16 seconds: does your clock stay the same?
+go run ./16-performance/gatelab -clock  # 16 s: does your clock stay the same?
 ```
 
 1. Start `-clock` twice on a laptop, with and without the charger. Then look at how long your usual benchmarks take. Which of them have finished before the clock changes?

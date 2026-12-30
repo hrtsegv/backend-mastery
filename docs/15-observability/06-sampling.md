@@ -92,7 +92,9 @@ tail_sampling:
   policies:
     - { name: errors, type: status_code, status_code: { status_codes: [ERROR] } }
     - { name: slow, type: latency, latency: { threshold_ms: 500 } }
-    - { name: some-of-the-rest, type: probabilistic, probabilistic: { sampling_percentage: 1 } }
+    - name: some-of-the-rest
+      type: probabilistic
+      probabilistic: { sampling_percentage: 1 }
 ```
 
 A small shop ran for 45 seconds with one of the incidents from [Chapter 9](./09-debugging-distributed-systems.md). The Collector's own metrics say: 1,748 traces received, **130 kept**. 118 of them because of an error, 112 because they were slow (most were both), and 13 by chance. All traces of the incident were there, and 93% of the data was gone.

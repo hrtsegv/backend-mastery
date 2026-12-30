@@ -92,7 +92,7 @@ Line by line:
 
 **3.** Both followers were stopped properly, for maintenance. The ISR contains *only the leader*. `acks=all` now means "all one". When it dies too, there's nobody who may take over. The partition stands still until exactly this broker comes back. Nothing is missing, because it brought its log with it.
 
-**4.** The same, but `unclean.leader.election.enable=true` allows a broker that *isn't* in the ISR to become the leader. The partition is available again sooner. **7,930 confirmed records are gone**, half of them all.
+**4.** The same, but `unclean.leader.election.enable=true` allows a broker that *isn't* in the ISR to become the leader. The partition is available again sooner. **7,930 confirmed records are gone**, half of them all. (How many depends on how far behind the new leader was: in a later run, it was a quarter.)
 
 **5.** With `min.insync.replicas=2`, the leader refuses writes as soon as it's alone. The producer gets an error and knows it.
 

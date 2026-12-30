@@ -179,7 +179,8 @@ And there it also counts for the garbage collector. It follows every pointer, an
 
 ```bash
 cd projects/labs
-go test ./16-performance/localitylab -run '^$' -bench . -benchtime 300ms          # 10 seconds
+# 10 seconds:
+go test ./16-performance/localitylab -run '^$' -bench . -benchtime 300ms
 GOEXPERIMENT=simd go test ./16-performance/localitylab -run '^$' -bench Sum
 ```
 

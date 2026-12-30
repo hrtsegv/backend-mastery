@@ -77,9 +77,11 @@ A **native histogram** doesn't have fixed bounds. Its buckets grow by a constant
 
 ```go
 prometheus.NewHistogramVec(prometheus.HistogramOpts{
-    Name:                           "http_request_duration_seconds",
-    NativeHistogramBucketFactor:    1.1, // each bucket at most 10% wider than the one before
-    NativeHistogramMaxBucketNumber: 160, // if there are more, make them coarser
+    Name: "http_request_duration_seconds",
+    // each bucket at most 10% wider than the one before
+    NativeHistogramBucketFactor: 1.1,
+    // if there are more, make them coarser
+    NativeHistogramMaxBucketNumber: 160,
 }, []string{"route", "outcome"})
 ```
 

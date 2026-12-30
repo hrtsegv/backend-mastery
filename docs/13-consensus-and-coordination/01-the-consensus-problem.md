@@ -149,7 +149,7 @@ One condition is easy to forget: the commands must be **deterministic**. `expire
 
 ## Consensus in disguise
 
-Many everyday tasks are the same problem. If you can solve one of them safely, you can solve all of them:
+Many everyday tasks are the same problem. A safe solution for one of them is normally enough to build the others:
 
 | The task | Consensus on |
 |---|---|

@@ -73,7 +73,8 @@ If the follower refuses, the leader goes back one step and tries again, until th
 `raftlab` runs etcd's Raft library, version 3.7.0, in virtual time. One way takes 1 ms, writing to the disk takes 2 ms. Three servers start with term 1, S3 is the first to lose patience:
 
 ```text
-110.1 ms  S3 → S1, S2  would you vote for me in term 2? My log ends with index 1, term 1
+110.1 ms  S3 → S1, S2  would you vote for me in term 2?
+                       My log ends with index 1, term 1
 111.1 ms  S1, S2 → S3  yes
 114.1 ms  S3 → S1, S2  vote for me in term 2
 117.1 ms  S1, S2 → S3  yes
@@ -85,7 +86,7 @@ If the follower refuses, the leader goes back one step and tries again, until th
 
 Three things are worth a second look.
 
-**It asks twice.** The first question is the *pre-vote*. It changes nothing: nobody writes anything, nobody raises their term. Without it, a server that has been cut off for an hour would come back with term 3,600 and force a healthy leader to resign. This isn't in the short version of the paper, but it is in Ongaro's dissertation, and etcd uses it.
+**It asks twice.** The first question is the *pre-vote*. It changes nothing: nobody writes anything, nobody raises their term. Without it, a server that has been cut off for an hour would come back with a term that's about 2,500 higher, and force a healthy leader to resign. This isn't in the short version of the paper, but it is in Ongaro's dissertation, and etcd uses it.
 
 **The disk takes more time than the network.** S3 decides at 112.1 ms to become a candidate, but the message only leaves at 114.1 ms, once its vote for itself is on the disk. The others need 2 ms for the same reason.
 
@@ -95,7 +96,8 @@ Now a write:
 
 ```text
 170.0 ms  a client sends x=1 to the leader
-170.0 ms  S3 → S1, S2  append after index 2, term 2: [index 3, term 2, x=1] (committed up to 2)
+170.0 ms  S3 → S1, S2  append after index 2, term 2: [index 3, term 2, x=1]
+                       (committed up to 2)
 173.0 ms  S1, S2 → S3  I have everything up to index 3
 174.0 ms  S3 knows that index 3 is committed, and applies it
 175.0 ms  S1, S2 know it too, with the next message

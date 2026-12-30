@@ -91,7 +91,8 @@ The second line is the developer from the beginning. It needs the most steps, th
 
 ```text
 ballot 1: A1 accepts X. Nobody else does
-ballot 2: A2 and A3 promise. Both have nothing. Y is proposed, A2 and A3 accept: Y is CHOSEN
+ballot 2: A2 and A3 promise. Both have nothing. Y is proposed,
+          A2 and A3 accept: Y is CHOSEN
 ballot 3: A1 and A2 promise. A1 names X from ballot 1, A2 names Y from ballot 2
           the proposer takes X. A1 and A2 accept: X is chosen as well
 ```

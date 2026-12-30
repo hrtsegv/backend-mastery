@@ -65,8 +65,9 @@ type Run struct {
     Payload []byte
 }
 
-// A Handler runs at least once per Run. ctx ends as soon as the lease isn't certain any
-// more. Use run.Name as the ID for every effect outside of the database.
+// A Handler runs at least once per Run. ctx ends as soon as the lease
+// isn't certain any more. Use run.Name as the ID for every effect
+// outside of the database.
 type Handler func(ctx context.Context, run Run) (result []byte, err error)
 
 type Schedule struct {
@@ -81,8 +82,10 @@ type Schedule struct {
 }
 
 func (c *Client) Apply(ctx context.Context, s Schedule) error
-func (c *Client) RunOnce(ctx context.Context, name, handler string, payload []byte, at time.Time) error
-func (c *Client) History(ctx context.Context, schedule string, limit int) ([]RunStatus, error)
+func (c *Client) RunOnce(ctx context.Context, name, handler string,
+    payload []byte, at time.Time) error
+func (c *Client) History(ctx context.Context, schedule string,
+    limit int) ([]RunStatus, error)
 ```
 
 ### Three roles

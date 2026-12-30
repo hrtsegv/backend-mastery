@@ -50,12 +50,16 @@ There are two places for it, and often both are used. As an **agent**, it runs o
 This function belongs in `main`, before everything else:
 
 ```go
-func setupTracing(ctx context.Context, version string) (shutdown func(context.Context) error, err error) {
-	exporter, err := otlptracegrpc.New(ctx) // the address comes from OTEL_EXPORTER_OTLP_ENDPOINT
+func setupTracing(ctx context.Context, version string) (
+	shutdown func(context.Context) error, err error,
+) {
+	// the address comes from OTEL_EXPORTER_OTLP_ENDPOINT
+	exporter, err := otlptracegrpc.New(ctx)
 	if err != nil {
 		return nil, err
 	}
-	res, err := resource.Merge(resource.Default(), resource.NewSchemaless( // who sends this?
+	// who sends this?
+	res, err := resource.Merge(resource.Default(), resource.NewSchemaless(
 		semconv.ServiceName("orders"), semconv.ServiceVersion(version)))
 	if err != nil {
 		return nil, err
@@ -63,11 +67,15 @@ func setupTracing(ctx context.Context, version string) (shutdown func(context.Co
 	provider := sdktrace.NewTracerProvider(
 		sdktrace.WithResource(res),
 		sdktrace.WithBatcher(exporter),
-		sdktrace.WithSampler(sdktrace.ParentBased(sdktrace.TraceIDRatioBased(0.1))),
+		sdktrace.WithSampler(
+			sdktrace.ParentBased(sdktrace.TraceIDRatioBased(0.1))),
 	)
 	otel.SetTracerProvider(provider)
-	otel.SetTextMapPropagator(propagation.TraceContext{}) // without this line, nothing is passed on
-	otel.SetErrorHandler(otel.ErrorHandlerFunc(func(err error) { slog.Warn("telemetry", "err", err) }))
+	// without this line, nothing is passed on
+	otel.SetTextMapPropagator(propagation.TraceContext{})
+	otel.SetErrorHandler(otel.ErrorHandlerFunc(func(err error) {
+		slog.Warn("telemetry", "err", err)
+	}))
 	return provider.Shutdown, nil
 }
 ```
@@ -75,8 +83,11 @@ func setupTracing(ctx context.Context, version string) (shutdown func(context.Co
 And at the two edges of the service:
 
 ```go
-srv := &http.Server{Handler: otelhttp.NewHandler(mux, "orders")}                 // in
-client := &http.Client{Transport: otelhttp.NewTransport(http.DefaultTransport)} // out
+// in
+srv := &http.Server{Handler: otelhttp.NewHandler(mux, "orders")}
+// out
+client := &http.Client{
+	Transport: otelhttp.NewTransport(http.DefaultTransport)}
 ```
 
 Five lines are easy to forget, and none of them causes an error: the service name (otherwise it's `unknown_service`), the propagator, `ParentBased`, the error handler, and the call of `shutdown`.
@@ -106,7 +117,8 @@ What really helps: a Collector nearby (sending takes less than 5 ms), fewer span
 ```text
 OTEL_GO_X_OBSERVABILITY=true
 
-otel.sdk.processor.span.processed{error.type="queue_full"}   2440      (really lost in the lab: 2,440)
+otel.sdk.processor.span.processed{error.type="queue_full"}   2440
+(really lost in the lab: 2,440)
 ```
 
 An alert on this value would have saved the team in the story two days.
@@ -136,7 +148,8 @@ The default bounds are 0, 5, 10, 25, 50 and so on. That was made for millisecond
 
 ```go
 meter.Float64Histogram("payment.duration", metric.WithUnit("s"),
-	metric.WithExplicitBucketBoundaries(.005, .01, .025, .05, .1, .25, .3, .5, 1, 2.5, 5, 10))
+	metric.WithExplicitBucketBoundaries(
+		.005, .01, .025, .05, .1, .25, .3, .5, 1, 2.5, 5, 10))
 ```
 
 (Or you switch to exponential histograms with a view.)
@@ -176,7 +189,8 @@ If a metric is wrong, no customer complains and no test fails. You find out duri
 rec := tracetest.NewSpanRecorder()
 tracer := sdktrace.NewTracerProvider(sdktrace.WithSpanProcessor(rec)).Tracer("test")
 
-orders := &orders{tracer: tracer, charge: func(context.Context, int) error { return errDeclined }}
+orders := &orders{tracer: tracer,
+	charge: func(context.Context, int) error { return errDeclined }}
 orders.place(ctx, 3, 1250)
 
 spans := rec.Ended() // exactly one? The right status? The right attributes?

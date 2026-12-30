@@ -69,7 +69,7 @@ In a queue, no. A copy of each message goes into every queue that exists *at tha
 
 In the queue, everybody takes the next free message. Only nine wait: those that the slow consumer had already fetched in advance ([prefetch, Chapter 9](./09-lag-and-backpressure.md)).
 
-In Kafka's consumer group, each partition belongs to *one* consumer, and it works through it in order. Whatever is in the same partition behind the slow message waits, and the consumer's other partition too. That's 99 of 399, a quarter. That's the second story.
+In Kafka's consumer group, each partition belongs to *one* consumer, and it works through it in order. Whatever is in the same partition behind the slow message waits, and the consumer's other partition too. That's 99 of 399, a quarter. (In a later run it was 49, one partition: the consumer had already finished the other one.) That's the second story.
 
 ### How does the broker notice a death?
 
@@ -98,7 +98,7 @@ Behind the four questions, there's a single one: **what does the broker remember
 | | Remembers | As a result |
 |---|---|---|
 | **Position** (Kafka's consumer group) | one number per partition: "done up to here" | cheap, even with a billion messages. But: "5 is done, 4 isn't" can't be expressed |
-| **State per message** (RabbitMQ, SQS, share groups, JetStream) | for each open message: with whom, since when, for the how-manieth time | single messages can be repeated, rejected, delayed. It costs memory and a write per message |
+| **State per message** (RabbitMQ, SQS, share groups, JetStream) | for each open message: with whom, since when, and which attempt it is | single messages can be repeated, rejected, delayed. It costs memory and a write per message |
 
 Everything else follows from this. The position is why a failed message stops a whole partition ([Chapter 8](./08-retries-and-dead-letters.md)). State per message is why there's a limit on open messages: SQS allows [about 120,000 per queue](https://docs.aws.amazon.com/AWSSimpleQueueService/latest/SQSDeveloperGuide/sqs-visibility-timeout.html), JetStream 1,000 per consumer by default.
 

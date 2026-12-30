@@ -21,7 +21,8 @@ A label value appears for the first time when the first error occurs. In Prometh
 A time series is a name with labels, and a list of pairs of time and value:
 
 ```text
-http_requests_total{service="orders", instance="10.0.3.7:8080", route="/orders/{id}", outcome="ok"}
+http_requests_total{service="orders", instance="10.0.3.7:8080",
+                    route="/orders/{id}", outcome="ok"}
    14:02:00  1204118
    14:02:15  1204733
    14:02:30  1205301
@@ -139,7 +140,8 @@ Five patterns are enough for most of the work:
 
 ```promql
 # The share of failures: both sides with rate, then sum, then divide
-sum(rate(http_requests_total{outcome="error"}[5m])) / sum(rate(http_requests_total[5m]))
+sum(rate(http_requests_total{outcome="error"}[5m]))
+  / sum(rate(http_requests_total[5m]))
 
 # By route: the same grouping on both sides
 sum by (route) (rate(http_requests_total{outcome="error"}[5m]))

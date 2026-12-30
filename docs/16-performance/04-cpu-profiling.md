@@ -74,7 +74,8 @@ The answer to the second prediction is in the last line of the first table. The 
 **The rule:** if `gcBgMarkWorker` and `gcAssistAlloc` together have more than about 10%, don't look for the culprit in the CPU profile. Record an *allocation profile* and sort it by bytes ([Chapter 5](./05-memory-and-allocations.md#bytes-not-only-pieces)):
 
 ```bash
-go tool pprof -sample_index=alloc_space -top http://localhost:6060/debug/pprof/allocs
+go tool pprof -sample_index=alloc_space -top \
+  http://localhost:6060/debug/pprof/allocs
 ```
 
 Whoever has 80% of the bytes there also has about 80% of the collector's bill.
@@ -94,8 +95,10 @@ go tool pprof -http=: http://localhost:6060/debug/pprof/profile?seconds=30
 3. **The same function in many places.** `mallocgc`, `memmove`, `mapaccess`. Every single place is narrow, and together they're wide. Turn the question around: *who calls them?*
 
 ```bash
-go tool pprof -peek 'runtime.mallocgc$' cpu.pprof      # callers above, called functions below
-go tool pprof -tagfocus customer=nordwind cpu.pprof    # only what belongs to this label
+# callers above, called functions below:
+go tool pprof -peek 'runtime.mallocgc$' cpu.pprof
+# only what belongs to this label:
+go tool pprof -tagfocus customer=nordwind cpu.pprof
 ```
 
 ### Names to recognize
@@ -152,9 +155,12 @@ The second one was built *for* PGO: lots of small calls through an interface, ea
 ```bash
 cd projects/labs
 go run ./16-performance/proflab                                        # 35 seconds
-go test ./16-performance/pgolab -run '^$' -bench Handler -cpuprofile /tmp/h.pprof -o /tmp/pgolab.test
-go test ./16-performance/pgolab -run '^$' -bench Handler -count 8 > /tmp/without.txt
-go test ./16-performance/pgolab -run '^$' -bench Handler -count 8 -pgo /tmp/h.pprof > /tmp/with.txt
+go test ./16-performance/pgolab -run '^$' -bench Handler \
+  -cpuprofile /tmp/h.pprof -o /tmp/pgolab.test
+go test ./16-performance/pgolab -run '^$' -bench Handler \
+  -count 8 > /tmp/without.txt
+go test ./16-performance/pgolab -run '^$' -bench Handler \
+  -count 8 -pgo /tmp/h.pprof > /tmp/with.txt
 benchstat /tmp/without.txt /tmp/with.txt
 ```
 

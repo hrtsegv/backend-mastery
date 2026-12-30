@@ -96,11 +96,13 @@ A trace shows *that* `orders` waited, and the runtime knows *what for*. In Go, t
 The execution trace is the most precise, and it had an unpleasant property: you had to start it *before* the slow request. Since Go 1.25, there's a **flight recorder**. It constantly keeps the last seconds in memory, and when something bad has happened, the program saves them:
 
 ```go
-fr := trace.NewFlightRecorder(trace.FlightRecorderConfig{MinAge: 2 * time.Second, MaxBytes: 16 << 20})
+fr := trace.NewFlightRecorder(trace.FlightRecorderConfig{
+    MinAge: 2 * time.Second, MaxBytes: 16 << 20})
 fr.Start()
 // …at the end of a request:
 if time.Since(began) > 500*time.Millisecond {
-    once.Do(func() { fr.WriteTo(file) }) // the past two seconds, with the slow request in them
+    // the past two seconds, with the slow request in them
+    once.Do(func() { fr.WriteTo(file) })
 }
 ```
 
@@ -120,7 +122,8 @@ The recorder costs little. In two runs with requests of about 16 µs, it was 0.2
 A CPU profile says which *functions* are expensive. Often the question is: for *which customer*? Labels answer it:
 
 ```go
-pprof.Do(ctx, pprof.Labels("customer", id, "route", route), func(ctx context.Context) { handle(ctx) })
+pprof.Do(ctx, pprof.Labels("customer", id, "route", route),
+    func(ctx context.Context) { handle(ctx) })
 ```
 
 In the lab, three customers send the same number of requests. The profile by label: `c-871` 1.85 s (**91%**), the other two 90 ms each. In a metric, you would have needed one series per customer for this, and here it costs one label.
@@ -156,7 +159,8 @@ Give yourself 15 minutes each. Only then open the solution. Don't read `incident
 **Mechanism.** One call per item instead of one per order (N+1). Whoever orders three items hardly notices it. In the log, it can be counted:
 
 ```bash
-jq -r 'select(.service=="stock") | .order' shop.log | sort | uniq -c | sort -rn | head -3
+jq -r 'select(.service=="stock") | .order' shop.log \
+  | sort | uniq -c | sort -rn | head -3
 #   59 o-002380
 ```
 

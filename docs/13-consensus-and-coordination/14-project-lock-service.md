@@ -63,8 +63,9 @@ type Session struct{ /* renews itself in the background */ }
 // Open starts a session. If nobody renews it for ttl, it ends with all its locks.
 func (c *Client) Open(ctx context.Context, ttl time.Duration) (*Session, error)
 
-// Done is closed as soon as the client can no longer be SURE that the session lives.
-// That is always before the service lets anybody else have its locks.
+// Done is closed as soon as the client can no longer be SURE that the
+// session lives. That is always before the service lets anybody else
+// have its locks.
 func (s *Session) Done() <-chan struct{}
 
 // Lock waits in the queue until the lock is free. Token grows with each new owner.
@@ -75,7 +76,8 @@ type Lock struct {
     Token uint64
 }
 
-func (l *Lock) Unlock(ctx context.Context) error // only if this session still has it
+// Unlock does something only if this session still has the lock.
+func (l *Lock) Unlock(ctx context.Context) error
 
 var ErrSessionLost = errors.New("lockd: session lost")
 ```

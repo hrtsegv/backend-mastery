@@ -103,8 +103,10 @@ And if a comment says "faster than …", it should say in which version somebody
 Many tricks do something by hand that the compiler does anyway. You can look it up instead of guessing:
 
 ```bash
-go build -gcflags='-m' ./internal/render 2>&1 | grep -E 'escapes|moved to heap|inlin'
-go build -gcflags='-d=ssa/check_bce' ./internal/render    # the remaining bounds checks
+go build -gcflags='-m' ./internal/render 2>&1 \
+  | grep -E 'escapes|moved to heap|inlin'
+# the remaining bounds checks:
+go build -gcflags='-d=ssa/check_bce' ./internal/render
 ```
 
 `-m` says what goes to the heap and what gets inlined ([Module 04](../04-go-runtime/01-compiler-and-runtime.md)). If a small function isn't inlined *and* the profile shows it, that's a reason to take it apart. Not before.
@@ -135,7 +137,9 @@ For the 40 ms of the first line, you'd have to remove 43 million `defer`s. **Nea
 
 ```bash
 cd projects/labs
-go test ./16-performance/catalog -run '^$' -bench . -benchmem -benchtime 100ms -count 6 > /tmp/catalog.txt   # 30 seconds
+# 30 seconds:
+go test ./16-performance/catalog -run '^$' -bench . -benchmem \
+  -benchtime 100ms -count 6 > /tmp/catalog.txt
 benchstat /tmp/catalog.txt
 ```
 

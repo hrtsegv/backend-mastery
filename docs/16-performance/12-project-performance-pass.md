@@ -113,8 +113,10 @@ One file, `PERFORMANCE.md`, for each project, two pages at most:
 ```markdown
 # <Project>: <question as a sentence>
 
-**Result.** One sentence with a number and its uncertainty. What it means for a user of the library.
-**Setting.** Computer, OS, Go version, power supply, load (open/closed), size of the data, duration.
+**Result.** One sentence with a number and its uncertainty.
+What it means for a user of the library.
+**Setting.** Computer, OS, Go version, power supply, load (open/closed),
+size of the data, duration.
 **Baseline.** p50, p99, CPU per operation, B/op, allocs/op. Spread over 10 runs.
 **Where the time goes.** Predicted, next to measured.
 **Tried.**

@@ -54,7 +54,7 @@ The last line is what surprises people. ZooKeeper guarantees that a client never
 | read, serializable (one server, maybe old) | 100 | 45,815 | 1.87 ms | 5.63 ms |
 
 - 100 clients write 23 times as much as one, because they share the `fsync`.
-- With one client, a linearizable read takes almost three times as long as one from memory. That is ReadIndex, a round trip that you now see on real servers.
+- With one client, a linearizable read takes clearly longer than one from memory: almost three times as long here, 1.6 times in a later run. That is ReadIndex, a round trip that you now see on real servers.
 - Everything is limited to one leader. A fourth and fifth server don't increase the first line.
 
 In etcd's own documentation, there are 44,341 writes per second with 1,000 clients on three virtual machines. The order of magnitude for planning is: **thousands to tens of thousands per second, for the whole cluster, for all users together.**
@@ -63,7 +63,8 @@ In etcd's own documentation, there are 44,341 writes per second with 1,000 clien
 
 ```text
 a value of 2 MB: etcdserver: request is too large
-a watch from a revision that has been compacted: mvcc: required revision has been compacted
+a watch from a revision that has been compacted:
+  mvcc: required revision has been compacted
 ```
 
 | Limit in etcd 3.7 | Default |
@@ -91,9 +92,9 @@ The first line is the election timeout of [Chapter 3](./03-raft-elections-and-re
 And without a majority:
 
 ```text
-put stock=16                             after 3001 ms: failed: context deadline exceeded
-get stock (linearizable)                 after 3001 ms: failed: context deadline exceeded
-get stock (serializable)                 after    1 ms: ok, stock=17
+put stock=16              after 3001 ms: failed: context deadline exceeded
+get stock (linearizable)  after 3001 ms: failed: context deadline exceeded
+get stock (serializable)  after    1 ms: ok, stock=17
 ```
 
 The last server still has the data. It only doesn't know any more whether it's current, and it says so by not answering. If you ask it explicitly for possibly old data, it answers in one millisecond. For a service that only needs its configuration, this is a legitimate way to survive the outage.
@@ -194,7 +195,8 @@ The step from one group to many is the step from a coordination service to a dat
 ```bash
 cd projects/labs
 (cd 13-consensus-and-coordination && docker compose up -d --wait e1 e2 e3)
-go run ./13-consensus-and-coordination/etcdlab      # 90 seconds, kills and starts its own containers
+# 90 seconds, kills and starts its own containers
+go run ./13-consensus-and-coordination/etcdlab
 (cd 13-consensus-and-coordination && docker compose down -v)
 ```
 
@@ -222,7 +224,7 @@ When you put etcd or ZooKeeper into a design, expect "why?" and "what does it st
 
 Writing with 100 clients: 14,122 per second against 853 for one reading client. One client can't do more than one round trip after the other.
 
-After the leader was killed, nobody could write for **1.2 to 1.4 seconds**. With two of three servers gone, a normal read fails, because the last server can't know whether its data is current. A serializable read works, in 1 ms, and may be old.
+After the leader was killed, nobody could write for **1.2 to 1.4 seconds** (up to 1.6 in a later run). With two of three servers gone, a normal read fails, because the last server can't know whether its data is current. A serializable read works, in 1 ms, and may be old.
 
 ## Summary
 

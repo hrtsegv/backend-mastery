@@ -55,10 +55,12 @@ The usual list is "logs, metrics, traces". These are three *formats*. [Module 06
 The alternative to many small pieces: each service writes *one* record per request, at the end, with everything it knows by then.
 
 ```json
-{"time":"…","service":"payments","version":"b772","instance":"i-18","region":"eu-west",
+{"time":"…","service":"payments","version":"b772","instance":"i-18",
+ "region":"eu-west",
  "route":"POST /charge","status":502,"outcome":"provider_error","ms":412,
  "trace_id":"4bf92f35…","customer_id":"c-32868","plan":"pro","client":"android-8.2",
- "provider":"nordpay","flag_new_checkout":"on","db_shard":"shard-3","db_ms":9,"db_queries":3,
+ "provider":"nordpay","flag_new_checkout":"on","db_shard":"shard-3",
+ "db_ms":9,"db_queries":3,
  "cache":"hit","retries":1,"amount_class":"10-100"}
 ```
 

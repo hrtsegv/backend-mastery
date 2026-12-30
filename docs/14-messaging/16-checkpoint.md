@@ -258,7 +258,7 @@ The mails first: they're the only damage that customers notice. Each mail needs 
 
 ## Part D: a thousand good events (25 minutes)
 
-The topic `accounts` contains events for customers' accounts, with the customer as the key, about 25 per second. On Tuesday, the database isn't reachable from 10:00:00 to 10:00:40. The consumer does what it was built for:
+The topic `accounts` contains events for customers' accounts, with the customer as the key, about 25 per second. Eight workers share its partitions. On Tuesday, the database isn't reachable from 10:00:00 to 10:00:40. The consumer does what it was built for:
 
 ```go
 func (w *Worker) Run(ctx context.Context) error {
@@ -276,7 +276,8 @@ func (w *Worker) Run(ctx context.Context) error {
 				time.Sleep(100 * time.Millisecond)
 			}
 			log.Printf("sending to the DLQ: %v", err)
-			w.cl.Produce(ctx, &kgo.Record{Topic: "accounts.dlq", Value: r.Value}, nil)
+			dead := &kgo.Record{Topic: "accounts.dlq", Value: r.Value}
+			w.cl.Produce(ctx, dead, nil)
 		})
 		if err := w.cl.CommitUncommittedOffsets(ctx); err != nil {
 			log.Printf("commit: %v", err)
@@ -288,7 +289,8 @@ func (w *Worker) Run(ctx context.Context) error {
 func (w *Worker) Redrive(ctx context.Context) {
 	fs := w.dlq.PollFetches(ctx)
 	fs.EachRecord(func(r *kgo.Record) {
-		w.cl.Produce(ctx, &kgo.Record{Topic: "accounts", Value: r.Value}, nil)
+		again := &kgo.Record{Topic: "accounts", Value: r.Value}
+		w.cl.Produce(ctx, again, nil)
 	})
 	w.dlq.CommitUncommittedOffsets(ctx)
 }

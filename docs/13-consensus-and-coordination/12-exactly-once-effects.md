@@ -96,7 +96,7 @@ The third line is the most important one. If a user presses "buy" and the server
 
 ```sql
 BEGIN;
-INSERT INTO processed (message_id) VALUES ($1);           -- fails if it was already done
+INSERT INTO processed (message_id) VALUES ($1); -- fails if already done
 UPDATE orders SET status = 'paid' WHERE id = $2;
 INSERT INTO outbox (id, target, payload) VALUES ($3, 'parcels', $4);
 COMMIT;

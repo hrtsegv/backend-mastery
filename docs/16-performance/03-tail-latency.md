@@ -117,7 +117,7 @@ This belongs in a chapter on performance because of the queue. At high load, tho
 
 ```bash
 cd projects/labs
-go run ./16-performance/taillab      # 10 seconds, no server needed. All in virtual time
+go run ./16-performance/taillab   # 10 s, no server. All in virtual time
 ```
 
 1. Set the delay to 60 ms. Before you run it: at which load does it tip over now?

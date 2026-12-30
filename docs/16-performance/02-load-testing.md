@@ -134,16 +134,22 @@ Generator and server on the same computer take each other's CPU away. In the lab
 ## Write it down before you start
 
 ```text
-Question:    Does the service hold 2,000 requests/s with a p99 below 100 ms, with one instance missing?
-Load:        open, from the log of Tuesday 18:00–19:00, at 1.5 times the speed. 80% read, 5% write
-State:       copy of the database, 400 GB. Caches warm: the first 5 minutes don't count
-Steps:       500, 1000, 1500, 2000, 3000/s, 5 minutes each. At 2,000/s, stop one instance
-Counts:      p50, p99, errors, at the client, from the planned start. CPU, pool and locks at the server
+Question:    Does the service hold 2,000 requests/s with a p99 below
+             100 ms, with one instance missing?
+Load:        open, from the log of Tuesday 18:00–19:00, at 1.5 times
+             the speed. 80% read, 5% write
+State:       copy of the database, 400 GB. Caches warm: the first
+             5 minutes don't count
+Steps:       500, 1000, 1500, 2000, 3000/s, 5 minutes each.
+             At 2,000/s, stop one instance
+Counts:      p50, p99, errors, at the client, from the planned start.
+             CPU, pool and locks at the server
 Stops if:    errors above 5%, or the payment provider's test account complains
-Yes means:   the release may go out.    No means: we limit it to 1,500/s and look for the reason
+Yes means:   the release may go out.
+No means:    we limit it to 1,500/s and look for the reason
 ```
 
-The last line is the most useful one. If neither answer changes anything, you can save yourself the test.
+The last two lines are the most useful ones. If neither answer changes anything, you can save yourself the test.
 
 ## What breaks this design?
 
@@ -157,8 +163,9 @@ The last line is the most useful one. If neither answer changes anything, you ca
 
 ```bash
 cd projects/labs
-go run ./16-performance/loadlab                       # 45 seconds, no server needed
-go run ./16-performance/loadlab -serve-stall :18080   # the server for your tool. Stop it with Ctrl+C
+go run ./16-performance/loadlab    # 45 seconds, no server needed
+# the server for your tool. Stop it with Ctrl+C:
+go run ./16-performance/loadlab -serve-stall :18080
 ```
 
 1. Point your favorite tool at the server with the stops. What does it report? If it's wrong, find the setting that corrects it.
