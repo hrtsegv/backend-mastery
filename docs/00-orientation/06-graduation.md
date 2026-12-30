@@ -51,7 +51,7 @@ Take a real performance or reliability weakness in one of your own projects (or 
 
 *Reason about behavior under failure* — live.
 
-A multi-domain production incident (from the grand-checkpoint pool, unseen) run interactively: you ask for evidence, you are given evidence, you narrow the search, you mitigate, you explain the mechanism, and you write the postmortem with action items.
+A multi-domain production incident (one that you haven't seen: [Chapter 8 of Module 23](../23-expert-practice/08-graduation-review.md#assessment-5-the-incident) says where to get one) run interactively: you ask for evidence, you are given evidence, you narrow the search, you mitigate, you explain the mechanism, and you write the postmortem with action items.
 
 **Passing:** the investigation order is systematic (symptom → subsystem → mechanism), mitigation precedes root-causing when appropriate, and the postmortem's action items would actually prevent recurrence.
 

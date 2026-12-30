@@ -270,7 +270,7 @@ go run ./23-expert-practice/chainlab
 - Come back in steps, and watch the number that feeds the loop.
 - Queues must be shorter than the patience of the callers.
 
-The grand checkpoints of the stages contain more such incidents, with evidence and a rubric: [Stage 1](../03-networking/19-grand-checkpoint-stage-1.md) and [Stage 2](../06-go-production/17-grand-checkpoint-stage-2.md) are written, the others follow after this module.
+The grand checkpoints of [Stage 1](../03-networking/19-grand-checkpoint-stage-1.md) and [Stage 2](../06-go-production/17-grand-checkpoint-stage-2.md) contain more such incidents, with evidence and a rubric.
 
 ## Further reading
 

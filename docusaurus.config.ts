@@ -25,7 +25,24 @@ const config: Config = {
       onBrokenMarkdownLinks: 'throw',
     },
   },
-  themes: ['@docusaurus/theme-mermaid'],
+  themes: [
+    '@docusaurus/theme-mermaid',
+    // Search in the browser: the index is built with the site, so nobody else sees
+    // what a reader looks for. It only exists in a build, not with `npm start`.
+    [
+      '@easyops-cn/docusaurus-search-local',
+      {
+        hashed: true,
+        indexBlog: false,
+        docsRouteBasePath: '/',
+        highlightSearchTermsOnTargetPage: true,
+        searchResultLimits: 10,
+        // Without programs, results are sentences. It hardly changes the size of the index
+        // (25 MB, 7 MB compressed), which a browser loads when somebody begins to search.
+        ignoreCssSelectors: ['pre'],
+      },
+    ],
+  ],
 
   i18n: {
     defaultLocale: 'en',

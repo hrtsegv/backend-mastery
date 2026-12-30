@@ -34,6 +34,9 @@ Production build (also validates every cross-reference):
 npm run build
 ```
 
+The search box needs the index that a build makes, so it doesn't work with `npm start`.
+To try it: `npm run build && npm run serve`.
+
 ## Layout
 
 ```
@@ -47,6 +50,6 @@ notes/         private notes (git-ignored)
 
 Modules 01–23 are complete, with runnable labs and a checkpoint each. The projects
 are specified, and their directories are scaffolds for you to fill; the three large ones
-of Module 22 come with test benches. Stages 1 and 2 have grand checkpoints; those of
-Stages 3 to 6 aren't written yet.
+of Module 22 come with test benches. Stages 1 and 2 have grand checkpoints; for
+Stages 3 to 6, the checkpoints of their modules take that place.
 See [authoring/STATUS.md](authoring/STATUS.md) for current status and next work.

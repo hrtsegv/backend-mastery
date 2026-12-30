@@ -69,6 +69,8 @@ Concretely, expect these recurring elements:
 
 **Module status badges** on landing pages: <span class="status status--planned">planned</span> · <span class="status status--drafting">drafting</span> · <span class="status status--draft">draft</span> · <span class="status status--reviewed">reviewed</span> · <span class="status status--stable">stable</span>.
 
+*Draft* means that a module is complete and has been checked, but nobody has worked through all of it yet. You can rely on it, and you're among the first.
+
 **Cargo-cult labels.** When a practice is discussed, it is classified: a *useful abstraction*, an *implementation detail*, a *convention*, a *historical artifact*, a *trade-off*, a *workaround*, or a *production pattern*. The goal is to understand why the industry does something, not to memorize that it does.
 
 **Numbers.** Latency, throughput, and capacity are discussed with real numbers (50k req/s, 20 ms p50, 8 cores, 10 GbE, ...). Estimation is a recurring skill, not a one-off chapter.

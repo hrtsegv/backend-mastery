@@ -44,7 +44,7 @@ One question runs through all three: **what isn't on the page?** The files that 
 8. [The test you can fail](./08-graduation-review.md) — the graduation review: the seven assessments with a calendar, material and solutions, among them a pull request of 364 lines, a design document, and a system to calculate.
 9. [What you'll have forgotten in a year](./09-beyond.md) — beyond the book: a rhythm of six hours per month, a short reading list, and how to keep the knowledge map alive.
 
-The grand checkpoints of Stages 3 to 6 are written after this module. Until then, those of [Stage 1](../03-networking/19-grand-checkpoint-stage-1.md) and [Stage 2](../06-go-production/17-grand-checkpoint-stage-2.md) are available.
+The book has grand checkpoints for [Stage 1](../03-networking/19-grand-checkpoint-stage-1.md) and [Stage 2](../06-go-production/17-grand-checkpoint-stage-2.md). For Stages 3 to 6, the checkpoints of their modules take that place. [Milestones](../00-orientation/04-milestones.md#grand-checkpoints) says how.
 
 ## Experiments
 

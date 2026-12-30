@@ -31,7 +31,7 @@ Not all in one week. This is demanding, and tired results don't tell you anythin
 | 2 | 1: cold read | 1 day | a system that's new to you |
 | 3 | 3: design at three scales | 3 × 45 min | this page, somebody who listens |
 | 4 | 4: measured improvement | 2 days | a project of your own |
-| 5 | 5: incident | 2 h | an unseen grand checkpoint, a second person |
+| 5 | 5: incident | 2 h | an incident that you haven't seen, a second person |
 | 6 | 6: defense | 75 min | the capstone, a skeptical person |
 
 For three of them, you need **a second person**. That's intended. If nobody in your team has time, ask in a community, or swap: you do the review of their work, too.
@@ -222,7 +222,7 @@ A hypothesis that turned out to be wrong passes too, if the measurement is clean
 
 ## Assessment 5: the incident
 
-You need an incident that you haven't seen, and a person who holds the evidence and only gives you what you ask for. Use one of the grand checkpoints. Those of Stages 3 to 6 are written after this module. If you've already done them all: the other person picks a report from [this collection](https://github.com/danluu/post-mortems), reads it, and plays it.
+You need an incident that you haven't seen, and a person who holds the evidence and only gives you what you ask for. If you haven't done the grand checkpoint of [Stage 1](../03-networking/19-grand-checkpoint-stage-1.md) or [Stage 2](../06-go-production/17-grand-checkpoint-stage-2.md) yet, use that. Otherwise, the other person picks a report from [this collection](https://github.com/danluu/post-mortems), reads it, and plays it.
 
 Rules for the other person: answer only the question that's asked. Say the time every five minutes. Ask twice in between: "Can I tell the customers something?"
 
