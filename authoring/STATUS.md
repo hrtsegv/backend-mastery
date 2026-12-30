@@ -2,7 +2,7 @@
 
 The authoring-side tracker: which modules exist, in what state, and what comes next. Update at the end of every session. The learner-side tracker is `docs/00-orientation/08-knowledge-map.md`.
 
-**Last updated:** 2026-12-30 · **Iteration:** 23, part 3 (Module 23 complete, and with it all modules) · **Final review:** parts 1 to 4 done (Modules 00 to 12)
+**Last updated:** 2026-12-30 · **Iteration:** 23, part 3 (Module 23 complete, and with it all modules) · **Final review:** complete (all modules)
 
 ## Status values
 
@@ -59,17 +59,29 @@ Chapter counts are the tentative counts from each module's landing page; they ch
 
 ## Next up
 
-1. **The final review, parts 5 to 7**, requested by the learner on 2026-12-29. Parts 1 to 4 (orientation and Modules 01 to 12) are done. Next: 13 to 16; then 17 to 20, and 21 to 23. For each chapter: check claims against sources and code, recalculate the numbers, and test whether the invented evidence of a checkpoint fits together. The last part reruns `20-system-design/ranklab`, whose results change with the text of Modules 01 to 19, and decides about the search plugin.
-2. **The grand checkpoints of Stages 3 to 6.** All modules are written, so these are what is left. The learner decided this order on 2026-12-26. Their themes are fixed in [Milestones](../docs/00-orientation/04-milestones.md), and those of Stages 1 and 2 show the form: one incident, recorded evidence, a lab that reproduces it. Module 14's checkpoint uses payments and a rebalancing storm, and 23/06 uses a cache that empties during a rollout and a slow payment provider inside a transaction, so the causes must be different. The fifth graduation assessment needs an unseen one. Do not start until the learner requests it.
-3. Learner review of Modules 01–23 and of the two grand checkpoints (work through them; record weak areas in the knowledge map); promote their status to *reviewed*. Implement P2.2 before P2.3, and P1.6 and P1.3 before P2.5; P2.4 is recommended/optional.
-4. Add a local search plugin to the site once there is enough content to search.
-5. Module 04's absolute timings come from the *Windows / i7-11850H* laptop, in two clock regimes. Its ratios were verified in both, and the absolutes are labelled. Tightening them needs that machine on AC power. The Linux / Ryzen 7 5800U laptop of iterations 6–9 cannot do it, so a rerun there would be a new set of numbers and not a correction.
+1. **The grand checkpoints of Stages 3 to 6.** All modules are written, so these are what is left. The learner decided this order on 2026-12-26. Their themes are fixed in [Milestones](../docs/00-orientation/04-milestones.md), and those of Stages 1 and 2 show the form: one incident, recorded evidence, a lab that reproduces it. Module 14's checkpoint uses payments and a rebalancing storm, and 23/06 uses a cache that empties during a rollout and a slow payment provider inside a transaction, so the causes must be different. Until they exist, the checkpoints of the stage's modules stand in for them (Milestones says how), and 23/08 names another source for the fifth graduation assessment. Do not start until the learner requests it.
+2. Learner review of Modules 01–23 and of the two grand checkpoints (work through them; record weak areas in the knowledge map); promote their status to *reviewed*. Implement P2.2 before P2.3, and P1.6 and P1.3 before P2.5; P2.4 is recommended/optional.
+3. Module 04's absolute timings come from the *Windows / i7-11850H* laptop, in two clock regimes. Its ratios were verified in both, and the absolutes are labelled. Tightening them needs that machine on AC power. The Linux / Ryzen 7 5800U laptop of iterations 6–9 cannot do it, so a rerun there would be a new set of numbers and not a correction.
 
 ## Session log
 
 Short entries; git history has the details.
 
 Iterations 9 to 14 and the two grand checkpoints were written without commits, at the learner's request, and committed together on 2026-12-26, grouped by module. A commit in the middle of this series can therefore contain links to pages that only follow later.
+
+- **2026-12-30 · Final review, parts 5 to 7, in one go.** Modules 13 to 23 read line by line. With that, the review of the whole book is complete.
+
+  Wrong and corrected, the important ones: 13/03 had a term that was more than 1,000 too high after an hour of failed elections (3,600 instead of about 2,500), and 13/05 said when a follower needs a whole snapshot in a way that isn't always true. 14/16 had a consumer in its evidence that couldn't have managed its own load; now eight workers share its partitions. 19/01 counted three lines of a table where there are four. 19/12 counted the libraries of the labs before Modules 20 to 23 existed (64 modules, now 73). 22/20 said "green nights" and meant accidents, 22/23 had two different times for how long a broker remembers, and two pages of 22 had the wrong project number in the sidebar. Several pages promised grand checkpoints for Stages 3 to 6; now Milestones says what to use in their place. The numbers in 20/15 are from a new run of `ranklab`.
+
+  In the code: the bench `sluicesim` stopped *correct* brokers with "look for a loop that never ends" when it ran under `-race`, as 22/12 asks for, because a run was allowed only one minute of real time. With the race detector it's now fifteen, and the documented command has `-timeout 30m`, since these tests need 11 minutes and Go allows 10.
+
+  New: a search box (`@easyops-cn/docusaurus-search-local` 0.55.3), and an explanation of *Draft* for readers.
+
+  Mistakes during the work: the configuration first claimed that leaving out programs halves the search index. It saves 4%.
+
+Checked: the labs of Modules 13 to 23 that need no Docker, all without an error, and their numbers compared with the chapters; of the labs with Docker, those of Modules 13 to 15, `restorelab` and `suitelab` ran. The tests of Modules 13 to 23 and of `raft`, `gateway`, `metricsdb` and `sluice` under the race detector; `gofmt`, `go vet`, typecheck; 499 external addresses, of which seven don't answer automatic requests with a page. The site was built without a warning.
+
+  **Not checked,** because the learner ended the checks: `rttlab` (its database wasn't reachable, cause unknown), `dblab`, `rlslab`, `injectlab`, `blocklab`, `ranklab -pg`, `roomlab -pg`, `miglab`, `undolab`, the Docker parts of `rotatelab`, `k3slab`, `wronglab plan`, `relaylab -pg` and `rescuelab` didn't run again; their numbers are from the writing of the modules, and the row "PostgreSQL's own ranking" in 20/15 is older than the others. The benchmarks of Module 16 and `togetherlab` didn't run again either. After the last build, 19/12, 20/15 and 22/12 changed, only in their text. The pages of these modules and the search box weren't looked at in a browser. All timings are from one laptop on battery, so only their ratios were compared.
 
 - **2026-12-30 · Final review, part 4.** Modules 09 to 12 read line by line. All their labs and drills ran again, and their numbers were compared with the chapters.
 

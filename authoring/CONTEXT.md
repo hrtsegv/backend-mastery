@@ -1,6 +1,6 @@
 # Repository context map
 
-Last checked on **2026-12-29**. This is a navigation aid for future sessions, not a
+Last checked on **2026-12-30**. This is a navigation aid for future sessions, not a
 second progress tracker. Start with [AGENTS.md](../AGENTS.md); use
 [STATUS.md](STATUS.md) for live authoring status and next work.
 
@@ -110,7 +110,10 @@ When asked to continue authoring, STATUS points to the grand
 checkpoints of Stages 3 to 6. All modules are written. Module 22's [last page](../docs/22-advanced-projects/24-sluice-defense.md) is the checkpoint and prepares
 the sixth assessment in [Graduation](../docs/00-orientation/06-graduation.md).
 
-The grand checkpoints of Stages 3 to 6 come after Module 23, by the learner's decision.
+The grand checkpoints of Stages 3 to 6 come after Module 23, by the learner's decision. Until then,
+[Milestones](../docs/00-orientation/04-milestones.md#grand-checkpoints) tells readers to repeat the
+checkpoints of the stage's modules. Change that page, the root `README.md`, 23/index, 23/06 and 23/08
+when they're written.
 
 Read targeted prerequisites rather than all previous modules:
 
@@ -177,7 +180,9 @@ run [deploy-site.yml](../.github/workflows/deploy-site.yml). Local URLs therefor
 also start with `/backend-mastery/`. If a build reports only the navbar links as
 broken after `baseUrl` changes, the webpack cache is stale: run `npm run clear`.
 `@mermaid-js/layout-elk` is a Mermaid bundling dependency; keep it even though
-diagrams do not select that layout. A diagram with a syntax error doesn't fail the
+diagrams do not select that layout. The search box comes from
+`@easyops-cn/docusaurus-search-local`: its index is made by `npm run build`, so it doesn't work in
+`npm start` (use `npm run serve`), and code blocks are left out of it. A diagram with a syntax error doesn't fail the
 build: the reader sees an error box. A `;` inside the text of a note or message ends
 the statement and causes exactly that. Look at new diagrams in a browser.
 
