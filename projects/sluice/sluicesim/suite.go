@@ -94,8 +94,8 @@ func many(o Options, n int, create New) (total Report, err error) {
 
 // protect turns a panic of the broker into an error with the seed, and ends a run that hangs.
 func protect(o Options, run func() error) (err error) {
-	stuck := time.AfterFunc(60*time.Second, func() {
-		panic(fmt.Sprintf("seed %d has taken 60 real seconds. Look for a loop in the broker that never ends", o.Seed))
+	stuck := time.AfterFunc(realLimit, func() {
+		panic(fmt.Sprintf("seed %d has taken %v of real time. Look for a loop in the broker that never ends", o.Seed, realLimit))
 	})
 	defer stuck.Stop()
 	defer func() {

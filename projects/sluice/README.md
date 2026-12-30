@@ -34,6 +34,7 @@ A failure names a seed. `sluicesim.Run` repeats this one run, with the last 60 e
 
 ```bash
 go test ./sluicesim                                    # tests the test bench: 80 s
+go test -race -timeout 30m ./sluicesim                 # the same with the race detector: 11 min
 go test ./sluicesim -run Reference -seeds 1000         # looks longer for false alarms: 3 min
 go test ./sluicesim -run Rare -look 4000 -v            # two errors that it doesn't find: 80 s
 ```
